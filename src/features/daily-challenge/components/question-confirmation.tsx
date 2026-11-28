@@ -1,5 +1,6 @@
 "use client";
 
+import { getAlternativeLabel } from "../question-selection";
 import { useQuestionSelection } from "./question-selection-provider";
 
 export function QuestionConfirmation({
@@ -43,6 +44,20 @@ export function QuestionConfirmation({
       <p role="status" className={"mt-2 min-h-10 text-sm font-medium " + messageColor}>
         {message}
       </p>
+      {graded && (
+        <details key={questionId} className="border-t border-border pt-2">
+          <summary className="w-fit cursor-pointer py-3 text-sm font-semibold text-primary focus-visible:outline-2 focus-visible:outline-offset-2">
+            Ver resolução comentada
+          </summary>
+          <div className="mt-2 space-y-4">
+            <h3 className="sr-only">Resolução comentada</h3>
+            {response.result.resolution}
+            <p className="text-sm font-semibold">
+              Alternativa correta: {getAlternativeLabel(alternativeIds.indexOf(response.result.correctAlternativeId))}.
+            </p>
+          </div>
+        </details>
+      )}
     </footer>
   );
 }

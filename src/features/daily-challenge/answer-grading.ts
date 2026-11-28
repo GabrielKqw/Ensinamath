@@ -6,7 +6,7 @@ export type GradedAnswer = {
   correctAlternativeId: string;
 };
 
-export type AnswerGrade = GradedAnswer | { ok: false };
+type AnswerGrade = (GradedAnswer & Pick<QuestionAnswer, "solution">) | { ok: false };
 
 export function gradeAnswer(
   samples: readonly { question: Question; answer: QuestionAnswer }[],
@@ -30,5 +30,10 @@ export function gradeAnswer(
     return { ok: false };
   }
 
-  return { ok: true, correct: alternativeId === correctAlternativeId, correctAlternativeId };
+  return {
+    ok: true,
+    correct: alternativeId === correctAlternativeId,
+    correctAlternativeId,
+    solution: sample.answer.solution,
+  };
 }

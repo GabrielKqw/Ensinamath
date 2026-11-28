@@ -28,8 +28,10 @@ export const sampleQuestions: readonly { question: Question; answer: QuestionAns
       solution: [
         {
           kind: "text",
-          text: "O retângulo tem área de 12 × 8 = 96 m². O quadrado retirado tem área de 3 × 3 = 9 m². A região restante tem área de 96 − 9 = 87 m².",
+          text: "Multiplique os lados do terreno para obter a área total: \\(12 \times 8 = 96\\,\\mathrm{m}^2\\). O quadrado retirado ocupa \\(3^2 = 9\\,\\mathrm{m}^2\\).",
         },
+        { kind: "text", text: "Subtraia a área retirada da área total." },
+        { kind: "math", latex: "A = 96 - 9 = 87\\,\\mathrm{m}^2" },
       ],
     },
   },
@@ -60,12 +62,13 @@ export const sampleQuestions: readonly { question: Question; answer: QuestionAns
       solution: [
         {
           kind: "text",
-          text: "Se r é a razão da progressão, cada fileira do segundo grupo tem 5r assentos a mais que a fileira correspondente do primeiro grupo. A diferença entre as somas é 25r = 175 − 100 = 75, então r = 3.",
+          text: "Cada fileira do segundo grupo está cinco posições à frente da correspondente no primeiro. Se \\(r\\) é a razão, são \\(5r\\) assentos a mais por fileira. Como há cinco fileiras em cada grupo, \\(25r = 175 - 100 = 75\\). Logo, \\(r = 3\\).",
         },
         {
           kind: "text",
-          text: "A média das cinco primeiras fileiras é igual ao termo central, o da 3ª fileira: 100 ÷ 5 = 20. Da 3ª à 12ª fileira há nove passos de 3 assentos. Assim, a 12ª tem 20 + 9 × 3 = 47 assentos.",
+          text: "Na PA, os termos à mesma distância do centro têm média igual ao termo central. Assim, a 3ª fileira tem \\(100/5 = 20\\) assentos. Da 3ª até a 12ª, são nove passos de três assentos.",
         },
+        { kind: "math", latex: "a_{12} = 20 + 9 \\times 3 = 47" },
       ],
     },
   },
@@ -112,17 +115,20 @@ export const sampleQuestions: readonly { question: Question; answer: QuestionAns
       solution: [
         {
           kind: "text",
-          text: "Substitua x = y + 1. As raízes em x são maiores que 1 quando as raízes da equação abaixo são positivas.",
+          text: "Substitua \\(x = y + 1\\). Assim, exigir duas raízes distintas maiores que \\(1\\) em \\(x\\) equivale a exigir duas raízes distintas positivas em \\(y\\).",
         },
         { kind: "math", latex: "y^2 - 2(m - 1)y + m = 0" },
         {
           kind: "text",
-          text: "Para duas raízes reais distintas, o discriminante deve satisfazer Δ = 4(m² − 3m + 1) > 0. Isso ocorre quando m < (3 − √5)/2 ou m > (3 + √5)/2.",
+          text: "Para que as raízes sejam reais e distintas, o discriminante deve ser positivo.",
         },
+        { kind: "math", latex: "\\Delta = 4(m^2 - 3m + 1) > 0" },
         {
           kind: "text",
-          text: "Duas raízes reais são positivas quando a soma e o produto são positivos. Aqui, a soma é 2(m − 1) e o produto é m, logo as duas condições equivalem a m > 1. Cruzando com a condição do discriminante, resta m > (3 + √5)/2. A igualdade daria uma raiz dupla.",
+          text: "Isso ocorre fora do intervalo entre \\(\\frac{3-\\sqrt{5}}{2}\\) e \\(\\frac{3+\\sqrt{5}}{2}\\). Para que as duas raízes reais também sejam positivas, o produto \\(m\\) e a soma \\(2(m-1)\\) devem ser positivos. Juntas, essas duas condições exigem \\(m > 1\\).",
         },
+        { kind: "text", text: "Ao cruzar as condições, sobra apenas o intervalo abaixo. O extremo fica excluído porque ali há uma raiz dupla." },
+        { kind: "math", latex: "m > \\frac{3+\\sqrt{5}}{2}" },
       ],
     },
   },

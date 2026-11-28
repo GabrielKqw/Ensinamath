@@ -7,7 +7,7 @@ const samples = [
   ["question-b", "b1", "b2"],
 ].map(([id, correct, other]) => ({
   question: { id, alternatives: [{ id: correct }, { id: other }] },
-  answer: { correctAlternativeId: correct, solution: "private explanation" },
+  answer: { correctAlternativeId: correct, solution: [{ kind: "text", text: "private explanation for " + id }] },
 }));
 
 test("grades correct and incorrect selections and returns only the requested result", () => {
@@ -15,11 +15,13 @@ test("grades correct and incorrect selections and returns only the requested res
     ok: true,
     correct: true,
     correctAlternativeId: "a1",
+    solution: samples[0].answer.solution,
   });
   assert.deepEqual(gradeAnswer(samples, "question-b", "b2"), {
     ok: true,
     correct: false,
     correctAlternativeId: "b1",
+    solution: samples[1].answer.solution,
   });
 });
 

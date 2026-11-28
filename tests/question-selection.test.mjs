@@ -9,7 +9,7 @@ const select = (alternativeId) => ({ type: "select", alternativeId });
 const submit = { type: "submit" };
 const graded = (correctAlternativeId) => ({
   type: "graded",
-  result: { ok: true, correct: false, correctAlternativeId },
+  result: { ok: true, correct: false, correctAlternativeId, resolution: "resolution for " + correctAlternativeId },
 });
 
 test("replaces a question's selection and leaves the previous state intact", () => {
@@ -49,6 +49,10 @@ test("locks the submitted question and associates a late result with its origina
   assert.deepEqual(completed.get("b"), { status: "selected", alternativeId: "b1" });
   assert.equal(updateQuestionResponse(completed, "a", select("a2")), completed);
   assert.equal(updateQuestionResponse(completed, "a", submit), completed);
+  const secondPending = updateQuestionResponse(completed, "b", submit);
+  const secondCompleted = updateQuestionResponse(secondPending, "b", graded("b1"));
+  assert.equal(secondCompleted.get("a").result.resolution, "resolution for a2");
+  assert.equal(secondCompleted.get("b").result.resolution, "resolution for b1");
 });
 
 test("preserves the selection after either failure and accepts a retry", () => {
