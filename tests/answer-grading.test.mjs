@@ -31,6 +31,10 @@ test("rejects unknown questions, unknown options and options from other question
   ]) {
     assert.deepEqual(gradeAnswer(samples, question, alternative), { ok: false });
   }
+
+  const [sample] = samples;
+  const badKey = { ...sample, answer: { ...sample.answer, correctAlternativeId: "b1" } };
+  assert.deepEqual(gradeAnswer([badKey], "question-a", "a1"), { ok: false });
 });
 
 test("rejects non-string and blank input without coercing it", () => {

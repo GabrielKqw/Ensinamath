@@ -78,7 +78,7 @@ test("prevents active links, external images and arbitrary HTML", () => {
   ]) {
     assert.doesNotMatch(
       renderMath(latex, false) ?? "",
-      /<a\b|<img\b|<script\b|\s(?:src|href|data-key)="|\s(?:id|class)="external"/i,
+      /<a\b|<img\b|<script\b|\s(?:src|href|data-key)="|\s(?:id|class)="external"|\sstyle="[^"]*\bcolor:\s*red\b/i,
     );
   }
   assert.match(renderMath("\\text{<b>texto</b>}", false), /&lt;b&gt;texto&lt;\/b&gt;/);

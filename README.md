@@ -16,9 +16,23 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+You can start editing the page by modifying `src/app/(daily-challenge)/page.tsx`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+
+## Validação do desafio diário
+
+Execute `npm test` para os testes unitários. Para o fluxo integrado, rode o
+build com `npm run build` e inicie-o com `npm run start`. Em outro terminal,
+execute `node scripts/daily-challenge-e2e.mjs`.
+
+O roteiro usa uma instalação existente de Playwright. Se ela estiver fora
+do projeto, defina `PLAYWRIGHT_MODULE` com o caminho absoluto para
+`playwright/index.mjs`. Defina `PLAYWRIGHT_BROWSER` com o caminho do
+executável do Edge ou Chromium se não estiver usando o Chromium provisionado
+pelo Playwright. `E2E_BASE_URL` permite trocar o endereço padrão
+`http://127.0.0.1:3000/`. As capturas e o relatório ficam em uma pasta
+temporária, cujo caminho aparece ao final da execução.
 
 ## Learn More
 
