@@ -24,6 +24,7 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-overlay: var(--overlay);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -55,6 +56,7 @@
   --border: #e2e8f0;
   --input: #64748b;
   --ring: var(--primary);
+  --overlay: #0f172a66;
 }
 
 .dark {
@@ -70,6 +72,7 @@
   --destructive: #f87171;
   --destructive-foreground: #0c0e12;
   --border: #272d38;
+  --overlay: #00000099;
 }
 
 @layer base {
@@ -79,6 +82,10 @@
 
   :focus-visible {
     outline-color: var(--ring);
+  }
+
+  body:has(dialog[open]) {
+    overflow: hidden;
   }
 
   body {
