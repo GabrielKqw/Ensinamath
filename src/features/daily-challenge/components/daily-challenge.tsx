@@ -1,6 +1,7 @@
 import type { Question } from "../question";
 import { ChallengeQuestion } from "./challenge-question";
 import { DifficultyNavigation } from "./difficulty-navigation";
+import { QuestionConfirmation } from "./question-confirmation";
 
 export function DailyChallenge({ question }: { question: Question }) {
   return (
@@ -17,16 +18,10 @@ export function DailyChallenge({ question }: { question: Question }) {
       <DifficultyNavigation active={question.difficulty} />
       <ChallengeQuestion question={question} />
 
-      <footer className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2">
-        <button
-          type="button"
-          disabled
-          className="min-h-11 cursor-not-allowed rounded-md bg-muted px-4 text-sm font-medium text-muted-foreground"
-        >
-          Confirmar resposta
-        </button>
-        <span className="text-sm text-muted-foreground">Em breve</span>
-      </footer>
+      <QuestionConfirmation
+        questionId={question.id}
+        alternativeIds={question.alternatives.map(({ id }) => id)}
+      />
     </div>
   );
 }

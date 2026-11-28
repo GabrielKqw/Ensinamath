@@ -1,11 +1,49 @@
-export type QuestionSelections = ReadonlyMap<string, string>;
+import type { GradedAnswer } from "./answer-grading";
 
-export function selectAlternative(
-  selections: QuestionSelections,
+type FailureReason = "connection" | "validation";
+
+type QuestionResponse = { alternativeId: string } & (
+  | { status: "selected" | "submitting" }
+  | { status: "failed"; reason: FailureReason }
+  | { status: "graded"; result: GradedAnswer }
+);
+
+export type QuestionResponses = ReadonlyMap<string, QuestionResponse>;
+
+type ResponseEvent =
+  | { type: "select"; alternativeId: string }
+  | { type: "submit" }
+  | { type: "failed"; reason: FailureReason }
+  | { type: "graded"; result: GradedAnswer };
+
+export function updateQuestionResponse(
+  responses: QuestionResponses,
   questionId: string,
-  alternativeId: string,
-): QuestionSelections {
-  return new Map(selections).set(questionId, alternativeId);
+  event: ResponseEvent,
+): QuestionResponses {
+  const current = responses.get(questionId);
+  let next: QuestionResponse;
+
+  switch (event.type) {
+    case "select":
+      if (current?.status === "submitting" || current?.status === "graded") return responses;
+      next = { status: "selected", alternativeId: event.alternativeId };
+      break;
+    case "submit":
+      if (current?.status !== "selected" && current?.status !== "failed") return responses;
+      next = { status: "submitting", alternativeId: current.alternativeId };
+      break;
+    case "failed":
+      if (current?.status !== "submitting") return responses;
+      next = { status: "failed", alternativeId: current.alternativeId, reason: event.reason };
+      break;
+    case "graded":
+      if (current?.status !== "submitting") return responses;
+      next = { status: "graded", alternativeId: current.alternativeId, result: event.result };
+      break;
+  }
+
+  return new Map(responses).set(questionId, next);
 }
 
 export function getAlternativeLabel(index: number): string {

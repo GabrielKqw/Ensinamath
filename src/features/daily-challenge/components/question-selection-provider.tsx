@@ -1,22 +1,50 @@
 "use client";
 
-import { createContext, useContext, useState, type ReactNode } from "react";
-import { selectAlternative, type QuestionSelections } from "../question-selection";
+import { createContext, useContext, useRef, useState, type ReactNode } from "react";
+import { confirmAnswer } from "../confirm-answer";
+import { updateQuestionResponse, type QuestionResponses } from "../question-selection";
 
 const QuestionSelectionContext = createContext<{
-  selections: QuestionSelections;
+  responses: QuestionResponses;
   choose: (questionId: string, alternativeId: string) => void;
+  confirm: (questionId: string, alternativeIds: readonly string[]) => Promise<void>;
 } | null>(null);
 
 export function QuestionSelectionProvider({ children }: { children: ReactNode }) {
-  const [selections, setSelections] = useState<QuestionSelections>(() => new Map());
+  const [responses, setResponses] = useState<QuestionResponses>(() => new Map());
+  const latest = useRef(responses);
+
+  function dispatch(questionId: string, event: Parameters<typeof updateQuestionResponse>[2]) {
+    const next = updateQuestionResponse(latest.current, questionId, event);
+    if (next === latest.current) return false;
+
+    // Lock synchronously, before a second click can see the old React render.
+    latest.current = next;
+    setResponses(next);
+    return true;
+  }
 
   function choose(questionId: string, alternativeId: string) {
-    setSelections((previous) => selectAlternative(previous, questionId, alternativeId));
+    dispatch(questionId, { type: "select", alternativeId });
+  }
+
+  async function confirm(questionId: string, alternativeIds: readonly string[]) {
+    const alternativeId = latest.current.get(questionId)?.alternativeId;
+    if (!alternativeId || !alternativeIds.includes(alternativeId)) return;
+    if (!dispatch(questionId, { type: "submit" })) return;
+
+    try {
+      const result = await confirmAnswer(questionId, alternativeId);
+      dispatch(questionId, result.ok
+        ? { type: "graded", result }
+        : { type: "failed", reason: "validation" });
+    } catch {
+      dispatch(questionId, { type: "failed", reason: "connection" });
+    }
   }
 
   return (
-    <QuestionSelectionContext.Provider value={{ selections, choose }}>
+    <QuestionSelectionContext.Provider value={{ responses, choose, confirm }}>
       {children}
     </QuestionSelectionContext.Provider>
   );
