@@ -1,5 +1,6 @@
 import type { Question } from "../question";
 import { ChallengeQuestion } from "./challenge-question";
+import { DifficultyNavigation } from "./difficulty-navigation";
 
 export function DailyChallenge({ question }: { question: Question }) {
   return (
@@ -13,6 +14,7 @@ export function DailyChallenge({ question }: { question: Question }) {
         </p>
       </header>
 
+      <DifficultyNavigation active={question.difficulty} />
       <ChallengeQuestion question={question} />
 
       <footer className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2">
