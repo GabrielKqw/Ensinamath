@@ -1,29 +1,39 @@
-import { useId } from "react";
 import { ContentRenderer } from "@/components/content/content-renderer";
+import { splitMathText } from "@/components/math/split-math-text";
 import type { QuestionAlternative } from "../question";
+import { getAlternativeLabel } from "../question-selection";
+import { QuestionAlternativeOption } from "./question-alternative-option";
 
 export function QuestionAlternatives({
+  questionId,
   alternatives,
 }: {
+  questionId: string;
   alternatives: readonly QuestionAlternative[];
 }) {
-  const headingId = useId();
-
   return (
-    <div className="mt-6">
-      <h3 id={headingId} className="mb-2 text-sm font-semibold">
+    <fieldset className="mt-6 min-w-0">
+      <legend className="mb-2 text-sm font-semibold">
         Alternativas
-      </h3>
-      <ol
-        aria-labelledby={headingId}
-        className="list-outside list-[upper-alpha] divide-y divide-border border-y border-border pl-8"
-      >
-        {alternatives.map((alternative) => (
-          <li key={alternative.id} className="py-2.5 pl-1 marker:font-semibold marker:text-primary">
+      </legend>
+      <ol role="list" className="divide-y divide-border border-y border-border">
+        {alternatives.map((alternative, index) => (
+          <QuestionAlternativeOption
+            key={alternative.id}
+            questionId={questionId}
+            alternativeId={alternative.id}
+            label={getAlternativeLabel(index)}
+            fullRow={alternative.content.every(
+              (block) =>
+                block.kind === "image" ||
+                (block.kind === "text" &&
+                  splitMathText(block.text).every((part) => part.kind === "text")),
+            )}
+          >
             <ContentRenderer blocks={alternative.content} />
-          </li>
+          </QuestionAlternativeOption>
         ))}
       </ol>
-    </div>
+    </fieldset>
   );
 }

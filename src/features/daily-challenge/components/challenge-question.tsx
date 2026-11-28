@@ -18,7 +18,7 @@ export function ChallengeQuestion({ question }: { question: Question }) {
       </header>
 
       <ContentRenderer blocks={question.statement} />
-      <QuestionAlternatives alternatives={question.alternatives} />
+      <QuestionAlternatives questionId={question.id} alternatives={question.alternatives} />
     </article>
   );
 }
