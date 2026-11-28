@@ -1,3 +1,4 @@
+import "server-only";
 import type { Question, QuestionAnswer } from "./question";
 
 export const sampleQuestions: readonly { question: Question; answer: QuestionAnswer }[] = [

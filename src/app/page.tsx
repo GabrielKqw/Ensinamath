@@ -1,12 +1,14 @@
+import { DailyChallenge } from "@/features/daily-challenge/components/daily-challenge";
+import { sampleQuestions } from "@/features/daily-challenge/sample-questions";
+
 export default function Home() {
-  return (
-    <>
-      <h1 className="text-4xl leading-tight font-semibold tracking-tight sm:text-5xl">
-        Desafio diário
-      </h1>
-      <p className="mt-3 text-base leading-7 text-muted-foreground sm:text-lg">
-        Três questões. Um novo desafio a cada dia.
-      </p>
-    </>
+  const sample = sampleQuestions.find(
+    ({ question }) => question.id === "rectangle-cutout",
   );
+
+  if (!sample) {
+    throw new Error("The daily challenge sample question is missing.");
+  }
+
+  return <DailyChallenge question={sample.question} />;
 }
