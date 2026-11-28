@@ -1,0 +1,23 @@
+.math-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.math-expression {
+  position: relative;
+  max-inline-size: 100%;
+  overflow-x: auto;
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+
+.math-expression-display > .katex-display {
+  inline-size: max-content;
+  min-inline-size: 100%;
+}
+
+.math-expression-inline {
+  display: inline-block;
+  vertical-align: middle;
+  padding-block: 0.1em;
+}
