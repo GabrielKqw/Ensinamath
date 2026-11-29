@@ -91,6 +91,11 @@
     overflow: hidden;
   }
 
+  html:has(dialog[data-scratchpad-dialog][open]) {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
   body {
     @apply bg-background font-sans text-foreground;
   }

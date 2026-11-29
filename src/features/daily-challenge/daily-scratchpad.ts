@@ -15,6 +15,18 @@ type ScratchpadAction = { questionId: string } & (
   | { type: "history"; action: HistoryAction }
 );
 
+type ScratchpadPresentation = "desktop" | "modal";
+
+export function getScratchpadPresentation(
+  width: number,
+  previous: ScratchpadPresentation,
+  open: boolean,
+): ScratchpadPresentation {
+  // Keep a margin at entry so a vertical scrollbar cannot immediately flip the mode.
+  const minimum = open && previous === "desktop" ? 448 + 432 + 32 : 940;
+  return Number.isFinite(width) && width >= minimum ? "desktop" : "modal";
+}
+
 export function createDailyScratchpad(questionId: string): DailyScratchpad {
   return { questionId, open: false, settings: defaultToolSettings, history: createWhiteboardHistory() };
 }

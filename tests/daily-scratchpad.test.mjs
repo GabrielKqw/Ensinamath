@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createDailyScratchpad, updateDailyScratchpad } from "../src/features/daily-challenge/daily-scratchpad.ts";
+import { createDailyScratchpad, getScratchpadPresentation, updateDailyScratchpad } from "../src/features/daily-challenge/daily-scratchpad.ts";
 
 const stroke = {
   id: "stroke-1",
@@ -9,6 +9,16 @@ const stroke = {
   style: { tool: "pen", color: "#3b82f6", width: 4 },
 };
 const apply = (state, action) => updateDailyScratchpad(state, { questionId: state.questionId, ...action });
+
+test("selects the modal at narrow widths and retains an open desktop panel across the hysteresis band", () => {
+  assert.equal(getScratchpadPresentation(939, "modal", true), "modal");
+  assert.equal(getScratchpadPresentation(940, "modal", true), "desktop");
+  assert.equal(getScratchpadPresentation(925, "desktop", true), "desktop");
+  assert.equal(getScratchpadPresentation(925, "desktop", false), "modal");
+  assert.equal(getScratchpadPresentation(912, "desktop", true), "desktop");
+  assert.equal(getScratchpadPresentation(911, "desktop", true), "modal");
+  assert.equal(getScratchpadPresentation(NaN, "desktop", true), "modal");
+});
 
 test("opens and closes without recording an operation, preserving the tools and redo branch", () => {
   const initial = createDailyScratchpad("first");

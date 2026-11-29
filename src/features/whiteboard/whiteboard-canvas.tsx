@@ -18,6 +18,7 @@ interface WhiteboardCanvasProps {
   dispatchHistory: (action: HistoryAction) => void;
   settings: ToolSettings;
   onSettingsChange: (settings: ToolSettings) => void;
+  fillAvailableSpace?: boolean;
 }
 
 function hideEraserCursor(canvas: HTMLCanvasElement, cursor: HTMLDivElement | null) {
@@ -25,7 +26,7 @@ function hideEraserCursor(canvas: HTMLCanvasElement, cursor: HTMLDivElement | nu
   canvas.style.removeProperty("cursor");
 }
 
-export function WhiteboardCanvas({ draft, history, dispatchHistory, settings, onSettingsChange }: WhiteboardCanvasProps) {
+export function WhiteboardCanvas({ draft, history, dispatchHistory, settings, onSettingsChange, fillAvailableSpace }: WhiteboardCanvasProps) {
   const strokes = useMemo(() => getVisibleStrokes(history), [history]);
   const historyAvailability = getHistoryAvailability(history);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -228,18 +229,14 @@ export function WhiteboardCanvas({ draft, history, dispatchHistory, settings, on
     }
   }
 
-  return (
-    <div className="min-w-0 space-y-2" onKeyDown={handleHistoryShortcut}>
-      <WhiteboardToolbar
-        settings={settings}
-        onChange={(next) => {
-          onSettingsChange(next);
-          if (!gestureRef.current && canvasRef.current) hideEraserCursor(canvasRef.current, cursorRef.current);
-        }}
-        historyAvailability={historyAvailability}
-        onHistoryCommand={handleHistoryCommand}
-      />
-      <div className="relative h-[var(--whiteboard-height,clamp(18rem,57vw,30rem))] min-w-0 overflow-hidden rounded-lg border bg-surface">
+  const aspectRatio = width / height;
+  const surface = (
+      <div
+        className={fillAvailableSpace
+          ? "relative overflow-hidden rounded-lg border bg-surface"
+          : "relative h-[var(--whiteboard-height,clamp(18rem,57vw,30rem))] min-w-0 overflow-hidden rounded-lg border bg-surface"}
+        style={fillAvailableSpace ? { aspectRatio, width: `min(100cqw, calc(100cqh * ${aspectRatio}))` } : undefined}
+      >
         <canvas
           ref={canvasRef}
           className="absolute inset-0 block size-full touch-none select-none cursor-crosshair focus-visible:outline-2 focus-visible:-outline-offset-2"
@@ -271,6 +268,23 @@ export function WhiteboardCanvas({ draft, history, dispatchHistory, settings, on
           </p>
         )}
       </div>
+  );
+
+  return (
+    <div className={fillAvailableSpace ? "flex min-w-0 flex-1 flex-col gap-2" : "min-w-0 space-y-2"} onKeyDown={handleHistoryShortcut}>
+      <WhiteboardToolbar
+        settings={settings}
+        onChange={(next) => {
+          onSettingsChange(next);
+          if (!gestureRef.current && canvasRef.current) hideEraserCursor(canvasRef.current, cursorRef.current);
+        }}
+        historyAvailability={historyAvailability}
+        onHistoryCommand={handleHistoryCommand}
+        compact={fillAvailableSpace}
+      />
+      {fillAvailableSpace ? (
+        <div className="flex min-h-36 flex-1 items-center justify-center [container-type:size]">{surface}</div>
+      ) : surface}
     </div>
   );
 }
