@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   fitDrawingSurface,
+  fitCanvasSurface,
   toDrawingPoint,
   toLogicalPoint,
   toSurfacePoint,
@@ -13,6 +14,38 @@ const logicalSize = { width: 800, height: 600 };
 const desktopSize = { width: 1200, height: 600 };
 const mobileSize = { width: 400, height: 800 };
 const defaultPen = getStrokeStyle(defaultToolSettings);
+
+test("keeps pointer and raster projections aligned at fractional sizes and densities", () => {
+  const surface = { width: 353.6875, height: 287.3125 };
+  const layout = fitCanvasSurface(logicalSize, surface, 1.25);
+  assert.deepEqual(layout.pixels, { width: 442, height: 359 });
+  const { fit, transform, pixels } = layout;
+  const projectRasterToCss = ({ x, y }) => ({
+    x: (x * transform.scale.x + transform.offset.x) * surface.width / pixels.width,
+    y: (y * transform.scale.y + transform.offset.y) * surface.height / pixels.height,
+  });
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9);
+  const origin = projectRasterToCss({ x: 90, y: 90 });
+  const corner = projectRasterToCss({ x: 190, y: 190 });
+  near(corner.x - origin.x, corner.y - origin.y);
+  const hit = toDrawingPoint(corner, logicalSize, fit);
+  near(hit.x, 190);
+  near(hit.y, 190);
+  assert.equal(toDrawingPoint({ x: 10, y: 1 }, logicalSize, fit), null);
+});
+
+test("bounds bitmap density, side length and pixel count and rejects degenerate surfaces", () => {
+  assert.deepEqual(fitCanvasSurface(logicalSize, { width: 360, height: 200 }, 8).pixels, { width: 1080, height: 600 });
+  assert.deepEqual(fitCanvasSurface(logicalSize, { width: 6400, height: 1500 }, 2).pixels, { width: 4096, height: 960 });
+  const { pixels } = fitCanvasSurface(logicalSize, { width: 4001, height: 3900 }, 3);
+  assert.ok(pixels.width * pixels.height <= 4_194_304);
+  assert.ok(pixels.width * pixels.height > 4_170_000);
+  assert.deepEqual(fitCanvasSurface(logicalSize, { width: 160, height: 90 }, NaN).pixels, { width: 160, height: 90 });
+  for (const width of [0, -1, Infinity, NaN, 0.01, Number.MAX_VALUE]) {
+    assert.equal(fitCanvasSurface(logicalSize, { width, height: 140 }, 3), null);
+  }
+  assert.equal(fitCanvasSurface({ width: 1e-308, height: 1e-308 }, { width: 1, height: 1 }, 3), null);
+});
 
 test("resolves tool settings to logical widths and rejects unsupported choices", () => {
   assert.deepEqual(defaultPen, { tool: "pen", color: "#3b82f6", width: 4 });

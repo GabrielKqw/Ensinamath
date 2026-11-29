@@ -5,6 +5,17 @@ export interface SurfaceTransform {
   readonly offset: Point;
 }
 
+export interface CanvasLayout {
+  readonly fit: SurfaceTransform;
+  readonly pixels: Size;
+  readonly transform: { readonly scale: Point; readonly offset: Point };
+}
+
+const maxPixelRatio = 3;
+const maxBitmapSide = 4096;
+// Two RGBA surfaces at this limit have a combined nominal size of 32 MiB.
+const maxBitmapPixels = 4_194_304;
+
 function isPositiveFinite(value: number): boolean {
   return Number.isFinite(value) && value > 0;
 }
@@ -38,6 +49,32 @@ export function fitDrawingSurface(logical: Size, surface: Size): SurfaceTransfor
   }
 
   return { scale, offset };
+}
+
+export function fitCanvasSurface(logical: Size, surface: Size, devicePixelRatio: number): CanvasLayout | null {
+  const fit = fitDrawingSurface(logical, surface);
+  if (!fit) return null;
+
+  const ratio = Math.min(
+    isPositiveFinite(devicePixelRatio) ? devicePixelRatio : 1,
+    maxPixelRatio,
+    maxBitmapSide / Math.max(surface.width, surface.height),
+    Math.sqrt(maxBitmapPixels / surface.width / surface.height),
+  );
+  const width = surface.width * ratio;
+  const height = surface.height * ratio;
+  const rounded = { width: Math.round(width), height: Math.round(height) };
+  const pixels = rounded.width * rounded.height <= maxBitmapPixels
+    ? rounded : { width: Math.floor(width), height: Math.floor(height) };
+  if (!isValidSize(pixels)) return null;
+
+  // Canvas scales back to its CSS box, so compensate each axis for bitmap rounding.
+  const xRatio = pixels.width / surface.width;
+  const yRatio = pixels.height / surface.height;
+  const scale = { x: fit.scale * xRatio, y: fit.scale * yRatio };
+  const offset = { x: fit.offset.x * xRatio, y: fit.offset.y * yRatio };
+  if (!isPositiveFinite(scale.x) || !isPositiveFinite(scale.y) || !isFinitePoint(offset)) return null;
+  return { fit, pixels, transform: { scale, offset } };
 }
 
 export function toSurfacePoint(point: Point, transform: SurfaceTransform): Point | null {

@@ -3,10 +3,11 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
 import { createCanvasRenderer } from "./canvas-renderer";
+import { observeCanvasSurface } from "./canvas-surface";
 import { defaultToolSettings, getStrokeStyle } from "./drawing-tools";
-import { fitDrawingSurface, toDrawingPoint } from "./geometry";
+import { toDrawingPoint } from "./geometry";
 import { startStrokeGesture } from "./stroke-gesture";
-import type { StrokeStyle, WhiteboardDraft } from "./whiteboard";
+import type { Point, StrokeStyle, WhiteboardDraft } from "./whiteboard";
 import { getHistoryAvailability, getVisibleStrokes } from "./whiteboard-history";
 import type { HistoryAction, HistoryCommand, WhiteboardHistory } from "./whiteboard-history";
 import { WhiteboardToolbar } from "./whiteboard-toolbar";
@@ -29,8 +30,9 @@ export function WhiteboardCanvas({ draft, history, dispatchHistory }: Whiteboard
   const previewRef = useRef<HTMLCanvasElement>(null);
   const cursorRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<ReturnType<typeof createCanvasRenderer>>(null);
+  const measureSurfaceRef = useRef<ReturnType<typeof observeCanvasSurface>["measure"] | null>(null);
   const strokesRef = useRef(strokes);
-  const gestureRef = useRef<ReturnType<typeof startStrokeGesture>>(null);
+  const gestureRef = useRef<(NonNullable<ReturnType<typeof startStrokeGesture>> & { origin: Point }) | null>(null);
   const frameRef = useRef<number | null>(null);
   const [unavailable, setUnavailable] = useState(false);
   const [settings, setSettings] = useState(defaultToolSettings);
@@ -80,20 +82,23 @@ export function WhiteboardCanvas({ draft, history, dispatchHistory }: Whiteboard
     syncTheme();
     const themeObserver = new MutationObserver(syncTheme);
     themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
-    const observer = new ResizeObserver(([entry]) => {
-      setUnavailable(renderer === null);
+    let reportedAvailability = false;
+    const surface = observeCanvasSurface(canvas, { width, height }, (layout) => {
+      if (!reportedAvailability) {
+        setUnavailable(renderer === null);
+        reportedAvailability = true;
+      }
       if (!renderer) return;
+      cancelActiveGesture();
       hideEraserCursor(canvas, cursor);
-      const gesture = gestureRef.current;
-      gesture?.addPoint(gesture.pointerId, null);
-      renderer.resize({ width, height }, entry.contentRect, window.devicePixelRatio);
+      renderer.resize({ width, height }, layout);
       renderer.paintDraft(strokesRef.current);
-      if (gesture) renderer.paintPreview(gesture.strokes);
     });
-    observer.observe(canvas);
+    measureSurfaceRef.current = surface.measure;
 
     return () => {
-      observer.disconnect();
+      surface.disconnect();
+      measureSurfaceRef.current = null;
       themeObserver.disconnect();
       renderer?.clearPreview();
       hideEraserCursor(canvas, cursor);
@@ -106,16 +111,23 @@ export function WhiteboardCanvas({ draft, history, dispatchHistory }: Whiteboard
       frameRef.current = null;
       rendererRef.current = null;
     };
-  }, [draft.questionId, width, height]);
+  }, [draft.questionId, width, height, cancelActiveGesture]);
 
   function projectPointer(canvas: HTMLCanvasElement) {
     const bounds = canvas.getBoundingClientRect();
-    const fit = fitDrawingSurface(draft.size, bounds);
+    // A pointer event may arrive before ResizeObserver delivers the changed box.
+    const fit = measureSurfaceRef.current?.(bounds) ?? null;
+    const origin = { x: bounds.left, y: bounds.top };
+    const gesture = gestureRef.current;
+    // A layout shift can move the board without triggering ResizeObserver.
+    if (gesture && Math.max(Math.abs(origin.x - gesture.origin.x), Math.abs(origin.y - gesture.origin.y)) >= 1) {
+      cancelActiveGesture();
+    }
     const point = (event: { clientX: number; clientY: number }) => ({
-      x: event.clientX - bounds.left,
-      y: event.clientY - bounds.top,
+      x: event.clientX - origin.x,
+      y: event.clientY - origin.y,
     });
-    return { fit, point, project: (event: { clientX: number; clientY: number }) =>
+    return { fit, origin, point, project: (event: { clientX: number; clientY: number }) =>
       fit && toDrawingPoint(point(event), draft.size, fit) };
   }
 
@@ -173,7 +185,7 @@ export function WhiteboardCanvas({ draft, history, dispatchHistory }: Whiteboard
       if (error instanceof DOMException && error.name === "NotFoundError") return;
       throw error;
     }
-    gestureRef.current = gesture;
+    gestureRef.current = { ...gesture, origin: projection.origin };
     updateCursor(event, gesture.style, projection);
     schedulePreview();
   }
@@ -183,6 +195,7 @@ export function WhiteboardCanvas({ draft, history, dispatchHistory }: Whiteboard
     if (gesture && gesture.pointerId !== event.pointerId) return;
     if (!gesture && style?.tool !== "eraser") return;
     const projection = projectPointer(event.currentTarget);
+    if (gesture !== gestureRef.current) return;
     updateCursor(event, gesture?.style ?? style, projection);
     if (!gesture) return;
     for (const sample of event.nativeEvent.getCoalescedEvents?.() ?? []) {
@@ -201,6 +214,7 @@ export function WhiteboardCanvas({ draft, history, dispatchHistory }: Whiteboard
     const gesture = gestureRef.current;
     if (gesture?.pointerId !== event.pointerId) return;
     const projection = projectPointer(event.currentTarget);
+    if (gesture !== gestureRef.current) return;
     const strokes = gesture.finish(event.pointerId, projection.project(event));
     endPreview(event.currentTarget, event.pointerId);
     if (strokes) dispatchHistory({ type: "commit", strokes });
@@ -227,7 +241,9 @@ export function WhiteboardCanvas({ draft, history, dispatchHistory }: Whiteboard
       <div className="relative h-[clamp(18rem,57vw,30rem)] min-w-0 overflow-hidden rounded-lg border bg-surface">
         <canvas
           ref={canvasRef}
-          className="block size-full touch-none select-none cursor-crosshair focus-visible:outline-2 focus-visible:-outline-offset-2"
+          className="absolute inset-0 block size-full touch-none select-none cursor-crosshair focus-visible:outline-2 focus-visible:-outline-offset-2"
+          width={0}
+          height={0}
           role="img"
           tabIndex={0}
           aria-label="Lousa de desenho livre. Use o mouse, o toque ou uma caneta digital."
@@ -244,7 +260,8 @@ export function WhiteboardCanvas({ draft, history, dispatchHistory }: Whiteboard
         >
           A lousa precisa de um navegador com suporte a desenho em Canvas.
         </canvas>
-        <canvas ref={previewRef} className="pointer-events-none absolute inset-0 size-full" aria-hidden="true" />
+        <canvas ref={previewRef} width={0} height={0}
+          className="pointer-events-none absolute inset-0 size-full" aria-hidden="true" />
         <div ref={cursorRef} hidden aria-hidden="true"
           className="pointer-events-none absolute top-0 left-0 rounded-full border border-foreground ring-1 ring-background" />
         {unavailable && (

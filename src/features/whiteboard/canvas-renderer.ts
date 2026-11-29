@@ -1,5 +1,5 @@
 import { neutralPenColor } from "./drawing-tools";
-import { fitDrawingSurface } from "./geometry";
+import type { CanvasLayout } from "./geometry";
 import type { Size, Stroke, StrokeStyle } from "./whiteboard";
 
 function paintStroke(context: CanvasRenderingContext2D, clip: Path2D, stroke: Stroke, neutral: string, from = 0) {
@@ -60,28 +60,27 @@ export function createCanvasRenderer(canvas: HTMLCanvasElement, preview: HTMLCan
   };
 
   return {
-    resize(logical: Size, surface: Size, pixelRatio: number) {
+    resize(logical: Size, layout: CanvasLayout | null) {
       clearPreview();
-      const fit = fitDrawingSurface(logical, surface);
-      const ratio = Number.isFinite(pixelRatio) && pixelRatio > 0 ? pixelRatio : 1;
-      const width = Math.round(surface.width * ratio);
-      const height = Math.round(surface.height * ratio);
-      clip = null;
-      if (fit && width > 0 && height > 0 && Number.isFinite(width) && Number.isFinite(height)) {
-        clip = new Path2D();
-        clip.rect(0, 0, logical.width, logical.height);
-      }
+      const { width, height } = layout?.pixels ?? { width: 0, height: 0 };
+      clip = layout ? new Path2D() : null;
+      clip?.rect(0, 0, logical.width, logical.height);
       painted = [];
 
       for (const context of [drawing, overlay]) {
-        context.canvas.width = clip ? width : 0;
-        context.canvas.height = clip ? height : 0;
-        if (!fit || !clip) continue;
+        const bitmap = context.canvas;
+        if (bitmap.width === width && bitmap.height === height) {
+          clear(context);
+        } else {
+          // Shrink first to keep intermediate buffers within the same pixel budget.
+          if (width < bitmap.width) bitmap.width = width;
+          if (height !== bitmap.height) bitmap.height = height;
+          if (width > bitmap.width) bitmap.width = width;
+        }
+        if (!layout) continue;
 
-        const xRatio = width / surface.width;
-        const yRatio = height / surface.height;
-        context.setTransform(fit.scale * xRatio, 0, 0, fit.scale * yRatio,
-          fit.offset.x * xRatio, fit.offset.y * yRatio);
+        const { scale, offset } = layout.transform;
+        context.setTransform(scale.x, 0, 0, scale.y, offset.x, offset.y);
         context.lineCap = "round";
         context.lineJoin = "round";
       }
