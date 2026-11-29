@@ -1,18 +1,18 @@
-import type { Point, Stroke } from "./whiteboard";
+import type { Point, Stroke, StrokeStyle } from "./whiteboard";
 
-const penStyle = { tool: "pen", color: "#3b82f6", width: 4 } as const;
-
-type PenStroke = Stroke & { points: [Point, ...Point[]]; style: typeof penStyle };
+type ActiveStroke = Stroke & { points: [Point, ...Point[]] };
 
 function isDrawingPoint(point: Point | null): point is Point {
   return point !== null && Number.isFinite(point.x) && Number.isFinite(point.y);
 }
 
-export function startPenGesture(pointerId: number, point: Point | null) {
-  if (!isDrawingPoint(point)) return null;
+export function startStrokeGesture(pointerId: number, point: Point | null, style: StrokeStyle | null) {
+  if (!isDrawingPoint(point) || !style) return null;
 
-  const strokes: PenStroke[] = [];
-  let current: PenStroke | null = null;
+  const gestureId = crypto.getRandomValues(new Uint32Array(4)).join("-");
+  const capturedStyle: StrokeStyle = { ...style };
+  const strokes: ActiveStroke[] = [];
+  let current: ActiveStroke | null = null;
   let active = true;
 
   function addPoint(id: number, point: Point | null) {
@@ -21,8 +21,9 @@ export function startPenGesture(pointerId: number, point: Point | null) {
       current = null;
     } else if (!current) {
       current = {
-        id: crypto.getRandomValues(new Uint32Array(4)).join("-"),
-        style: penStyle,
+        id: `${gestureId}:${strokes.length}`,
+        gestureId,
+        style: capturedStyle,
         points: [point],
       };
       strokes.push(current);
@@ -41,6 +42,7 @@ export function startPenGesture(pointerId: number, point: Point | null) {
   addPoint(pointerId, point);
   return {
     pointerId,
+    style: capturedStyle,
     strokes: strokes as readonly Stroke[],
     addPoint,
     cancel,

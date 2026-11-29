@@ -6,11 +6,26 @@ import {
   toLogicalPoint,
   toSurfacePoint,
 } from "../src/features/whiteboard/geometry.ts";
-import { startPenGesture } from "../src/features/whiteboard/pen-gesture.ts";
+import { startStrokeGesture } from "../src/features/whiteboard/stroke-gesture.ts";
+import { defaultToolSettings, getStrokeStyle } from "../src/features/whiteboard/drawing-tools.ts";
 
 const logicalSize = { width: 800, height: 600 };
 const desktopSize = { width: 1200, height: 600 };
 const mobileSize = { width: 400, height: 800 };
+const defaultPen = getStrokeStyle(defaultToolSettings);
+
+test("resolves tool settings to logical widths and rejects unsupported choices", () => {
+  assert.deepEqual(defaultPen, { tool: "pen", color: "#3b82f6", width: 4 });
+  assert.deepEqual(getStrokeStyle({ tool: "pen", color: "neutral", weight: "thin" }), {
+    tool: "pen", color: "neutral", width: 2,
+  });
+  assert.deepEqual(getStrokeStyle({ tool: "eraser", color: "red", weight: "thick" }), {
+    tool: "eraser", width: 40,
+  });
+  for (const invalid of [{ tool: "marker" }, { color: "toString" }, { weight: "huge" }]) {
+    assert.equal(getStrokeStyle({ ...defaultToolSettings, ...invalid }), null);
+  }
+});
 
 test("accepts drawing edges and rejects letterboxed margins and invalid coordinates", () => {
   const fit = fitDrawingSurface(logicalSize, mobileSize);
@@ -23,12 +38,12 @@ test("accepts drawing edges and rejects letterboxed margins and invalid coordina
 
 test("commits an isolated point once, retaining its ID and default pen style", () => {
   const point = { x: 10, y: 20 };
-  const gesture = startPenGesture(1, point);
+  const gesture = startStrokeGesture(1, point, defaultPen);
   const id = gesture.strokes[0].id;
   assert.ok(id);
   assert.equal(gesture.finish(2, point), null);
   assert.deepEqual(gesture.finish(1, point), [
-    { id, points: [point], style: { tool: "pen", color: "#3b82f6", width: 4 } },
+    { id, gestureId: gesture.strokes[0].gestureId, points: [point], style: defaultPen },
   ]);
   assert.equal(gesture.finish(1, point), null);
   assert.equal(gesture.cancel(1), false);
@@ -36,29 +51,37 @@ test("commits an isolated point once, retaining its ID and default pen style", (
 
 test("retains point order and final position with independent IDs after reentry", () => {
   const points = [1, 2, 3, 4].map((x) => ({ x, y: x * 2 }));
-  const gesture = startPenGesture(1, points[0]);
+  const style = getStrokeStyle({ tool: "eraser", color: "green", weight: "thin" });
+  const gesture = startStrokeGesture(1, points[0], style);
   gesture.addPoint(2, points[3]);
   gesture.addPoint(1, points[1]);
   gesture.addPoint(1, null);
   gesture.addPoint(1, { x: Infinity, y: 0 });
+  style.width = 40;
   gesture.addPoint(1, points[2]);
   const strokes = gesture.finish(1, points[3]);
   assert.deepEqual(strokes.map((stroke) => stroke.points), [points.slice(0, 2), points.slice(2)]);
   assert.equal(new Set(strokes.map((stroke) => stroke.id)).size, 2);
+  assert.ok(strokes[0].gestureId);
+  assert.equal(strokes[0].gestureId, strokes[1].gestureId);
+  assert.deepEqual(strokes.map((stroke) => stroke.style), [
+    { tool: "eraser", width: 12 }, { tool: "eraser", width: 12 },
+  ]);
 });
 
 test("ignores starts outside the board and cannot finalize a canceled gesture", () => {
   const point = { x: 10, y: 20 };
-  assert.equal(startPenGesture(1, null), null);
-  assert.equal(startPenGesture(1, { x: NaN, y: 20 }), null);
-  const gesture = startPenGesture(1, point);
+  const eraser = getStrokeStyle({ tool: "eraser", color: "blue", weight: "medium" });
+  assert.equal(startStrokeGesture(1, null, eraser), null);
+  assert.equal(startStrokeGesture(1, { x: NaN, y: 20 }, eraser), null);
+  const gesture = startStrokeGesture(1, point, eraser);
   assert.equal(gesture.cancel(2), false);
   assert.equal(gesture.cancel(1), true);
   assert.equal(gesture.cancel(1), false);
   gesture.addPoint(1, { x: 12, y: 24 });
   assert.equal(gesture.finish(1, point), null);
   assert.deepEqual(gesture.strokes[0].points, [point]);
-  assert.deepEqual(startPenGesture(1, point).finish(1, null)[0].points, [point]);
+  assert.deepEqual(startStrokeGesture(1, point, eraser).finish(1, null)[0].points, [point]);
 });
 
 test("centers the logical area within both wide and tall surfaces", () => {
@@ -120,11 +143,15 @@ test("serializes a draft with ordered points, stable stroke IDs and both tools",
     size: logicalSize,
     strokes: [
       { id: "stroke-1", style: { tool: "pen", color: "#2563eb", width: 4 }, points: [{ x: 2, y: 7 }, { x: 5, y: 3 }] },
-      { id: "stroke-2", style: { tool: "eraser", width: 12 }, points: [{ x: 4, y: 4 }] },
+      ...startStrokeGesture(1, { x: 4, y: 4 }, { tool: "eraser", width: 12 }).finish(1, null),
+      ...startStrokeGesture(1, { x: 4, y: 4 }, defaultPen).finish(1, null),
     ],
   };
   const restored = JSON.parse(JSON.stringify(draft));
   assert.deepEqual(restored, draft);
+  assert.deepEqual(restored.strokes.map(({ style }) => style.tool), ["pen", "eraser", "pen"]);
+  assert.equal(restored.strokes[0].gestureId, undefined);
+  assert.notEqual(restored.strokes[1].gestureId, restored.strokes[2].gestureId);
   const fit = fitDrawingSurface(restored.size, mobileSize);
   assert.deepEqual(restored.strokes[0].points.map((point) => toSurfacePoint(point, fit)), [
     { x: 1, y: 253.5 }, { x: 2.5, y: 251.5 },

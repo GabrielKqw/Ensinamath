@@ -15,6 +15,8 @@ export type StrokeStyle =
 
 export interface Stroke {
   readonly id: string;
+  // Older drafts have no gesture ID. New segments share it within a gesture.
+  readonly gestureId?: string;
   readonly points: readonly [Point, ...Point[]];
   readonly style: StrokeStyle;
 }
