@@ -2,17 +2,16 @@
 
 import { NotebookPen, X } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useId, useLayoutEffect, useReducer, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { createDailyScratchpad, getScratchpadPresentation, updateDailyScratchpad } from "../daily-scratchpad";
+import { getScratchpadPresentation } from "../daily-scratchpad";
+import { useDailyScratchpad } from "./daily-scratchpad-provider";
 import { ScratchpadDialog } from "./scratchpad-dialog";
 
 const WhiteboardCanvas = dynamic(
   () => import("@/features/whiteboard/whiteboard-canvas").then((module) => module.WhiteboardCanvas),
   { loading: () => <p role="status" className="py-4 text-sm text-muted-foreground">Carregando rascunho…</p> },
 );
-
-const draftSize = { width: 800, height: 600 };
 
 function focusCurrentDifficulty(workspace: HTMLDivElement | null) {
   workspace?.querySelector<HTMLAnchorElement>('nav a[aria-current="page"]')?.focus();
@@ -31,9 +30,10 @@ export function DailyChallengeWorkspace({ questionId, intro, navigation, childre
   const restoreFocus = useRef<boolean | null>(null);
   const panelId = useId();
   const [presentation, setPresentation] = useState<ReturnType<typeof getScratchpadPresentation>>("modal");
-  const [scratchpad, dispatch] = useReducer(updateDailyScratchpad, questionId, createDailyScratchpad);
-  if (scratchpad.questionId !== questionId) dispatch({ type: "question", questionId });
-  const open = scratchpad.open && scratchpad.questionId === questionId;
+  const { state, dispatch } = useDailyScratchpad();
+  const opening = state.opening?.questionId === questionId ? state.opening : null;
+  const scratchpad = opening && state.drafts.get(questionId);
+  const open = Boolean(scratchpad);
   const desktopOpen = open && presentation === "desktop";
 
   useLayoutEffect(() => {
@@ -56,14 +56,17 @@ export function DailyChallengeWorkspace({ questionId, intro, navigation, childre
   }, [desktopOpen, open]);
 
   useLayoutEffect(() => {
-    if (!open) return;
+    if (!opening) return;
     const closeOnNavigation = () => {
       restoreFocus.current = true;
-      dispatch({ type: "close", questionId });
+      dispatch({ type: "close", opening });
     };
     window.addEventListener("popstate", closeOnNavigation);
-    return () => window.removeEventListener("popstate", closeOnNavigation);
-  }, [open, questionId]);
+    return () => {
+      window.removeEventListener("popstate", closeOnNavigation);
+      dispatch({ type: "close", opening });
+    };
+  }, [dispatch, opening]);
 
   useLayoutEffect(() => {
     if (lastFocusInPanel.current && document.activeElement === document.body) {
@@ -73,8 +76,9 @@ export function DailyChallengeWorkspace({ questionId, intro, navigation, childre
   }, [questionId]);
 
   function dismissScratchpad() {
+    if (!opening) return;
     restoreFocus.current = !desktopOpen;
-    dispatch({ type: "close", questionId });
+    dispatch({ type: "close", opening });
   }
 
   function toggleScratchpad() {
@@ -84,16 +88,16 @@ export function DailyChallengeWorkspace({ questionId, intro, navigation, childre
     }
     const width = workspaceRef.current?.getBoundingClientRect().width ?? 0;
     setPresentation(getScratchpadPresentation(width, presentation, false));
-    dispatch({ type: "open", questionId });
+    dispatch({ type: "open", opening: { questionId } });
   }
 
-  const whiteboard = open && (
+  const whiteboard = opening && scratchpad && (
     <WhiteboardCanvas
-      draft={{ questionId, size: draftSize }}
+      draft={scratchpad}
       history={scratchpad.history}
-      dispatchHistory={(action) => dispatch({ type: "history", questionId, action })}
+      dispatchHistory={(action) => dispatch({ type: "history", opening, action })}
       settings={scratchpad.settings}
-      onSettingsChange={(settings) => dispatch({ type: "settings", questionId, settings })}
+      onSettingsChange={(settings) => dispatch({ type: "settings", opening, settings })}
       fillAvailableSpace={!desktopOpen}
     />
   );

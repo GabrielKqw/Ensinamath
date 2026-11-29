@@ -34,6 +34,16 @@ pelo Playwright. `E2E_BASE_URL` permite trocar o endereço padrão
 `http://127.0.0.1:3000/`. As capturas e o relatório ficam em uma pasta
 temporária, cujo caminho aparece ao final da execução.
 
+## Rascunhos do desafio
+
+Cada questão tem um rascunho criado ao abrir a lousa pela primeira vez.
+Ao trocar de questão, a lousa fecha e conserva os desenhos, o histórico e as
+ferramentas de cada questão. Volte à questão e reabra o rascunho para continuar.
+Os dados ficam na memória desta aba enquanto o layout do desafio estiver
+montado. Recarregar a página por completo ou sair desse layout reinicia os
+rascunhos. O consumo de memória cresce com os pontos e operações guardados
+durante a sessão. A lousa reconstrói a imagem quando é aberta.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

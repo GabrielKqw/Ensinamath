@@ -1,0 +1,7 @@
+ README.md                                          |  10 [32m++[m
+ src/app/(daily-challenge)/layout.tsx               |   7 [32m+[m[31m-[m
+ .../components/daily-challenge-workspace.tsx       |  38 [32m++++[m[31m----[m
+ .../components/daily-scratchpad-provider.tsx       |  24 [32m+++++[m
+ src/features/daily-challenge/daily-scratchpad.ts   |  60 [32m++++++++[m[31m----[m
+ tests/daily-scratchpad.test.mjs                    | 108 [32m+++++++++++++++[m[31m------[m
+ 6 files changed, 182 insertions(+), 65 deletions(-)

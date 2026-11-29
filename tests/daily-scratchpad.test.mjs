@@ -8,7 +8,6 @@ const stroke = {
   points: [{ x: 30, y: 40 }],
   style: { tool: "pen", color: "#3b82f6", width: 4 },
 };
-const apply = (state, action) => updateDailyScratchpad(state, { questionId: state.questionId, ...action });
 
 test("selects the modal at narrow widths and retains an open desktop panel across the hysteresis band", () => {
   assert.equal(getScratchpadPresentation(939, "modal", true), "modal");
@@ -20,35 +19,84 @@ test("selects the modal at narrow widths and retains an open desktop panel acros
   assert.equal(getScratchpadPresentation(NaN, "desktop", true), "modal");
 });
 
-test("opens and closes without recording an operation, preserving the tools and redo branch", () => {
-  const initial = createDailyScratchpad("first");
-  assert.equal(initial.open, false);
-  assert.strictEqual(apply(initial, { type: "close" }), initial);
-  let state = apply(initial, { type: "open" });
-  const settings = { tool: "eraser", color: "green", weight: "thick" };
-  state = apply(state, { type: "settings", settings });
-  state = apply(state, { type: "history", action: { type: "commit", strokes: [stroke] } });
-  state = apply(state, { type: "history", action: { type: "undo" } });
-  const closed = apply(state, { type: "close" });
-  assert.equal(closed.open, false);
-  assert.strictEqual(closed.history, state.history);
-  assert.strictEqual(closed.settings, settings);
-  assert.strictEqual(apply(closed, { type: "history", action: { type: "redo" } }), closed);
-  const reopened = apply(closed, { type: "open" });
-  assert.equal(reopened.open, true);
-  assert.strictEqual(reopened.history, state.history);
-  assert.strictEqual(apply(reopened, { type: "history", action: { type: "redo" } }).history.operations[0].strokes[0], stroke);
+const settings = { tool: "eraser", color: "green", weight: "thick" };
+const apply = (state, opening, action) => updateDailyScratchpad(state, { opening, ...action });
+const history = (state, opening, action) => apply(state, opening, { type: "history", action });
+
+test("creates drafts on demand and reopens with the same logical size, tools and redo branch", () => {
+  const initial = createDailyScratchpad();
+  const opening = { questionId: "first" };
+  assert.equal(initial.opening, null);
+  assert.equal(initial.drafts.size, 0);
+  assert.strictEqual(apply(initial, opening, { type: "close" }), initial);
+
+  let state = apply(initial, opening, { type: "open" });
+  assert.deepEqual(state.drafts.get("first").size, { width: 800, height: 600 });
+  state = apply(state, opening, { type: "settings", settings });
+  state = history(state, opening, { type: "commit", strokes: [stroke] });
+  state = history(state, opening, { type: "undo" });
+  const closed = apply(state, opening, { type: "close" });
+  assert.equal(closed.opening, null);
+  assert.strictEqual(closed.drafts, state.drafts);
+  assert.strictEqual(closed.drafts.get("first").settings, settings);
+  assert.strictEqual(history(closed, opening, { type: "redo" }), closed);
+
+  const newOpening = { questionId: "first" };
+  const reopened = apply(closed, newOpening, { type: "open" });
+  assert.strictEqual(reopened.opening, newOpening);
+  assert.strictEqual(reopened.drafts, state.drafts);
+  const redone = history(reopened, newOpening, { type: "redo" });
+  assert.equal(redone.drafts.get("first").history.cursor, 1);
+  assert.strictEqual(redone.drafts.get("first").history.operations[0].strokes[0], stroke);
 });
 
-test("switching question IDs closes and resets the draft and rejects late actions from the previous question", () => {
-  const first = apply(createDailyScratchpad("first"), { type: "open" });
-  const drawn = apply(first, { type: "history", action: { type: "commit", strokes: [stroke] } });
-  const second = apply(drawn, { type: "question", questionId: "second" });
-  assert.deepEqual(second, createDailyScratchpad("second"));
-  const openSecond = apply(second, { type: "open" });
-  assert.strictEqual(updateDailyScratchpad(openSecond, {
-    type: "history", questionId: "first", action: { type: "commit", strokes: [stroke] },
-  }), openSecond);
-  assert.strictEqual(apply(openSecond, { type: "question" }), openSecond);
-  assert.strictEqual(drawn.history.operations[0].strokes[0], stroke);
+test("isolates tools and histories by ID even when the difficulty is the same", () => {
+  const questions = [{ id: "first", difficulty: "easy" }, { id: "second", difficulty: "easy" }];
+  const [first, second] = questions.map(({ id }) => ({ questionId: id }));
+  const penCommit = { type: "commit", strokes: [stroke] };
+  const eraser = { ...stroke, id: "eraser", style: { tool: "eraser", width: 24 } };
+  let state = apply(createDailyScratchpad(), first, { type: "open" });
+  state = history(state, first, penCommit);
+  assert.strictEqual(history(state, first, penCommit), state);
+  state = history(state, first, { type: "commit", strokes: [eraser] });
+  state = history(state, first, { type: "clear" });
+  state = history(state, first, { type: "undo" });
+  state = apply(state, first, { type: "settings", settings });
+  const firstDraft = state.drafts.get("first");
+  const firstMap = state.drafts;
+
+  state = apply(apply(state, first, { type: "close" }), second, { type: "open" });
+  const secondDraft = state.drafts.get("second");
+  assert.deepEqual(secondDraft.history, { cursor: 0, operations: [] });
+  assert.equal(secondDraft.settings.tool, "pen");
+  assert.equal(firstMap.has("second"), false);
+  state = history(state, second, penCommit);
+  state = history(state, second, { type: "undo" });
+
+  const newFirst = { ...first };
+  state = apply(apply(state, second, { type: "close" }), newFirst, { type: "open" });
+  assert.strictEqual(state.drafts.get("first"), firstDraft);
+  state = history(state, newFirst, { type: "redo" });
+  assert.equal(state.drafts.get("first").history.cursor, 3);
+  assert.equal(state.drafts.get("first").history.operations[2].type, "clear");
+  state = history(state, newFirst, { type: "undo" });
+  state = history(state, newFirst, { type: "commit", strokes: [{ ...stroke, id: "replacement" }] });
+  assert.equal(state.drafts.get("first").history.operations[2].strokes[0].id, "replacement");
+  assert.equal(state.drafts.get("second").history.cursor, 0);
+  assert.equal(state.drafts.get("second").history.operations.length, 1);
+  assert.strictEqual(firstDraft.history.operations[1].strokes[0], eraser);
+  assert.equal(firstDraft.history.cursor, 2);
+  assert.equal(secondDraft.history.cursor, 0);
+});
+
+test("ignores callbacks from another question and from previous openings of the same question", () => {
+  const first = { questionId: "first" };
+  const second = { questionId: "second" };
+  let state = apply(createDailyScratchpad(), first, { type: "open" });
+  state = apply(apply(state, first, { type: "close" }), second, { type: "open" });
+  assert.strictEqual(history(state, first, { type: "commit", strokes: [stroke] }), state);
+  state = apply(apply(state, second, { type: "close" }), { ...first }, { type: "open" });
+  assert.strictEqual(apply(state, first, { type: "settings", settings }), state);
+  assert.strictEqual(apply(state, first, { type: "close" }), state);
+  assert.strictEqual(history(state, { questionId: "missing" }, { type: "clear" }), state);
 });
