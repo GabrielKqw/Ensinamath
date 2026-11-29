@@ -13,19 +13,27 @@ export function AppChrome({ brand, navigation, children }: {
 }) {
   const [collapsed, setCollapsed] = useState(false);
   const drawer = useRef<HTMLDialogElement>(null);
+  const sidebar = useRef<HTMLElement>(null);
+  const menuToggle = useRef<HTMLButtonElement>(null);
   const sidebarToggle = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const desktop = window.matchMedia("(min-width: 48rem)");
-    const closeDrawer = () => {
-      if (desktop.matches && drawer.current?.open) {
+    const closeHiddenNavigation = () => {
+      if (!desktop.matches) {
+        const dialog = sidebar.current?.querySelector<HTMLDialogElement>("dialog[open]");
+        if (dialog) {
+          dialog.close();
+          menuToggle.current?.focus({ preventScroll: true });
+        }
+      } else if (drawer.current?.open) {
         drawer.current.querySelector<HTMLDialogElement>("dialog[open]")?.close();
         drawer.current.close();
         sidebarToggle.current?.focus();
       }
     };
-    desktop.addEventListener("change", closeDrawer);
-    return () => desktop.removeEventListener("change", closeDrawer);
+    desktop.addEventListener("change", closeHiddenNavigation);
+    return () => desktop.removeEventListener("change", closeHiddenNavigation);
   }, []);
 
   const sidebarLabel = collapsed ? "Expandir barra lateral" : "Recolher barra lateral";
@@ -41,6 +49,7 @@ export function AppChrome({ brand, navigation, children }: {
       </a>
       <aside
         id="desktop-sidebar"
+        ref={sidebar}
         data-collapsed={collapsed}
         className="group/sidebar sticky top-0 hidden h-dvh w-62 shrink-0 flex-col overflow-y-auto border-r bg-surface data-[collapsed=true]:w-17 md:flex"
       >
@@ -53,6 +62,7 @@ export function AppChrome({ brand, navigation, children }: {
         <header className="sticky top-0 z-10 flex h-14 items-center gap-2 border-b bg-background px-2 md:px-3">
           <button
             type="button"
+            ref={menuToggle}
             aria-label="Abrir menu"
             aria-haspopup="dialog"
             aria-controls="mobile-navigation"
