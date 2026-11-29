@@ -1,17 +1,20 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
-import type { PointerEvent } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { KeyboardEvent, PointerEvent } from "react";
 import { createCanvasRenderer } from "./canvas-renderer";
 import { defaultToolSettings, getStrokeStyle } from "./drawing-tools";
 import { fitDrawingSurface, toDrawingPoint } from "./geometry";
 import { startStrokeGesture } from "./stroke-gesture";
-import type { Stroke, StrokeStyle, WhiteboardDraft } from "./whiteboard";
+import type { StrokeStyle, WhiteboardDraft } from "./whiteboard";
+import { getHistoryAvailability, getVisibleStrokes } from "./whiteboard-history";
+import type { HistoryAction, HistoryCommand, WhiteboardHistory } from "./whiteboard-history";
 import { WhiteboardToolbar } from "./whiteboard-toolbar";
 
 interface WhiteboardCanvasProps {
-  draft: WhiteboardDraft;
-  onCommit: (strokes: readonly Stroke[]) => void;
+  draft: Pick<WhiteboardDraft, "questionId" | "size">;
+  history: WhiteboardHistory;
+  dispatchHistory: (action: HistoryAction) => void;
 }
 
 function hideEraserCursor(canvas: HTMLCanvasElement, cursor: HTMLDivElement | null) {
@@ -19,12 +22,14 @@ function hideEraserCursor(canvas: HTMLCanvasElement, cursor: HTMLDivElement | nu
   canvas.style.removeProperty("cursor");
 }
 
-export function WhiteboardCanvas({ draft, onCommit }: WhiteboardCanvasProps) {
+export function WhiteboardCanvas({ draft, history, dispatchHistory }: WhiteboardCanvasProps) {
+  const strokes = useMemo(() => getVisibleStrokes(history), [history]);
+  const historyAvailability = getHistoryAvailability(history);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const previewRef = useRef<HTMLCanvasElement>(null);
   const cursorRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<ReturnType<typeof createCanvasRenderer>>(null);
-  const strokesRef = useRef(draft.strokes);
+  const strokesRef = useRef(strokes);
   const gestureRef = useRef<ReturnType<typeof startStrokeGesture>>(null);
   const frameRef = useRef<number | null>(null);
   const [unavailable, setUnavailable] = useState(false);
@@ -32,15 +37,27 @@ export function WhiteboardCanvas({ draft, onCommit }: WhiteboardCanvasProps) {
   const style = getStrokeStyle(settings);
   const { width, height } = draft.size;
 
-  useLayoutEffect(() => {
-    strokesRef.current = draft.strokes;
-    const renderer = rendererRef.current;
+  const endPreview = useCallback((canvas: HTMLCanvasElement, pointerId: number) => {
+    gestureRef.current = null;
+    if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
+    frameRef.current = null;
+    rendererRef.current?.clearPreview();
+    hideEraserCursor(canvas, cursorRef.current);
+    if (canvas.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId);
+  }, []);
+
+  const cancelActiveGesture = useCallback(() => {
+    const canvas = canvasRef.current;
     const gesture = gestureRef.current;
-    if (renderer?.paintDraft(draft.strokes) && gesture?.style.tool === "eraser") {
-      renderer.clearPreview();
-      renderer.paintPreview(gesture.strokes);
-    }
-  }, [draft.strokes]);
+    if (canvas && gesture?.cancel(gesture.pointerId)) endPreview(canvas, gesture.pointerId);
+  }, [endPreview]);
+
+  useLayoutEffect(() => {
+    // A controlled history update can also originate outside the toolbar.
+    cancelActiveGesture();
+    strokesRef.current = strokes;
+    rendererRef.current?.paintDraft(strokes);
+  }, [strokes, cancelActiveGesture]);
 
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
@@ -128,13 +145,18 @@ export function WhiteboardCanvas({ draft, onCommit }: WhiteboardCanvasProps) {
     });
   }
 
-  function endPreview(canvas: HTMLCanvasElement, pointerId: number) {
-    gestureRef.current = null;
-    if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
-    frameRef.current = null;
-    rendererRef.current?.clearPreview();
-    hideEraserCursor(canvas, cursorRef.current);
-    if (canvas.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId);
+  function handleHistoryCommand(command: HistoryCommand) {
+    cancelActiveGesture();
+    dispatchHistory({ type: command });
+  }
+
+  function handleHistoryShortcut(event: KeyboardEvent<HTMLDivElement>) {
+    if (!event.ctrlKey || event.altKey || event.metaKey || event.nativeEvent.isComposing) return;
+    const key = event.key.toLowerCase();
+    const command = key === "z" ? (event.shiftKey ? "redo" : "undo") : key === "y" && !event.shiftKey ? "redo" : null;
+    if (!command || !historyAvailability[command]) return;
+    event.preventDefault();
+    handleHistoryCommand(command);
   }
 
   function handleDown(event: PointerEvent<HTMLCanvasElement>) {
@@ -181,7 +203,7 @@ export function WhiteboardCanvas({ draft, onCommit }: WhiteboardCanvasProps) {
     const projection = projectPointer(event.currentTarget);
     const strokes = gesture.finish(event.pointerId, projection.project(event));
     endPreview(event.currentTarget, event.pointerId);
-    if (strokes) onCommit(strokes);
+    if (strokes) dispatchHistory({ type: "commit", strokes });
     updateCursor(event, style, projection);
   }
 
@@ -192,16 +214,22 @@ export function WhiteboardCanvas({ draft, onCommit }: WhiteboardCanvasProps) {
   }
 
   return (
-    <div className="min-w-0 space-y-2">
-      <WhiteboardToolbar settings={settings} onChange={(next) => {
-        setSettings(next);
-        if (!gestureRef.current && canvasRef.current) hideEraserCursor(canvasRef.current, cursorRef.current);
-      }} />
+    <div className="min-w-0 space-y-2" onKeyDown={handleHistoryShortcut}>
+      <WhiteboardToolbar
+        settings={settings}
+        onChange={(next) => {
+          setSettings(next);
+          if (!gestureRef.current && canvasRef.current) hideEraserCursor(canvasRef.current, cursorRef.current);
+        }}
+        historyAvailability={historyAvailability}
+        onHistoryCommand={handleHistoryCommand}
+      />
       <div className="relative h-[clamp(18rem,57vw,30rem)] min-w-0 overflow-hidden rounded-lg border bg-surface">
         <canvas
           ref={canvasRef}
-          className="block size-full touch-none select-none cursor-crosshair"
+          className="block size-full touch-none select-none cursor-crosshair focus-visible:outline-2 focus-visible:-outline-offset-2"
           role="img"
+          tabIndex={0}
           aria-label="Lousa de desenho livre. Use o mouse, o toque ou uma caneta digital."
           onPointerDown={handleDown}
           onPointerMove={handleMove}

@@ -1,8 +1,9 @@
 "use client";
 
-import { Eraser, Pencil } from "lucide-react";
+import { Eraser, Pencil, Redo2, Trash2, Undo2 } from "lucide-react";
 import { neutralPenColor, penColors } from "./drawing-tools";
 import type { ToolSettings } from "./drawing-tools";
+import type { HistoryCommand } from "./whiteboard-history";
 
 const buttonClass = "relative inline-flex min-h-10 min-w-10 items-center justify-center gap-1.5 rounded-md border border-transparent px-2 text-sm hover:bg-accent aria-pressed:border-foreground aria-pressed:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2";
 const colors = [
@@ -11,13 +12,20 @@ const colors = [
 const weights = [
   ["thin", "Fina", "h-px"], ["medium", "Média", "h-0.5"], ["thick", "Grossa", "h-1"],
 ] as const;
+const historyButtons = [
+  { command: "undo", label: "Desfazer", Icon: Undo2, shortcuts: "Control+Z" },
+  { command: "redo", label: "Refazer", Icon: Redo2, shortcuts: "Control+Shift+Z Control+Y" },
+  { command: "clear", label: "Limpar rascunho", Icon: Trash2, shortcuts: undefined },
+] as const;
 
 interface WhiteboardToolbarProps {
   settings: ToolSettings;
   onChange: (settings: ToolSettings) => void;
+  historyAvailability: Record<HistoryCommand, boolean>;
+  onHistoryCommand: (command: HistoryCommand) => void;
 }
 
-export function WhiteboardToolbar({ settings, onChange }: WhiteboardToolbarProps) {
+export function WhiteboardToolbar({ settings, onChange, historyAvailability, onHistoryCommand }: WhiteboardToolbarProps) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2" role="group" aria-label="Ferramentas da lousa">
       <div className="flex gap-1" role="group" aria-label="Ferramenta ativa">
@@ -46,6 +54,16 @@ export function WhiteboardToolbar({ settings, onChange }: WhiteboardToolbarProps
             aria-pressed={settings.weight === weight} onClick={() => onChange({ ...settings, weight })}>
             <span aria-hidden="true" className={`w-3 rounded-full bg-current ${line}`} />
             {label}
+          </button>
+        ))}
+      </div>
+      <div className="flex gap-1" role="group" aria-label="Histórico do rascunho">
+        {historyButtons.map(({ command, label, Icon, shortcuts }) => (
+          <button key={command} type="button" title={label} aria-label={label}
+            aria-keyshortcuts={shortcuts}
+            className={buttonClass + " disabled:text-muted-foreground disabled:hover:bg-transparent"}
+            disabled={!historyAvailability[command]} onClick={() => onHistoryCommand(command)}>
+            <Icon className="size-4" aria-hidden="true" />
           </button>
         ))}
       </div>
