@@ -20,13 +20,13 @@ You can start editing the page by modifying `src/app/(daily-challenge)/page.tsx`
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
-## Validação do desafio diário
+## Validação do desafio diário e da lousa
 
 Execute `npm test` para os testes unitários. Para o fluxo integrado, rode o
 build com `npm run build` e inicie-o com `npm run start`. Em outro terminal,
-execute `node scripts/daily-challenge-e2e.mjs`.
+execute `node scripts/daily-challenge-e2e.mjs` e `node scripts/whiteboard-e2e.mjs`.
 
-O roteiro usa uma instalação existente de Playwright. Se ela estiver fora
+Os roteiros usam uma instalação existente de Playwright. Se ela estiver fora
 do projeto, defina `PLAYWRIGHT_MODULE` com o caminho absoluto para
 `playwright/index.mjs`. Defina `PLAYWRIGHT_BROWSER` com o caminho do
 executável do Edge ou Chromium se não estiver usando o Chromium provisionado
@@ -36,6 +36,13 @@ temporária, cujo caminho aparece ao final da execução.
 
 ## Rascunhos do desafio
 
+Use **Rascunho** para abrir o painel lateral quando houver espaço ou o modal
+em tela cheia em telas estreitas. A lousa oferece caneta com cores e
+espessuras, borracha parcial e histórico por gesto. É possível desfazer,
+refazer e desfazer uma limpeza. No modal, **Voltar à questão** ou **Escape**
+fecha a lousa. Os controles aceitam teclado, e o desenho livre depende de
+mouse, toque ou caneta digital.
+
 Cada questão tem um rascunho criado ao abrir a lousa pela primeira vez.
 Ao trocar de questão, a lousa fecha e conserva os desenhos, o histórico e as
 ferramentas de cada questão. Volte à questão e reabra o rascunho para continuar.
@@ -43,6 +50,11 @@ Os dados ficam na memória desta aba enquanto o layout do desafio estiver
 montado. Recarregar a página por completo ou sair desse layout reinicia os
 rascunhos. O consumo de memória cresce com os pontos e operações guardados
 durante a sessão. A lousa reconstrói a imagem quando é aberta.
+
+A trava de resposta confirmada vale na aba durante a sessão. O servidor
+valida cada envio e ainda não limita tentativas entre abas ou após recarregar.
+Quando houver renovação diária, o ciclo de vida dos provedores de respostas e
+rascunhos deverá acompanhar a identidade do desafio.
 
 ## Learn More
 
