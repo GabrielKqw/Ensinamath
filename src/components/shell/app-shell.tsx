@@ -72,7 +72,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <main
         id="main-content"
         tabIndex={-1}
-        className="mx-auto w-full max-w-3xl px-5 pt-16 pb-16 sm:px-8 md:pt-24 lg:pt-28"
+        className="mx-auto w-full max-w-3xl px-5 pt-16 pb-16 sm:px-8 md:pt-24 lg:pt-28 has-[[data-daily-workspace]]:max-w-none"
       >
         {children}
       </main>

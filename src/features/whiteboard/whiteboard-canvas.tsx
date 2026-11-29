@@ -4,7 +4,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
 import { createCanvasRenderer } from "./canvas-renderer";
 import { observeCanvasSurface } from "./canvas-surface";
-import { defaultToolSettings, getStrokeStyle } from "./drawing-tools";
+import { getStrokeStyle, type ToolSettings } from "./drawing-tools";
 import { toDrawingPoint } from "./geometry";
 import { startStrokeGesture } from "./stroke-gesture";
 import type { Point, StrokeStyle, WhiteboardDraft } from "./whiteboard";
@@ -16,6 +16,8 @@ interface WhiteboardCanvasProps {
   draft: Pick<WhiteboardDraft, "questionId" | "size">;
   history: WhiteboardHistory;
   dispatchHistory: (action: HistoryAction) => void;
+  settings: ToolSettings;
+  onSettingsChange: (settings: ToolSettings) => void;
 }
 
 function hideEraserCursor(canvas: HTMLCanvasElement, cursor: HTMLDivElement | null) {
@@ -23,7 +25,7 @@ function hideEraserCursor(canvas: HTMLCanvasElement, cursor: HTMLDivElement | nu
   canvas.style.removeProperty("cursor");
 }
 
-export function WhiteboardCanvas({ draft, history, dispatchHistory }: WhiteboardCanvasProps) {
+export function WhiteboardCanvas({ draft, history, dispatchHistory, settings, onSettingsChange }: WhiteboardCanvasProps) {
   const strokes = useMemo(() => getVisibleStrokes(history), [history]);
   const historyAvailability = getHistoryAvailability(history);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -35,7 +37,6 @@ export function WhiteboardCanvas({ draft, history, dispatchHistory }: Whiteboard
   const gestureRef = useRef<(NonNullable<ReturnType<typeof startStrokeGesture>> & { origin: Point }) | null>(null);
   const frameRef = useRef<number | null>(null);
   const [unavailable, setUnavailable] = useState(false);
-  const [settings, setSettings] = useState(defaultToolSettings);
   const style = getStrokeStyle(settings);
   const { width, height } = draft.size;
 
@@ -100,7 +101,7 @@ export function WhiteboardCanvas({ draft, history, dispatchHistory }: Whiteboard
       surface.disconnect();
       measureSurfaceRef.current = null;
       themeObserver.disconnect();
-      renderer?.clearPreview();
+      renderer?.resize({ width, height }, null);
       hideEraserCursor(canvas, cursor);
       const gesture = gestureRef.current;
       gestureRef.current = null;
@@ -232,13 +233,13 @@ export function WhiteboardCanvas({ draft, history, dispatchHistory }: Whiteboard
       <WhiteboardToolbar
         settings={settings}
         onChange={(next) => {
-          setSettings(next);
+          onSettingsChange(next);
           if (!gestureRef.current && canvasRef.current) hideEraserCursor(canvasRef.current, cursorRef.current);
         }}
         historyAvailability={historyAvailability}
         onHistoryCommand={handleHistoryCommand}
       />
-      <div className="relative h-[clamp(18rem,57vw,30rem)] min-w-0 overflow-hidden rounded-lg border bg-surface">
+      <div className="relative h-[var(--whiteboard-height,clamp(18rem,57vw,30rem))] min-w-0 overflow-hidden rounded-lg border bg-surface">
         <canvas
           ref={canvasRef}
           className="absolute inset-0 block size-full touch-none select-none cursor-crosshair focus-visible:outline-2 focus-visible:-outline-offset-2"

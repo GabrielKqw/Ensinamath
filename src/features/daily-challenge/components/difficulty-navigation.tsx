@@ -4,7 +4,7 @@ import type { QuestionDifficulty } from "../question";
 
 export function DifficultyNavigation({ active }: { active: QuestionDifficulty }) {
   return (
-    <nav aria-label="Dificuldade do desafio" className="mt-6 border-b border-border">
+    <nav aria-label="Dificuldade do desafio">
       <ul className="flex gap-1 sm:gap-2">
         {difficultyOptions.map(({ value, label }) => (
           <li key={value}>
