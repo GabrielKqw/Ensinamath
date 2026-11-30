@@ -1,6 +1,6 @@
 # Banco de questões do EnsinaMath
 
-**Status · arquitetura aprovada na revisão 4.1B — Sprint 04.** A implementação do banco, das regras operacionais e da integração com o calendário está planejada. O protótipo usa dados em memória e questões autorais. O escopo vigente e as etapas de entrega estão na [especificação de produto](../product/specification.md) e no [roadmap](../product/roadmap.md).
+**Status · arquitetura aprovada na revisão 4.1B, schema e integridade transacional auditados na 4.3C — Sprint 04.** As migrações e os testes SQL ficam em `supabase/`. O protótipo usa dados em memória e questões autorais. O escopo vigente e as etapas de entrega estão na [especificação de produto](../product/specification.md) e no [roadmap](../product/roadmap.md).
 
 ## Requisitos e decisão
 
@@ -48,7 +48,7 @@ erDiagram
     CONTENT_ASSETS }o..o{ SUPPORTING_TEXTS : "referência nos blocos JSONB"
 ```
 
-Cardinalidade indica quantas linhas podem participar de um vínculo. Por exemplo, uma questão pode ter várias versões, mas cada versão pertence a uma questão. Uma **chave primária (PK)** identifica uma linha. Uma **chave estrangeira (FK)** exige que a linha referenciada exista, garantindo integridade referencial. Uma chave composta usa mais de uma coluna. No diagrama, rascunhos podem ter zero itens ou alternativas. A aprovação e a publicação exigem contagens específicas. Os vínculos pontilhados com recursos são verificados na aplicação durante a publicação.
+Cardinalidade indica quantas linhas podem participar de um vínculo. Por exemplo, uma questão pode ter várias versões, mas cada versão pertence a uma questão. Uma **chave primária (PK)** identifica uma linha. Uma **chave estrangeira (FK)** exige que a linha referenciada exista, garantindo integridade referencial. Uma chave composta usa mais de uma coluna. No diagrama, rascunhos podem ter zero itens ou alternativas. A aprovação e a publicação exigem contagens específicas. As rotinas SQL verificam os vínculos pontilhados com recursos na aprovação e no calendário. A aplicação valida a representação completa e controla a entrega.
 
 ### Dicionário de dados
 
@@ -69,6 +69,46 @@ Campos obrigatórios por padrão. **?** indica nulável. Campos terminados em `_
 
 `content_format` da versão rege enunciado, alternativas e resolução. O texto de apoio tem formato próprio. Em todas as tabelas que registram permissão, `permitted` exige evidência preenchida. Usar `NOT NULL` e condições explícitas com `IS NOT NULL` onde a presença é obrigatória. Restringir exclusões de registros com referências publicadas. As tabelas de procedência registram a evidência na granularidade em que a permissão foi concedida, mesmo quando várias questões vierem da mesma prova. Uma tabela de instituições fica para quando houver necessidade de administrar essa relação. [Constraints e índices no PostgreSQL](https://www.postgresql.org/docs/current/ddl-constraints.html).
 
+### Migrações iniciais (4.3A)
+
+1. [Catálogo e evidências](../../supabase/migrations/20261130150000_question_catalog.sql) cria `question_catalog` para identidades, versões e alternativas, e `question_editorial` para procedência, textos de apoio, catálogo de figuras e triagem de duplicatas. Apoios precedem as versões que os referenciam. A futura leitura de apoios e figuras precisará de projeções que preservem a evidência editorial.
+2. [Correção e calendário](../../supabase/migrations/20261130150100_question_grading_and_calendar.sql) cria `question_grading` para gabaritos e resoluções, e `challenge_admin` para desafios e itens. As FKs compostas usam chaves que a primeira migração já criou.
+
+Cada migração revoga acesso a seus schemas e tabelas de `PUBLIC`, `anon`, `authenticated` e `service_role`. A Data API local fica desabilitada. A 4.4 define papéis, projeções, operações e políticas definitivas. As credenciais administrativas pertencem ao processo de migração.
+
+Os campos, tipos e a nulabilidade seguem o dicionário. A origem usa os valores `authorial` e `external`. Para autoria própria, os campos de exame (`institution`, `exam_name`, `exam_year`, `phase`, `original_reference` e `official_url`) ficam ausentes. O banco aceita `content_format = 1` e valida os quatro corpos JSONB com `CASE`, que só mede o comprimento depois de confirmar que o valor é um array. As FKs bloqueiam a exclusão do registro referenciado, inclusive em rascunhos. Apoios e figuras registram momento e motivo da retirada juntos. A ordenação dos pares de duplicatas usa a collation `C`. Os índices de PK e unicidade atendem às consultas com as mesmas chaves.
+
+A [suíte pgTAP](../../supabase/tests/question-bank.sql) comprova a estrutura e os índices, os vínculos compostos, os domínios fechados, a unicidade, as evidências locais, os hashes, as exclusões protegidas e a ausência de privilégios para os papéis públicos. A FK canônica garante a existência da referência, e um `CHECK` veda a autorreferência.
+
+### Operações transacionais (4.3B)
+
+A [migração de integridade editorial](../../supabase/migrations/20261130150200_editorial_integrity.sql) define a trava comum, os validadores e as operações de versão, fonte, apoio e recurso. A [migração do calendário](../../supabase/migrations/20261130150300_editorial_calendar.sql) acrescenta as operações de publicação, retirada e consolidação e instala as proteções nas dez tabelas existentes.
+
+| Operação privada | Contrato |
+|---|---|
+| `question_editorial.approve_version(version_id)` | Promove um rascunho com evidência matemática, 2 a 5 alternativas contíguas, gabarito e resolução, procedência e permissão verificadas, sem triagem pendente no grupo. Valida os blocos e os recursos de todas as partes, incluindo o apoio. |
+| `question_editorial.consolidate_questions(low_id, high_id, chosen_root, reviewer)` | Confirma o par pendente e redireciona em uma escrita todos os membros do grupo absorvido. A raiz escolhida é uma das duas raízes. Se o grupo absorvido contém versão aprovada, a nova raiz precisa ter uma versão aprovada própria. Uma verificação adiada até o fim da transação vincula a confirmação `same` ao grupo consolidado. |
+| Escrita de itens em `challenge_admin.daily_challenge_items` | Reserva versões aprovadas da raiz, com autorização e sem bloqueio no grupo. O banco verifica os usos canônicos na janela de 100 dias em ambas as direções. Remover o item ou retirar o rascunho libera a reserva. |
+| `challenge_admin.publish_challenge(challenge_id)` | Revalida cada item e exige exatamente três dificuldades e três identidades canônicas. Marca a composição como publicada, inclusive quando programada para uma data futura. |
+| `question_editorial.withdraw_version`, `withdraw_support`, `withdraw_asset` e `revoke_source` | Recebem o ID e o motivo. Explicitam a retirada, preservam campos revisados e tornam indisponíveis desafios publicados que usam as versões atingidas. A revogação de fonte é por versão, conforme a granularidade da tabela. Para uma autorização compartilhada entre vários registros, a operação editorial deve identificar os registros afetados e revogá-los na mesma transação. |
+| `challenge_admin.withdraw_challenge(challenge_id, reason)` | Retira uma composição em rascunho ou publicada, preservando seus itens, data e eventual instante de publicação. |
+
+Escritas diretas sob a credencial administrativa passam pelas mesmas verificações. Triggers também protegem exclusões, mudanças de referência pelos dois lados e `TRUNCATE`. A alteração de uma raiz exige mover o grupo inteiro, com confirmação revisada da equivalência. Ciclos, cadeias, desmembramentos e confirmações parciais falham. Se uma consolidação revelar conflito em um desafio ativo ou futuro publicado, o desafio passa a `withdrawn`. A reavaliação dessas publicações compara usos confirmados. Rascunhos são reavaliados ao publicar e podem ser refeitos se perderem elegibilidade. Composições encerradas mantêm estado, itens e IDs em operações de consolidação.
+
+**Concorrência.** Execute escritas em `READ COMMITTED`. As funções de operação adquirem `pg_advisory_xact_lock(194831772, 43)` antes de ler o estado. Um trigger `BEFORE STATEMENT` usa a mesma trava para DML em todas as tabelas, incluindo os filhos. A trava dura até o fim da transação. Consultas separadas dentro das funções `VOLATILE` observam o estado confirmado depois da espera. O snapshot da instrução externa continua válido para a própria seleção de linhas. Quando uma escrita depende de leituras anteriores ou de localizar um conjunto completo de registros, adquira a trava com `question_editorial.lock_writes()` antes dessas leituras e execute a escrita em uma instrução posterior. Obtenha a trava comum antes de bloqueios de linha ou outras travas administrativas. Isolamentos diferentes falham nas escritas com SQLSTATE `0A000`. [Isolamento](https://www.postgresql.org/docs/17/transaction-iso.html) · [Travas](https://www.postgresql.org/docs/17/explicit-locking.html) · [Volatilidade](https://www.postgresql.org/docs/17/xfunc-volatility.html).
+
+**Repetição.** A verificação abrange versões distintas do mesmo ID e todos os IDs do grupo. A própria composição fica fora da comparação. A janela atual é de 0 a 99 dias de distância, em ambas as direções. Durante o agendamento e a publicação, itens de rascunho reservam a identidade até a edição ou retirada do rascunho. Ao reavaliar publicações após uma consolidação, o banco compara usos confirmados e ignora esses rascunhos. Uma composição publicada conta mesmo quando futura. Uma composição retirada conta a partir da sua data lógica se teve publicação registrada, inclusive se foi cancelada antecipadamente. Rascunhos retirados sem publicação ficam fora da contagem. A regra usa o relógio em `America/Sao_Paulo`, consultado pelas validações depois da trava. O tratamento de cancelamentos antecipados na contagem histórica, o prazo das reservas, a reutilização, a distribuição temática e o horizonte operacional seguem para revisão na 4.8.
+
+**Privilégios.** As funções executam como `SECURITY INVOKER`, com `search_path` fixo e referências qualificadas. As migrações revogam explicitamente `EXECUTE` de `PUBLIC`, `anon`, `authenticated` e `service_role`, inclusive o direito padrão concedido a `PUBLIC`. A capacidade de proprietários e superusuários de alterar DDL, desativar triggers ou administrar a replicação fica fora dessa proteção. A 4.4 define os papéis e os limites definitivos de escrita, leitura, grants e RLS.
+
+### Auditoria integrada (4.3C)
+
+A [migração corretiva](../../supabase/migrations/20261130150400_question_bank_audit.sql) mantém as dez tabelas e as quatro migrações anteriores. Restringe datas e instantes a valores finitos e calcula a distância entre datas sem extrapolar o domínio do PostgreSQL. Congela `storage_kind` e `object_key` desde a inserção do recurso. Rejeita uma decisão `distinct` dentro de um grupo e uma consolidação que contradiga uma decisão registrada. Alterar uma decisão editorial final exige um procedimento de revisão a definir.
+
+A rotina interna que retira publicações por versão adquire a trava antes de iniciar o `UPDATE`. A [suíte concorrente](../../scripts/db-integration/editorial.mjs) reproduz a omissão de uma publicação confirmada durante a espera e comprova que ambas as composições são retiradas após a correção. Também demonstra que um `DELETE` direto pode retornar zero usando o snapshot da instrução original. A 4.4 deve manter DML e operações administrativas fora dos papéis de runtime e expor apenas operações estreitas. Para escritas administrativas cujo conjunto de linhas dependa do estado concorrente, o contrato é adquirir a trava em uma instrução anterior. Grants, RLS, donos e privilégios padrão precisam ser testados sob os papéis efetivos. Funções novas ainda exigem revogação explícita de `EXECUTE` de `PUBLIC` na mesma migração enquanto o padrão de criação não for revisto na 4.4.
+
+A [suíte SQL da auditoria](../../supabase/tests/question-audit.sql) cobre escritas em lote, `MERGE`, `ON CONFLICT`, integridade das decisões, retirada de composição ativa, recursos retirados, limites da janela e a conversão imediatamente antes e depois da meia-noite em São Paulo. A 4.5–4.7 continua responsável pela camada de dados, validação semântica e importação. A publicação no banco fecha a composição. A disponibilização ao estudante depende da integração com a data oficial.
+
 ## Conteúdo e recursos
 
 | Alternativa | Avaliação |
@@ -79,7 +119,7 @@ Campos obrigatórios por padrão. **?** indica nulável. Campos terminados em `_
 
 JSONB é a representação de JSON armazenada pelo PostgreSQL. A ordem dos elementos de um array preserva a sequência dos blocos. A ordem das chaves de um objeto não faz parte do contrato. A primeira versão do formato mantém os quatro discriminantes existentes. Texto usa `text` com delimitadores inline, matemática usa `latex`, tabela usa `headers` e `rows`, e imagem guarda `assetId` mais `alt` e `caption?`. No servidor, o adaptador resolve `assetId` para um `src` autorizado e fornece as dimensões ao resolvedor de imagens. O resolvedor atual aceita apenas o catálogo local, portanto a integração futura de objetos exigirá ampliar essa fronteira. [Tipos e operadores JSONB](https://www.postgresql.org/docs/current/datatype-json.html).
 
-- **Banco** — verificar que o corpo é um array JSONB não vazio, com teste de tipo antes de medir o comprimento. Validar o número de versão do formato e os campos relacionais básicos.
+- **Banco** — verificar que o corpo é um array JSONB não vazio, o formato e os campos locais. Na aprovação e na validação do calendário, conferir discriminantes e tipos básicos dos blocos, UUID no `assetId`, metadados de autorização, retirada e visibilidade. Um bloco de imagem passa pelo catálogo e contém `assetId`, texto alternativo e legenda opcional.
 - **Aplicação** — validar cada bloco em tempo de execução na ingestão e antes de aprovar, pois os tipos TypeScript não validam dados recebidos. Verificar limites de tamanho, LaTeX compatível com as regras atuais e sem modo confiável, tabelas retangulares de strings, texto alternativo significativo em figuras informativas e IDs de recursos existentes. Ao ler, falhar de forma controlada diante de formatos desconhecidos ou dados inválidos. Só adicionar um novo `content_format` quando o formato mudar de modo incompatível.
 - **Referências em JSONB** — uma FK comum não protege valores aninhados. A rotina de publicação resolve todos os IDs usados no enunciado, apoio, opções e resolução, inclusive suas permissões. As regras de escrita impedem apagar ou substituir arquivos associados a publicações. No volume inicial, a análise de impacto pode percorrer esses JSONBs sob demanda. Uma tabela de vínculos de recursos passa a fazer sentido quando a busca inversa ou a exclusão granular precisar de garantia declarativa.
 
@@ -97,13 +137,13 @@ Aprovar uma versão exige enunciado válido, 2 a 5 alternativas em posições co
 
 **Rastreabilidade.** A versão registra `math_reviewer_ref`, `math_reviewed_at` e evidência da revisão matemática, como uma referência privada à ficha que confere enunciado, dificuldade, opções, gabarito e resolução. A fonte, os textos de apoio e os recursos registram `provenance_reviewer_ref`, `provenance_reviewed_at` e evidência da permissão. As referências identificam responsáveis em um registro editorial controlado e ficam restritas à operação editorial. O fluxo pode usar referências internas estáveis sem criar contas ou tabelas de revisores. A evidência deve poder ser recuperada durante a revisão. A aprovação captura o conjunto conferido e guarda apenas os dados pessoais indispensáveis.
 
-**Publicação atômica.** Uma transação agrupa escritas para que todas apareçam juntas ou nenhuma apareça. A operação futura valida a data, o conjunto das três dificuldades, as versões aprovadas, a procedência, os recursos, a identidade canônica e as regras de repetição. Só então marca o desafio como publicado. Para o MVP, é suficiente uma trava transacional comum para as operações editoriais que alteram publicação, elegibilidade ou recursos. As operações concorrentes aguardam a trava, leem o estado atualizado e revalidam na mesma transação. Se a validação falhar, nada é publicado. O acesso comum de escrita passa por esse fluxo. Nas migrações futuras, proteger contra atualização dos itens já publicados e dos corpos congelados, inclusive alternativas, gabaritos e fontes. Cada `CHECK` se restringe à própria linha.
+**Publicação atômica.** A transação preserva o estado anterior se qualquer validação falhar. A publicação congela a composição e os vínculos com as versões originais. Um desafio publicado só pode transitar para `withdrawn`, e um rascunho pode ser publicado ou retirado. O estado de retirada é terminal.
 
 ### Imutabilidade editorial
 
-- **`draft`** — permite editar enunciado, alternativas, gabarito, resolução e procedência. A revisão deve corresponder ao conteúdo exato que passa para `approved`.
+- **`draft`** — estado obrigatório na criação. Permite editar enunciado, alternativas, gabarito, resolução e procedência. Pode passar para `approved` ou `withdrawn`. A aplicação editorial deve vincular a revisão ao conteúdo exato submetido, inclusive depois de uma edição no rascunho.
 - **`approved`** — congela conteúdo e metadados revisados, inclusive antes do agendamento. Correções exigem nova versão e revisão. Apoios e recursos com verificação concluída e permissão passam a ter corpo, bytes e metadados aprovados congelados, incluindo a visibilidade. Uma correção gera um novo ID de apoio ou recurso. Versões aprovadas continuam ligadas às revisões usadas originalmente.
-- **`withdrawn`** — impede novos agendamentos e novas entregas dos desafios afetados. Alterações de elegibilidade registram motivo e momento sem reescrever conteúdo ou evidência. Se a permissão de uma fonte for revogada, retirar as versões que dependem dela. Aplicar a mesma regra à retirada de apoios ou figuras usados na apresentação ou na resolução. O histórico mantém o vínculo original enquanto a retenção for autorizada.
+- **`withdrawn`** — estado terminal com motivo e momento registrados. O banco congela o conteúdo e as evidências, bloqueia novos agendamentos e retira os desafios publicados dependentes, preservando os vínculos históricos. A retirada de apoio ou recurso alcança também dependências indiretas em JSONB. A atualização de permissão de fonte para `denied` exige a retirada da versão e mantém a evidência e o motivo original já registrados.
 - **Remoção excepcional** — retirar primeiro a composição do serviço. A operação administrativa restrita remove bytes e metadados que não possam ser retidos, inclusive cópias sob controle do serviço. Manter apenas o registro mínimo da indisponibilidade e as referências permitidas. Se for obrigatório apagar uma versão e seus vínculos, tratar as dependências na mesma operação e preservar, quando permitido, o desafio retirado com registro da lacuna, sem inventar uma versão substituta.
 
 ### Duplicatas e identidade canônica
@@ -172,10 +212,11 @@ Os materiais de referência informados são **Foco na Questão**, do Professor F
 de desenvolvimento em `127.0.0.1:54322` e o ambiente descartável de
 integração em `127.0.0.1:54323`. O executor de integração comprova
 o vínculo entre contêiner, rede, volume, publicação e identidade do
-cluster antes de aplicar migrações sintéticas ou remover recursos.
+cluster antes de aplicar migrações ou remover recursos.
 A CLI 3.4.0 opera em diretório isolado com destino explícito e
-`db push --skip-vault`, precedido de `--dry-run`. O pgTAP roda dentro
-do contêiner e valida o esquema sintético. Os testes de driver verificam,
+`db push --skip-vault`, precedido de `--dry-run`. O executor verifica a
+ordem, o histórico e a reexecução das migrações. O pgTAP roda dentro
+do contêiner e valida o schema definitivo e o sintético. Os testes de driver verificam,
 em sessões autenticadas, que leitura consulta a apresentação e correção
 consulta também o gabarito, com a administração restrita ao papel de teste.
 Consulte o [fluxo de integração no README](../../README.md#integração-postgresql-42e).
@@ -183,7 +224,7 @@ Consulte o [fluxo de integração no README](../../README.md#integração-postgr
 Permanecem em aberto o vocabulário temático inicial e seus identificadores estáveis, os critérios de evidência por fonte, a retenção dos registros e o desenho operacional dos papéis, do armazenamento privado e da proteção contra abuso. A edição do calendário precisa confirmar a oferta de raízes elegíveis por dificuldade e o horizonte de agendamento.
 
 1. Definir os procedimentos de revisão, retirada e proteção contra abuso e validar as referências permitidas dos materiais.
-2. Projetar migrações e transações em tarefa própria, com testes negativos de integridade e privilégios usando papéis reais.
-3. Testar o adaptador e a importação reexecutável com as questões autorais, incluindo conflito, falha parcial e duplicatas entre fontes.
+2. Na 4.4, definir e testar os privilégios, RLS e as fronteiras de acesso com os papéis definitivos. A [suíte editorial](../../supabase/tests/question-editorial.sql) já cobre as invariantes SQL. Os [testes concorrentes](../../scripts/db-integration/editorial.mjs) usam sessões independentes e verificam a espera pela trava.
+3. Nas etapas 4.5 a 4.7, completar a camada de dados, a validação editorial e a importação reexecutável com questões autorais. Conferir procedência, autenticidade e escopo da permissão, correção matemática, classificação e correspondência da revisão com o conteúdo exato. Testar conflitos, falhas parciais e duplicatas entre fontes.
 4. Implementar calendário, confirmação por item e acesso a recursos. Validar composição incompleta, retiradas, horário oficial, cache, prefetch e concorrência.
 5. Vincular os provedores ao desafio diário e testar virada, navegação e respostas pendentes. Preparar o catálogo ampliado em lotes revisados e autorizados.

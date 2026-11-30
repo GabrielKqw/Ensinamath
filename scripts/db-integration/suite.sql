@@ -19,3 +19,4 @@ SELECT ok(NOT has_schema_privilege('public', 'fixture_private', 'USAGE'), 'PUBLI
 SELECT ok(NOT has_table_privilege('public', 'fixture_private.answer', 'SELECT'), 'PUBLIC não lê o gabarito');
 SELECT * FROM finish();
 ROLLBACK;
+\echo ensinamath-pgtap-complete

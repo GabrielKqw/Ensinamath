@@ -13,6 +13,7 @@ import {
 } from "./isolation.mjs";
 import { testMigrationsAndTap } from "./sql.mjs";
 import { testDriver } from "./driver.mjs";
+import { testEditorialConcurrency } from "./editorial.mjs";
 
 const root = realpathSync(resolve(import.meta.dirname, "../.."));
 const stop = new AbortController();
@@ -188,6 +189,9 @@ async function runIntegration(failAfterProvision) {
     stage = "driver, privilégios e transações";
     await assertTarget();
     await testDriver({ run, config, admin, checkInterrupted });
+    stage = "concorrência editorial";
+    await assertTarget();
+    await testEditorialConcurrency({ admin, connect: () => connectVerified(config.admin), checkInterrupted });
   } catch (error) {
     if (creationAttempted && !cluster && error.constructor.name === "LocalDbError") console.error(error.message);
     throw error;

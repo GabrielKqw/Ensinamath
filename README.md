@@ -84,22 +84,32 @@ O executor valida a configuração do Compose, cria o contêiner parado
 e inspeciona os recursos antes de iniciá-lo. Após o healthcheck, confere
 a escuta no Windows e autentica o destino comparando o identificador
 físico do cluster dentro do contêiner e pela conexão do Windows.
-As migrações rodam em um diretório temporário, sem projeto vinculado.
-O fluxo escolhido usa `migration new`, `migration list --remote=<DSN>`,
+As migrações definitivas de `supabase/migrations/` são copiadas para um
+diretório temporário, sem projeto vinculado. A migração sintética da
+infraestrutura é criada ali com `migration new`. O fluxo usa
+`migration list --remote=<DSN>`,
 `db push --skip-vault --dry-run --remote=<DSN>` e
 `db push --skip-vault --remote=<DSN>`. `migration up --remote=<DSN>`
-foi verificado com o histórico em dia. O seletor `--remote=<DSN>` da CLI
+verifica a reexecução com o histórico em dia. O executor confere banco
+limpo, ordem, histórico e ausência de reaplicação. Para testar uma segunda
+reconstrução, rode `npm run test:db` novamente após a verificação da limpeza.
+O seletor `--remote=<DSN>` da CLI
 3.4.0 recebe exclusivamente o destino local comprovado. A senha efêmera
 fica no argumento do processo durante essa chamada e pode ser vista por
 quem inspeciona processos locais. A saída dos subprocessos que podem
 conter credenciais fica fora dos logs.
 
-O pgTAP roda via `psql` dentro do contêiner identificado, com validação
-do plano TAP e rejeição de asserções falhas ou ausentes. A sondagem de
+O pgTAP roda via `psql` dentro do contêiner identificado, com suítes para
+o schema, a integridade editorial, a auditoria e a infraestrutura sintética. O
+executor valida o plano TAP e rejeita asserções falhas, puladas ou adiadas,
+erro SQL, timeout e saída incompleta.
+A sondagem de
 `supabase test db` confirmou que o executor depende de Docker no Windows.
 A execução direta pela CLI com esse isolamento continua sem validação
 ponta a ponta. Os testes de driver e privilégios abrem conexões separadas,
-autenticadas com cada papel sintético.
+autenticadas com cada papel sintético. Os testes editoriais usam duas
+sessões autenticadas e observam a espera pela trava antes de confirmar ou
+reverter a primeira transação.
 
 Em falhas, o executor fecha os clientes e remove os recursos cuja
 identidade consegue comprovar. `npm run test:db -- --fail-after-provision`
@@ -159,8 +169,15 @@ os pools pelo total de instâncias serverless, conexões dos dois papéis e
 capacidade reservada para outras operações. Limites e TLS ficam em código enquanto só houver o
 destino local. [TLS no Supabase](https://supabase.com/docs/guides/platform/ssl-enforcement) · [Conexões PostgreSQL no Supabase](https://supabase.com/docs/guides/database/connecting-to-postgres).
 
-Os papéis definitivos, o esquema, a camada de acesso a dados e a integração
-com o desafio pertencem às etapas correspondentes.
+O [schema inicial do banco de questões](docs/architecture/question-bank.md#migrações-iniciais-43a)
+tem dez tabelas em schemas privados. A 4.3B adiciona aprovação, imutabilidade,
+triagem e consolidação de equivalentes, validação de referências, publicação
+e retirada em transações `READ COMMITTED`. A 4.3C corrigiu a seleção de
+publicações após a espera pela trava, a consistência da triagem e as validações
+de datas e de identidade de armazenamento. As operações permanecem
+restritas à credencial administrativa de migração e teste. A 4.4 define
+papéis e políticas de acesso. Consulte os contratos e as etapas restantes na
+[arquitetura](docs/architecture/question-bank.md#operações-transacionais-43b).
 
 ## Validação do desafio diário e da lousa
 

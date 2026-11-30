@@ -16,10 +16,19 @@ test("rejects arbitrary destination arguments and inherited database settings", 
 });
 
 test("rejects failed, empty, incomplete and out-of-order pgTAP reports", () => {
-  verifyTap("1..2\nok 1 - first\nok 2 - second\n", 2);
+  const complete = "1..2\nok 1 - first\nok 2 - second";
+  const end = "\nensinamath-pgtap-complete";
+  verifyTap(complete + end, 2);
+  assert.throws(() => verifyTap(complete, 2));
   for (const output of ["", "1..0", "1..2\nok 1 - first", "1..2\nnot ok 1 - first\nok 2 - second",
-    "1..2\nok 2 - first\nok 1 - second", "1..2\nok 1 - first\nok 2 - second\nBail out!"]) {
-    assert.throws(() => verifyTap(output, 2));
+    "1..2\nok 2 - first\nok 1 - second", complete + "\nBail out!", complete + "\n1..2"]) {
+    assert.throws(() => verifyTap(output + end, 2));
+  }
+});
+
+test("rejects skipped or deferred pgTAP assertions even if the plan matches", () => {
+  for (const directive of ["SKIP", "todo"]) {
+    assert.throws(() => verifyTap(`1..1\nok 1 - test # ${directive} reason\nensinamath-pgtap-complete`, 1));
   }
 });
 
