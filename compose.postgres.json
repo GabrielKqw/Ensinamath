@@ -1,0 +1,29 @@
+{
+  "name": "ensinamath-pg-dev",
+  "services": {
+    "db": {
+      "image": "public.ecr.aws/supabase/postgres:17.12.0.002@sha256:0b64586fb84124b9070525a6528616594a1aa84a75d84cd4c3d43acc8de3ba92",
+      "container_name": "ensinamath-pg-dev-db",
+      "environment": {
+        "POSTGRES_PASSWORD": "${ENSINAMATH_POSTGRES_PASSWORD:?Credencial local obrigatória}",
+        "PGPASSWORD": "${ENSINAMATH_POSTGRES_PASSWORD:?Credencial local obrigatória}",
+        "PGDATABASE": "postgres",
+        "PGPORT": "5432"
+      },
+      "ports": ["127.0.0.1:54322:5432"],
+      "networks": ["database"],
+      "volumes": ["data:/var/lib/postgresql/data"],
+      "restart": "no",
+      "stop_grace_period": "30s",
+      "healthcheck": {
+        "test": ["CMD", "pg_isready", "-h", "127.0.0.1", "-p", "5432", "-d", "postgres", "-U", "supabase_admin"],
+        "interval": "2s",
+        "timeout": "2s",
+        "retries": 15,
+        "start_period": "10s"
+      }
+    }
+  },
+  "networks": { "database": { "name": "ensinamath-pg-dev-network", "driver": "bridge" } },
+  "volumes": { "data": { "name": "ensinamath-pg-dev-data", "driver": "local" } }
+}

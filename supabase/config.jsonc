@@ -1,0 +1,21 @@
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  // Configuração das ferramentas Supabase. A infraestrutura local é administrada pelo Compose.
+  // Não use supabase start nem supabase db start neste checkout.
+  "project_id": "ensinamath-local",
+  "db": {
+    "port": 54322,
+    "major_version": 17,
+    "pooler": { "enabled": false },
+    "migrations": { "enabled": true },
+    "seed": { "enabled": false }
+  },
+  "api": { "enabled": false },
+  "auth": { "enabled": false },
+  "storage": { "enabled": false },
+  "realtime": { "enabled": false },
+  "studio": { "enabled": false },
+  "edge_runtime": { "enabled": false },
+  "analytics": { "enabled": false },
+  "local_smtp": { "enabled": false }
+}

@@ -1,19 +1,21 @@
 # Banco de questões do EnsinaMath
 
-**Status · arquitetura consolidada para revisão — Sprint 04, tarefa 4.1B.** O protótipo usa dados em memória e questões autorais. As tabelas, regras operacionais e mudanças de integração abaixo são propostas para uma etapa futura.
+**Status · arquitetura aprovada na revisão 4.1B — Sprint 04.** A implementação do banco, das regras operacionais e da integração com o calendário está planejada. O protótipo usa dados em memória e questões autorais. O escopo vigente e as etapas de entrega estão na [especificação de produto](../product/specification.md) e no [roadmap](../product/roadmap.md).
 
 ## Requisitos e decisão
 
-O MVP tem como meta 300 questões elegíveis, 100 de cada dificuldade, e 100 dias sem repetir questões equivalentes, condicionados ao acervo. Cada data em `America/Sao_Paulo` recebe uma questão fácil, uma média e uma difícil, iguais para todos. O acervo inicial exige 2 a 5 alternativas, exatamente um gabarito, resolução comentada, revisão matemática, procedência e permissão verificadas. O catálogo preserva conteúdo rico, textos de apoio compartilhados e vocabulário temático editorial controlado. O modelo inclui histórico de desafios. O acesso ao MVP dispensa conta obrigatória e não utiliza IA em produção. Tentativas persistidas, rankings, cursos e simulados ficam para decisões futuras.
+O MVP tem como meta 300 questões elegíveis, 100 de cada dificuldade, e 100 dias sem repetir questões equivalentes, condicionados ao acervo. Cada data em `America/Sao_Paulo` recebe uma questão fácil, uma média e uma difícil, iguais para todos. O acervo inicial exige 2 a 5 alternativas, exatamente um gabarito, resolução didática, revisão matemática, procedência e permissão verificadas. ENEM e vestibulares tradicionais orientam a seleção, com ITA, IME e olimpíadas fora do acervo inicial. A classificação de dificuldade considera o raciocínio exigido. O catálogo preserva conteúdo rico e textos de apoio compartilhados.
 
-Recomenda-se **um modelo híbrido**. Questões, versões, alternativas, respostas e itens do calendário têm identidades e vínculos relacionais. Cada corpo de conteúdo guarda um array ordenado de blocos em `jsonb`. O calendário explícito fixa as versões que compõem cada dia.
+O calendário mantém o histórico das composições oficiais. O histórico de participação e a persistência local das respostas do estudante entram na Sprint 05. Um arquivo público para revisitar desafios e um modo de treino ficam fora do MVP. O desafio diário dispensa cadastro, e a decisão sobre quando disponibilizar contas opcionais segue pendente.
+
+O **modelo híbrido aprovado** mantém as dez entidades do dicionário de dados. Questões, versões, alternativas, gabaritos e itens do calendário têm identidades e vínculos relacionais. Cada corpo de conteúdo guarda um array ordenado de blocos em `jsonb`. O calendário explícito fixa as versões que compõem cada dia.
 
 ## Compatibilidade com o código atual
 
 | Código atual | Mapeamento proposto |
 |---|---|
 | `Question.id` e `difficulty` | Preservar os IDs de texto das três questões autorais. A dificuldade pertence à versão e aceita `easy`, `medium` ou `hard`. |
-| `subject`, `subtopic` e `statement` | Tema e subtema obrigatórios na versão, inicialmente com vocabulário editorial controlado. Enunciado em JSONB. |
+| `subject`, `subtopic` e `statement` | Tema e subtema obrigatórios na versão. A Sprint 04 deve definir o vocabulário controlado e os identificadores estáveis. Enunciado em JSONB. |
 | `supportingTextId?` e `SupportingText.content` | FK opcional para a revisão de um texto compartilhado. Hoje o tipo prevê essa referência, e `ChallengeQuestion` renderiza apenas o enunciado e as alternativas. A composição do texto de apoio será uma integração futura. |
 | `QuestionAlternative.id` e `content` | ID textual no escopo da versão e corpo em JSONB. A posição explícita reconstrói o array que a UI usa para gerar as letras. O protótipo tem cinco alternativas por questão. A UI já percorre um array e a regra editorial de 2 a 5 será validada na aprovação. |
 | `QuestionAnswer.correctAlternativeId` e `solution` | Registro privado por versão. Uma FK composta garante que o gabarito aponte para uma alternativa da própria versão. A resolução usa os mesmos tipos de bloco. |
@@ -116,18 +118,21 @@ A consolidação passa pela mesma trava transacional usada na publicação. A FK
 
 Uma seleção determinística por data reduziria trabalho editorial, mas, sem congelar o catálogo usado na escolha, a entrada ou retirada de uma questão poderia mudar composições já vistas. Um gerador futuro pode sugerir itens e gravar um calendário antes da publicação. Para a meta de 100 dias sem repetição, consultar usos pela **identidade canônica**, incluindo versões antigas, equivalentes registrados e datas futuras já programadas. Medir os 100 dias sobre o conjunto elegível. A dificuldade com menos raízes elegíveis limita a sequência, mesmo se o catálogo bruto tiver 300 registros. Em caso de escassez, ausência de versão válida ou retirada, exibir indisponibilidade comum a todos. Não publicar composição parcial, repetir silenciosamente ou trocar o item sob o mesmo ID. Uma política de edição substitutiva posterior exigiria decisão própria.
 
+**Distribuição temática.** Ao compor o calendário, priorizar três assuntos diferentes no dia e buscar equilíbrio ao longo das datas, conforme relevância pedagógica e oferta elegível. Essa preferência admite dias com assuntos repetidos e dispensa cotas iguais. A composição completa, a integridade, a autorização e as regras de repetição continuam sendo requisitos de publicação.
+
 | Identidade | Uso |
 |---|---|
 | `question_id` | A questão editorial ao longo de revisões. Referência para catálogo, fontes e histórico original. |
 | Identidade canônica | A raiz do grupo de equivalentes. Referência para agenda e controle de repetição. |
-| `version_id` | O conteúdo, a dificuldade, as opções e a correção que valem juntos. As posições das alternativas podem mudar entre versões. O gabarito referencia o ID da opção no escopo da versão. |
+| `version_id` | O conteúdo, a classificação temática, a dificuldade, as opções e a correção que valem juntos. As posições das alternativas podem mudar entre versões. O gabarito referencia o ID da opção no escopo da versão. |
 | `challenge_id` e `challenge_date` | O desafio oficial e a data de Brasília que o identifica no calendário. |
 | `item_id` | O uso de uma versão em um desafio. Chave recomendada para rascunhos e respostas dentro do desafio e entrada da futura Server Action junto com o ID da alternativa. |
-| Identidade de tentativa, futura | Um identificador próprio ligado ao item e, se houver, a uma identidade de estudante ou sessão. Nenhuma tabela de tentativas é necessária para publicar e corrigir o MVP. |
+
+**Desempenho histórico.** O vínculo entre item e versão é a referência arquitetural para preservar a dificuldade e o assunto apresentados ao estudante. As estatísticas devem manter a associação histórica com a classificação vigente na versão respondida, inclusive se o catálogo ganhar nova versão, o rótulo temático mudar ou uma questão for consolidada como equivalente. Em caso de retirada, aplica-se a política de retenção autorizada. A Sprint 04 deve definir a identidade temática estável e a Sprint 05, como guardar essa associação no progresso local. A modelagem de contas e tentativas sincronizadas pertence ao planejamento da Sprint 06.
 
 O layout compartilhado atual mantém os provedores ao mudar a dificuldade. A integração futura deve entregar o ID do desafio a um limite de estado controlado pelos dados carregados no servidor e montá-lo com uma chave por desafio. Os mapas são indexados por item e sobrevivem à troca de dificuldade no mesmo dia. Quando a aplicação observar novo desafio, troca-se o escopo dos dois provedores juntos. A requisição de confirmação captura `item_id`, a alternativa e o escopo do desafio. Se o servidor recebeu a requisição antes da virada, ela pode concluir depois e corrige somente a versão fixada, desde que o desafio continue publicado e o item elegível no momento da leitura. Uma requisição nova para o desafio anterior recebe estado expirado. O MVP não tem tolerância adicional. Uma resposta tardia só atualiza o escopo original se ele ainda estiver montado.
 
-**Caches e navegação.** Consultar a data vigente no servidor também ao navegar entre dificuldades e por histórico. No MVP, excluir dados diários do cache compartilhado e impedir que prefetch ou cache de navegação reaproveitem uma resposta de outra data como desafio atual. Revalidar a aba na virada quando ativa, ao voltar ao primeiro plano e ao restaurar pelo histórico. O cliente pode solicitar a revalidação, e o servidor decide a data. A confirmação continua protegida se a tela ainda exibir dados antigos. Caso se adote cache depois, condicionar a leitura à data oficial e à elegibilidade atual, com expiração na virada e invalidação por retirada.
+**Caches e navegação.** Consultar a data vigente no servidor também ao navegar entre dificuldades e pelo histórico do navegador. No MVP, excluir dados diários do cache compartilhado e impedir que prefetch ou cache de navegação reaproveitem uma resposta de outra data como desafio atual. Revalidar a aba na virada quando ativa, ao voltar ao primeiro plano e ao restaurar pelo histórico do navegador. O cliente pode solicitar a revalidação, e o servidor decide a data. A confirmação continua protegida se a tela ainda exibir dados antigos. Caso se adote cache depois, condicionar a leitura à data oficial e à elegibilidade atual, com expiração na virada e invalidação por retirada.
 
 ## Segurança e acesso
 
@@ -163,7 +168,19 @@ Os materiais de referência informados são **Foco na Questão**, do Professor F
 
 ### Pendências e plano futuro
 
-Permanecem em aberto o vocabulário temático inicial, os critérios de evidência por fonte, a retenção dos registros e o desenho operacional dos papéis, do armazenamento privado e da proteção contra abuso. A edição do calendário precisa confirmar oferta de raízes elegíveis por dificuldade e o horizonte de agendamento. Nenhuma dessas decisões muda os limites já definidos para o MVP.
+**Infraestrutura local.** No Windows, o Compose administra o PostgreSQL
+de desenvolvimento em `127.0.0.1:54322` e o ambiente descartável de
+integração em `127.0.0.1:54323`. O executor de integração comprova
+o vínculo entre contêiner, rede, volume, publicação e identidade do
+cluster antes de aplicar migrações sintéticas ou remover recursos.
+A CLI 3.4.0 opera em diretório isolado com destino explícito e
+`db push --skip-vault`, precedido de `--dry-run`. O pgTAP roda dentro
+do contêiner e valida o esquema sintético. Os testes de driver verificam,
+em sessões autenticadas, que leitura consulta a apresentação e correção
+consulta também o gabarito, com a administração restrita ao papel de teste.
+Consulte o [fluxo de integração no README](../../README.md#integração-postgresql-42e).
+
+Permanecem em aberto o vocabulário temático inicial e seus identificadores estáveis, os critérios de evidência por fonte, a retenção dos registros e o desenho operacional dos papéis, do armazenamento privado e da proteção contra abuso. A edição do calendário precisa confirmar a oferta de raízes elegíveis por dificuldade e o horizonte de agendamento.
 
 1. Definir os procedimentos de revisão, retirada e proteção contra abuso e validar as referências permitidas dos materiais.
 2. Projetar migrações e transações em tarefa própria, com testes negativos de integridade e privilégios usando papéis reais.
