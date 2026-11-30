@@ -138,7 +138,8 @@ export async function testMigrationsAndTap({ run, admin, workdir, cli, assertTar
     }
     console.log(`Atualização: histórico e ${before.reduce((n, [, entries]) => n + entries.length, 0)} registros preservados,
       ${definitions.length} definições anteriores verificadas e aprovação exercitada como ensinamath_owner.`);
-    await testOperationalAccess(upgrade, destinations);
+    await assertTarget();
+    await testOperationalAccess(run, upgrade, destinations, "atualização");
   } finally {
     await upgrade.end();
   }

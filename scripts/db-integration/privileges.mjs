@@ -99,15 +99,19 @@ async function rollback(client, exercise) {
   }
 }
 
+export async function verifyQuestionBankLogin(admin, query, user) {
+  const endpoint = "current_database() AS db, inet_server_port() AS port, pg_postmaster_start_time()::text AS started";
+  assert.deepEqual((await query(`SELECT session_user AS login, current_user AS role, ${endpoint}`)).rows,
+    await rows(admin, `SELECT $1::text AS login, $1::text AS role, ${endpoint}`, [user]));
+}
+
 export async function connectQuestionBankLogin(admin, destination) {
   const client = new Client({ ...destination, application_name: "ensinamath-operational",
     query_timeout: 5000, connectionTimeoutMillis: 5000 });
   client.on("error", () => {});
   try {
     await client.connect();
-    const endpoint = "current_database() AS db, inet_server_port() AS port, pg_postmaster_start_time()::text AS started";
-    assert.deepEqual(await rows(client, `SELECT session_user AS login, current_user AS role, ${endpoint}`),
-      await rows(admin, `SELECT $1::text AS login, $1::text AS role, ${endpoint}`, [destination.user]));
+    await verifyQuestionBankLogin(admin, (sql) => client.query(sql), destination.user);
     return client;
   } catch {
     await client.end();

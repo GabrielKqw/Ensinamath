@@ -1,31 +1,67 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { connectQuestionBankLogin } from "./privileges.mjs";
+import { Pool } from "pg";
+import { createDatabasePools } from "../../src/lib/database/pools.ts";
+import { loadChallengeAccessForNode } from "./challenge-access-runtime.mjs";
+import { connectQuestionBankLogin, verifyQuestionBankLogin } from "./privileges.mjs";
 import { requireLocal } from "../check-local-db-network.mjs";
 
 const version = (number) => `md5('version-${number}')::uuid`;
 const day = (offset) => `md5('day-${offset}')::uuid`;
 const scalar = async (client, sql, values) => (await client.query(sql, values)).rows[0].value;
 
-export async function testOperationalAccess(admin, logins) {
+export async function testOperationalAccess(run, admin, logins, route) {
   let editor;
   let reader;
   let grader;
+  let pools;
   let checks = 0;
-  const check = async (label, exercise) => {
+  let dalChecks = 0;
+  const check = async (label, exercise, dal = false) => {
     try {
       await exercise();
     } catch (error) {
-      requireLocal(false, `Acesso operacional: ${label} (${error.code ?? "asserção"}: ${error.message}).`);
+      requireLocal(false, `Acesso operacional (${route}): ${label} (${error.code ?? "asserção"}: ${error.message}).`);
     }
-    checks++;
+    if (dal) dalChecks++;
+    else checks++;
     console.log(`  ok - ${label}`);
   };
 
   try {
+    const database = route === "atualização" ? `${run.database}_upgrade` : run.database;
+    requireLocal(admin.database === database, "A sessão administrativa não corresponde à rota descartável.");
+    const readerOptions = logins[2];
+    const graderOptions = logins[3];
+    for (const [destination, expectedUser] of [[logins[1], "ensinamath_editor"],
+      [readerOptions, "ensinamath_read"], [graderOptions, "ensinamath_grading"]]) {
+      requireLocal(destination.user === expectedUser && destination.host === run.host && destination.port === run.port &&
+        destination.database === database, "A camada de acesso exige o destino efêmero autenticado desta rota.");
+    }
     editor = await connectQuestionBankLogin(admin, logins[1]);
-    reader = await connectQuestionBankLogin(admin, logins[2]);
-    grader = await connectQuestionBankLogin(admin, logins[3]);
+    reader = await connectQuestionBankLogin(admin, readerOptions);
+    grader = await connectQuestionBankLogin(admin, graderOptions);
+    pools = createDatabasePools(() => ({ read: readerOptions, grading: graderOptions }),
+      (options) => new Pool(options), (error) => console.error(error.message));
+    const access = await loadChallengeAccessForNode(pools);
+    await check("DAL autentica os dois pools com os papéis restritos e o destino descartável", async () => {
+      await verifyQuestionBankLogin(admin, (sql) => access.queryDatabase("read", sql), readerOptions.user);
+      await verifyQuestionBankLogin(admin, (sql) => access.queryDatabase("grading", sql), graderOptions.user);
+    }, true);
+    await check("DAL usa IDs com collation determinística e codificação UTF-8", async () => {
+      const { rows } = await admin.query(`SELECT c.collname AS name, c.collisdeterministic AS deterministic,
+          current_setting('server_encoding') AS encoding, d.datcollate AS locale
+        FROM pg_attribute a JOIN pg_collation c ON c.oid = a.attcollation
+        JOIN pg_database d ON d.datname = current_database()
+        WHERE (a.attrelid = 'question_catalog.question_alternatives'::regclass AND a.attname = 'id')
+           OR (a.attrelid = 'question_grading.question_answers'::regclass AND a.attname = 'correct_alternative_id')`);
+      assert.equal(rows.length, 2);
+      for (const row of rows) {
+        assert.deepEqual(row, { name: "default", deterministic: true, encoding: "UTF8", locale: rows[0].locale });
+      }
+      console.log(`  Collation ${route}: ${rows[0].name} (${rows[0].locale}), determinística, UTF8.`);
+    }, true);
+
     const read = () => scalar(reader, "SELECT challenge_access.read_today() AS value");
     const grade = (itemId, alternative) => scalar(grader, "SELECT challenge_access.grade_item($1, $2) AS value",
       [itemId, alternative]);
@@ -37,7 +73,20 @@ export async function testOperationalAccess(admin, logins) {
       missingId, versionId] = ids.rows.map(({ id }) => id);
 
     await admin.query(readFileSync(new URL("./operational-fixtures.sql", import.meta.url), "utf8"));
+    const unicodeSample = "  Opção A\u0301 😀  ";
+    const unicodeOption = "x".repeat(256 - Buffer.byteLength(unicodeSample)) + unicodeSample;
+    assert.equal(Buffer.byteLength(unicodeOption), 256);
+    await admin.query(`UPDATE question_catalog.question_alternatives SET id = $1
+      WHERE version_id = ${version(2)} AND position = 2`, [unicodeOption]);
+    await admin.query(`UPDATE question_grading.question_answers SET correct_alternative_id = $1
+      WHERE version_id = ${version(2)}`, [unicodeOption]);
     await editor.query("SELECT question_editorial.approve_version(id) FROM question_catalog.question_versions WHERE status = 'draft'");
+    if (route === "instalação limpa") {
+      await admin.query(`INSERT INTO challenge_admin.daily_challenge_items (id, challenge_id, version_id, question_id, difficulty)
+        SELECT md5('-1:' || question_id)::uuid, ${day(-1)}, id, question_id, difficulty
+        FROM question_catalog.question_versions WHERE question_id IN ('editorial-4', 'editorial-5', 'editorial-6')`);
+      await editor.query(`SELECT challenge_admin.publish_challenge(${day(-1)})`);
+    }
     await admin.query(`
       INSERT INTO challenge_admin.daily_challenge_items (id, challenge_id, version_id, question_id, difficulty)
       SELECT md5(offset_days || ':' || v.question_id)::uuid, md5('day-' || offset_days)::uuid,
@@ -55,6 +104,13 @@ export async function testOperationalAccess(admin, logins) {
       assert.equal(await read(), null);
       for (const item of [easyId, pastId, futureId, draftId]) assert.equal(await grade(item, "option-1"), null);
     });
+    await check("DAL devolve indisponibilidade antes da publicação e para itens de outros dias", async () => {
+      const unavailable = { status: "unavailable" };
+      assert.deepEqual(await access.readToday(), unavailable);
+      for (const id of [easyId, pastId, futureId, draftId]) {
+        assert.deepEqual(await access.gradeItem(id, "option-1"), unavailable);
+      }
+    }, true);
 
     await reader.query("BEGIN");
     await grader.query("BEGIN");
@@ -140,6 +196,37 @@ export async function testOperationalAccess(admin, logins) {
         assert.equal(await grade(item, option), null);
       }
     });
+    await check("DAL valida a composição real e separa apresentação de gabarito e solução", async () => {
+      const result = await access.readToday();
+      assert.deepEqual(result, { status: "ok", value: await read() });
+      assert.equal(result.value.items[1].alternatives[1].id, unicodeOption);
+      const [easy, medium, hard] = result.value.items;
+      assert.deepEqual(medium.attribution, { kind: "external", originalReference: "12-B" });
+      assert.deepEqual(medium.support, easy.support);
+      assert.equal(medium.support.sourceUrl, null);
+      assert.equal(hard.support, null);
+      const presentation = JSON.stringify(result.value);
+      for (const sentinel of ["SEGREDO_", "approved.png", "solution.png", solutionAsset,
+        "correctAlternativeId", "solution", "versionId", "questionId", "objectKey"]) {
+        assert.equal(presentation.includes(sentinel), false, sentinel);
+      }
+    }, true);
+    await check("DAL corrige com igualdade exata e rejeita alternativa de outra versão", async () => {
+      for (const [option, correct] of [["GABARITO_SENTINELA", true], ["option-2", false]]) {
+        const expected = await grade(easyId, option);
+        assert.equal(expected.correct, correct);
+        assert.deepEqual(await access.gradeItem(easyId, option), { status: "ok", value: expected });
+      }
+      const expected = await grade(mediumId, unicodeOption);
+      assert.equal(expected.correct, true);
+      assert.equal(expected.correctAlternativeId, unicodeOption);
+      assert.deepEqual(await access.gradeItem(mediumId, unicodeOption), { status: "ok", value: expected });
+      assert.deepEqual(await access.gradeItem(mediumId, unicodeOption + "x"), { status: "invalid_input" });
+      for (const [item, option] of [[easyId, "option-foreign"], [mediumId, unicodeOption.normalize("NFC")],
+        [mediumId, unicodeOption.trim()], [easyId, "gabarito_sentinela"]]) {
+        assert.deepEqual(await access.gradeItem(item, option), { status: "unavailable" });
+      }
+    }, true);
     await reader.query("ROLLBACK");
     await grader.query("ROLLBACK");
 
@@ -210,6 +297,7 @@ export async function testOperationalAccess(admin, logins) {
       assert.ok(await grade(easyId, "option-2"));
     });
 
+    let beforeWithdrawal;
     await check("retirada confirmada de recurso compartilhado invalida leitura e correção em sessões antigas", async () => {
       for (const client of [editor, reader, grader]) await client.query("BEGIN");
       assert.equal((await read()).challengeId, currentId);
@@ -217,6 +305,7 @@ export async function testOperationalAccess(admin, logins) {
       await editor.query("SELECT question_editorial.withdraw_asset(md5('asset-1')::uuid, 'Retirada de recurso')");
       assert.equal((await read()).items.length, 3);
       assert.ok(await grade(easyId, "option-2"));
+      beforeWithdrawal = await access.readToday();
       assert.equal((await editor.query("COMMIT")).command, "COMMIT");
       assert.equal(await read(), null);
       assert.equal(await grade(easyId, "option-2"), null);
@@ -226,6 +315,13 @@ export async function testOperationalAccess(admin, logins) {
       assert.equal(await scalar(editor, `SELECT count(*)::int AS value FROM question_catalog.question_versions
         WHERE id IN (${version(1)}, ${version(4)}) AND status = 'withdrawn'`), 2);
     });
+    await check("DAL devolve indisponibilidade se a retirada for confirmada entre leitura e correção", async () => {
+      assert.equal(beforeWithdrawal.status, "ok");
+      assert.equal(beforeWithdrawal.value.challengeId, currentId);
+      const [item] = beforeWithdrawal.value.items;
+      assert.deepEqual(await access.gradeItem(item.itemId, item.alternatives[0].id), { status: "unavailable" });
+      assert.deepEqual(await access.readToday(), { status: "unavailable" });
+    }, true);
 
     await check("as operações editoriais devolvem violações de domínio com SQLSTATE 23514", async () => {
       await assert.rejects(editor.query(`SELECT question_editorial.approve_version(${version(1)})`),
@@ -241,8 +337,9 @@ export async function testOperationalAccess(admin, logins) {
         WHERE version_id = ${version(6)}`), "denied");
       assert.equal(await grade(futureId, "option-1"), null);
     });
-    console.log(`Acesso operacional, temporal e concorrente: ${checks} testes aprovados.`);
+    console.log(`Acesso operacional, temporal e concorrente (${route}): ${checks} testes aprovados.`);
+    console.log(`Camada de acesso PostgreSQL (${route}): ${dalChecks} testes de integração aprovados.`);
   } finally {
-    await Promise.all([editor?.end(), reader?.end(), grader?.end()]);
+    await Promise.all([editor?.end(), reader?.end(), grader?.end(), pools?.close()]);
   }
 }

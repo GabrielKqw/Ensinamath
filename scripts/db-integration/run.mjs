@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
@@ -14,6 +14,7 @@ import {
 import { testMigrationsAndTap } from "./sql.mjs";
 import { testDriver } from "./driver.mjs";
 import { testEditorialConcurrency } from "./editorial.mjs";
+import { testOperationalAccess } from "./operational.mjs";
 import { connectQuestionBankLogin, provisionQuestionBankRoles } from "./privileges.mjs";
 
 const root = realpathSync(resolve(import.meta.dirname, "../.."));
@@ -209,10 +210,38 @@ async function runIntegration(failAfterProvision) {
     stage = "driver, privilégios e transações";
     await assertTarget();
     await testDriver({ run, config, admin, checkInterrupted });
-    stage = "concorrência editorial";
+    stage = "isolamento dos dados sintéticos da concorrência editorial";
     await assertTarget();
-    await testEditorialConcurrency({ admin, connect: () => connectVerified(config.admin),
-      connectEditor: () => connectQuestionBankLogin(admin, logins[1]), checkInterrupted });
+    // PostgreSQL requires the clean source database to have no open sessions during the copy.
+    await admin.end();
+    admin = undefined;
+    const editorialDatabase = `${run.database}_editorial`;
+    await bootstrap.query("SET default_transaction_read_only = off");
+    try {
+      await bootstrap.query(`CREATE DATABASE ${editorialDatabase} OWNER ${run.roles.admin} TEMPLATE ${run.database}`);
+      await bootstrap.query(`REVOKE ALL ON DATABASE ${editorialDatabase} FROM PUBLIC;
+        GRANT CONNECT ON DATABASE ${editorialDatabase} TO ensinamath_editor`);
+    } finally {
+      await bootstrap.query("SET default_transaction_read_only = on");
+    }
+
+    stage = "concorrência editorial";
+    const editorialConfig = { ...config.admin, database: editorialDatabase };
+    const editorialAdmin = await connectVerified(editorialConfig);
+    try {
+      await editorialAdmin.query("SET default_transaction_read_only = off");
+      await testEditorialConcurrency({ admin: editorialAdmin, connect: () => connectVerified(editorialConfig),
+        connectEditor: () => connectQuestionBankLogin(editorialAdmin, { ...logins[1], database: editorialDatabase }),
+        checkInterrupted });
+    } finally {
+      await editorialAdmin.end();
+    }
+
+    stage = "acesso operacional na instalação limpa";
+    admin = await connectVerified(config.admin);
+    await admin.query("SET default_transaction_read_only = off");
+    await admin.query(readFileSync(join(import.meta.dirname, "editorial-fixtures.sql"), "utf8"));
+    await testOperationalAccess(run, admin, logins, "instalação limpa");
   } catch (error) {
     if (creationAttempted && !cluster && error.constructor.name === "LocalDbError") console.error(error.message);
     throw error;

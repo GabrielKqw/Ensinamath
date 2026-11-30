@@ -19,8 +19,8 @@ As entregas seguem a [especificação de produto](specification.md). Os itens li
 - Modelagem relacional concluída na tarefa 4.1, com a [revisão 4.1B aprovada](../architecture/question-bank.md).
 - Configuração do Supabase.
 - Schema e migrations.
-- Políticas de segurança.
-- Camada de acesso a dados.
+- Políticas de segurança concluídas na tarefa 4.4, com a [auditoria integrada 4.4B.3 aprovada](../architecture/question-bank.md#auditoria-integrada-de-segurança-44b3).
+- Camada de acesso a dados concluída na tarefa 4.5, com a [auditoria integrada 4.5E aprovada](../architecture/question-bank.md#contratos-para-a-integração-45).
 - Procedência e classificação editorial, incluindo dificuldade, vocabulário controlado e identificadores temáticos estáveis.
 - Pipeline de importação com revisão e verificação de procedência e autorização.
 - Calendário oficial pela data de Brasília, com composição completa e preferência por diversidade temática diária e equilíbrio ao longo das datas.

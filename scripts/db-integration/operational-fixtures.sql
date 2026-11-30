@@ -7,9 +7,13 @@ UPDATE question_catalog.question_versions SET math_review_evidence = 'SEGREDO_RE
     'kind','image','assetId',md5('asset-1')::uuid,'alt','Figura','caption','Legenda',
     'storage',jsonb_build_object('objectKey','SEGREDO_STORAGE')))
 WHERE id = md5('version-1')::uuid;
+UPDATE question_catalog.question_versions SET supporting_text_id = md5('support')::uuid
+WHERE id = md5('version-2')::uuid;
 UPDATE question_editorial.question_sources SET permission_evidence = 'SEGREDO_PERMISSAO',
   author = 'Autoria de teste', document_reference = 'SEGREDO_DOCUMENTO', import_batch_ref = 'SEGREDO_LOTE'
 WHERE version_id = md5('version-1')::uuid;
+UPDATE question_editorial.question_sources SET kind = 'external', original_reference = '12-B'
+WHERE version_id = md5('version-2')::uuid;
 UPDATE question_catalog.question_alternatives SET content =
   '[{"kind":"text","text":"Alternativa","answer":"SEGREDO_ALTERNATIVA"}]'
 WHERE version_id = md5('version-1')::uuid;

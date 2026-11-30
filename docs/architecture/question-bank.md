@@ -1,6 +1,6 @@
 # Banco de questões do EnsinaMath
 
-**Status · arquitetura aprovada na revisão 4.1B, schema e integridade transacional auditados na 4.3C — Sprint 04.** As migrações e os testes SQL ficam em `supabase/`. O protótipo usa dados em memória e questões autorais. O escopo vigente e as etapas de entrega estão na [especificação de produto](../product/specification.md) e no [roadmap](../product/roadmap.md).
+**Status · Sprint 04.** A arquitetura foi aprovada na revisão 4.1B. O schema e a integridade transacional foram auditados na 4.3C. A tarefa 4.4 foi concluída com a aprovação da auditoria integrada 4.4B.3. A tarefa 4.5 foi concluída com a aprovação da auditoria integrada 4.5E da camada de acesso a dados. As migrações e os testes SQL ficam em `supabase/`. O protótipo usa dados em memória e questões autorais. O escopo vigente e as etapas de entrega estão na [especificação de produto](../product/specification.md) e no [roadmap](../product/roadmap.md).
 
 ## Requisitos e decisão
 
@@ -19,9 +19,9 @@ O **modelo híbrido aprovado** mantém as dez entidades do dicionário de dados.
 | `supportingTextId?` e `SupportingText.content` | FK opcional para a revisão de um texto compartilhado. Hoje o tipo prevê essa referência, e `ChallengeQuestion` renderiza apenas o enunciado e as alternativas. A composição do texto de apoio será uma integração futura. |
 | `QuestionAlternative.id` e `content` | ID textual no escopo da versão e corpo em JSONB. A posição explícita reconstrói o array que a UI usa para gerar as letras. O protótipo tem cinco alternativas por questão. A UI já percorre um array e a regra editorial de 2 a 5 será validada na aprovação. |
 | `QuestionAnswer.correctAlternativeId` e `solution` | Registro privado por versão. Uma FK composta garante que o gabarito aponte para uma alternativa da própria versão. A resolução usa os mesmos tipos de bloco. |
-| `QuestionOrigin` e `UsagePermission` | Procedência privada por versão. O adaptador mapeia a origem externa para `entrance-exam` quando for o caso. O atual `originalNumber` numérico é um caso de referência textual. Identificadores alfanuméricos exigirão extensão futura do tipo. A aplicação seleciona apenas os metadados autorizados para exibição. |
+| `QuestionOrigin` e `UsagePermission` | Procedência privada por versão. O modelo diário usa atribuição pública própria, com `external` e `originalReference` textual, inclusive referências alfanuméricas. |
 | `possibleDuplicateIds?` | Pares entre IDs estáveis para triagem editorial. O calendário usa a identidade canônica após a revisão. O adaptador pode reconstruir a lista para uso interno. |
-| `ContentRenderer`, `MathText` e `MathExpression` | Um adaptador no servidor valida e entrega `ContentBlock[]`, preservando texto e LaTeX inline, LaTeX em destaque, figuras e tabelas. |
+| `ContentRenderer`, `MathText` e `MathExpression` | O modelo diário reutiliza os blocos de texto, matemática e tabela. Imagens ficam como referências opacas até a etapa de entrega autorizada e integração com a renderização. |
 | `confirmAnswer` e `gradeAnswer` | Hoje recebem questão e alternativa, conferem pertencimento e devolvem a correção e a resolução daquela questão. Futuramente a ação recebe a identidade do item diário e carrega a versão fixada nele. |
 | `QuestionSelectionProvider` e `DailyScratchpadProvider` | Hoje os mapas separados são indexados por questão e vivem no layout do desafio. A troca de data exigirá escopo por desafio, com chaves por item e proteção contra retornos pendentes. |
 
@@ -99,7 +99,7 @@ Escritas diretas sob a credencial administrativa passam pelas mesmas verificaç�
 
 **Repetição.** A verificação abrange versões distintas do mesmo ID e todos os IDs do grupo. A própria composição fica fora da comparação. A janela atual é de 0 a 99 dias de distância, em ambas as direções. Durante o agendamento e a publicação, itens de rascunho reservam a identidade até a edição ou retirada do rascunho. Ao reavaliar publicações após uma consolidação, o banco compara usos confirmados e ignora esses rascunhos. Uma composição publicada conta mesmo quando futura. Uma composição retirada conta a partir da sua data lógica se teve publicação registrada, inclusive se foi cancelada antecipadamente. Rascunhos retirados sem publicação ficam fora da contagem. A regra usa o relógio em `America/Sao_Paulo`, consultado pelas validações depois da trava. O tratamento de cancelamentos antecipados na contagem histórica, o prazo das reservas, a reutilização, a distribuição temática e o horizonte operacional seguem para revisão na 4.8.
 
-**Privilégios.** As funções atuais executam como `SECURITY INVOKER`, com `search_path` fixo e referências qualificadas. As migrações revogam explicitamente `EXECUTE` de `PUBLIC`, `anon`, `authenticated` e `service_role`. A administração e o proprietário retêm as capacidades inerentes a seus papéis. Os logins operacionais não podem desativar triggers ou administrar replicação.
+**Privilégios.** Na 4.3B, as operações editoriais executavam como `SECURITY INVOKER`. Desde a 4.4B.2, as oito entradas editoriais e as duas entradas de leitura e correção executam como `SECURITY DEFINER`, sob papéis executores `NOLOGIN`. Os auxiliares e os triggers continuam como `SECURITY INVOKER`. As rotinas usam `search_path` fixo e referências qualificadas aos objetos do produto. As migrações revogam explicitamente `EXECUTE` de `PUBLIC`, `anon`, `authenticated` e `service_role`. A administração e o proprietário retêm as capacidades inerentes a seus papéis. Os logins operacionais não podem desativar triggers ou administrar replicação. [Matriz e entradas autorizadas](#acesso-operacional-44b2).
 
 ### Auditoria integrada (4.3C)
 
@@ -300,6 +300,25 @@ Cada item de leitura traz `itemId`, `difficulty`, `subject`, `subtopic`,
 Os identificadores de desafio, item, apoio e recursos são UUIDs. O
 identificador da alternativa é texto no escopo da versão fixada.
 
+**Validação em runtime (4.5B).** Os contratos de apresentação e correção
+são independentes dos tipos editoriais. Os validadores puros recebem
+`unknown`, rejeitam chaves inesperadas em qualquer nível e reconstroem
+apenas os campos previstos. Um corpo inválido invalida todo o retorno.
+Os resultados distinguem dados válidos, indisponibilidade (`NULL` SQL)
+e dados inválidos. As falhas devolvem apenas uma categoria, sem valores
+recebidos. A data civil é validada sem recalcular a data oficial. UUIDs
+usam o formato hifenizado `8-4-4-4-12`, com qualquer versão.
+
+IDs de alternativa devem ter Unicode bem formado e até **256 bytes em
+UTF-8**, com pelo menos um caractere que não seja espaço em branco e sem
+NUL. A mesma regra vale para alternativas da apresentação, parâmetros de
+correção e `correctAlternativeId`. O identificador aceito é preservado
+na íntegra, incluindo caixa, espaços e composição Unicode. A ingestão
+futura deve aplicar esse teto antes de gravar, pois o SQL não o impõe.
+Na criação editorial, prefira IDs ASCII simples. A validação aceita
+identificadores Unicode que atendam ao contrato.
+[Contratos e validadores](../../src/features/daily-challenge/challenge-contracts.ts).
+
 Os blocos usam `{ kind: "text", text }`, `{ kind: "math", latex }`,
 `{ kind: "table", headers, rows }` ou
 `{ kind: "image", assetId, alt, caption?, resource }`. Cabeçalhos e células
@@ -328,13 +347,72 @@ Uma chamada posterior reavalia ambos. Os demais isolamentos retornam
 SQLSTATE `0A000`, mensagem `challenge_requires_read_committed`.
 [Relógio e fuso no PostgreSQL 17](https://www.postgresql.org/docs/17/functions-datetime.html) · [Volatilidade e snapshots](https://www.postgresql.org/docs/17/xfunc-volatility.html) · [READ COMMITTED](https://www.postgresql.org/docs/17/transaction-iso.html).
 
-A 4.5 deve validar formato e tamanho dos parâmetros antes de enviar
-`uuid` e `text` pelo driver, mapear `NULL` para indisponibilidade e
-sanitizar erros do driver, inclusive erros de conversão que acontecem
-antes da entrada da função. Também deve adaptar os blocos e aplicar
-as regras de revalidação do desafio no cliente. Caminhos privados e
-entrega HTTP de recursos serão tratados em outra etapa. O Next.js ainda
-usa os dados em memória. [Parâmetros no PostgreSQL](https://www.postgresql.org/docs/17/libpq-exec.html).
+A camada de acesso valida formato e tamanho dos parâmetros antes de
+enviar `uuid` e `text` pelo driver, mapeia `NULL` para indisponibilidade
+e sanitiza erros do driver, inclusive falhas de conversão anteriores à
+entrada da função. A revalidação no cliente e a entrega HTTP de recursos
+ficam para a integração. O Next.js ainda usa os dados em memória.
+[Parâmetros no PostgreSQL](https://www.postgresql.org/docs/17/libpq-exec.html).
+
+**Acesso PostgreSQL (4.5C).** `readToday()` usa o pool `read`, e
+`gradeItem()` valida os parâmetros antes de usar o pool `grading`. Cada
+operação executa uma única consulta estática com a assinatura autorizada.
+A correção passa UUID e texto como parâmetros separados. O módulo é
+`server-only` e aceita uma única linha com a coluna `payload`. `NULL`
+resulta em `unavailable`. Estrutura inválida resulta em `invalid_payload`,
+entrada inválida em `invalid_input` e falha da camada de banco em
+`database_error`. As falhas retornam somente sua categoria. As operações
+entregam no servidor os modelos da 4.5D.
+
+A conferência de `correct` compara o identificador submetido com
+`correctAlternativeId` exatamente como recebido. As colunas de ID usam
+a collation padrão do banco. O contrato exige comparação determinística,
+em que diferenças de caixa, espaços e composição Unicode distinguem
+identificadores. Verifique essa propriedade antes de habilitar outro
+ambiente. [Acesso da feature](../../src/features/daily-challenge/challenge-access.ts) · [Collations no PostgreSQL 17](https://www.postgresql.org/docs/17/collation.html#COLLATION-NONDETERMINISTIC).
+
+Na integração, o executor registra os mesmos pools com as credenciais
+efêmeras dos dois logins restritos, somente no processo Node de teste.
+O banco e as identidades são conferidos antes das chamadas da feature.
+A suíte roda nos destinos descartáveis da instalação limpa e da
+atualização com dados sintéticos. Cada importação do teste usa os pools
+da sua própria rota, sem reaproveitar o módulo associado à outra.
+A configuração de runtime continua limitada ao destino de desenvolvimento.
+[Testes PostgreSQL da camada](../../scripts/db-integration/operational.mjs).
+
+**Modelos do desafio diário (4.5D).** `DailyChallengePresentation` e
+`DailyChallengeItem` preservam os identificadores, a data oficial, a ordem
+dos itens e alternativas, a atribuição pública e o apoio embutido com seu
+ID compartilhado. `DailyItemGrade` expõe o resultado e a solução do item
+corrigido. Como a projeção SQL já tem a estrutura necessária, os parsers
+da 4.5B constroem esses modelos durante a validação. A camada de acesso
+entrega o valor validado diretamente, sem uma segunda reconstrução.
+
+O modelo reutiliza a dificuldade e os blocos de texto, matemática e
+tabela do protótipo. A imagem usa `assetId`, texto alternativo, legenda
+opcional e metadados públicos. `sourceUrl` serve para atribuição. O
+endereço de entrega pertence à integração futura de recursos.
+
+Leitura, validação e correção usam o mesmo tipo de resultado, com as
+categorias possíveis em cada operação. As falhas carregam apenas a
+categoria e `unavailable` mantém a semântica de `NULL` SQL. A futura
+interface apresentará as mensagens e revalidará após virada ou retirada.
+[Modelos e tipo de resultado](../../src/features/daily-challenge/challenge-models.ts).
+
+**Auditoria da DAL (4.5E).** Os validadores rejeitam strings vazias ou
+compostas apenas por espaços ASCII nos campos que têm restrição SQL de
+texto não vazio. Isso vale para assunto, subassunto, rótulos de fonte e
+tipo MIME. Campos opcionais de atribuição mantêm a semântica do SQL.
+
+As duas rotas exercitam a mesma DAL com leitura publicada, gabarito
+Unicode de 256 bytes, rejeição de entrada de 257 bytes, apoio
+compartilhado, referência externa alfanumérica, indisponibilidade e
+retirada entre operações. Os testes conferem a collation efetiva das
+duas colunas de ID e a igualdade exata com os dados retornados. A
+concorrência editorial usa uma cópia descartável da instalação limpa
+para isolar suas escritas das fixtures da DAL. A configuração hospedada
+e a integração com a interface seguem pendentes.
+[Regressões de contrato](../../tests/challenge-contracts.test.mjs) · [Regressão do carregador](../../tests/challenge-access.test.mjs).
 
 **Proteção contra abuso.** A trava atual evita repetir pela interface da mesma aba. Segurança dos dados impede acesso indevido a gabaritos e recursos, mesmo para quem repete chamadas. Disponibilidade mede se o serviço continua respondendo sob carga. Antes de publicar, avaliar limitação de taxa e carga nas rotas de leitura e correção, com resposta previsível ao atingir o limite. Limitação de taxa protege capacidade e não garante uma tentativa por estudante anônimo. Avaliar falsos positivos em redes compartilhadas, retenção e minimização dos dados técnicos. Nenhum mecanismo de identificação integra esta proposta.
 
