@@ -15,7 +15,10 @@ type LocalConnection = ClientConfig & {
   replication: "false";
 };
 
-const reservedRole = /^(?:pg_|supabase_)|^(?:postgres|admin|administrator|root|authenticator|anon|authenticated|service_role|dashboard_user|pgbouncer)$/;
+const runtimeRoles: Record<RuntimeVariable, string> = {
+  DATABASE_READ_URL: "ensinamath_read",
+  DATABASE_GRADING_URL: "ensinamath_grading",
+};
 const controlCharacter = /[\u0000-\u001f\u007f-\u009f]/u;
 const localDestination = { host: "127.0.0.1", port: 54322, database: "postgres" } as const;
 const localEndpoint = `${localDestination.host}:${localDestination.port}/${localDestination.database}`;
@@ -45,9 +48,8 @@ function parseLocalConnection(value: string | undefined, variable: RuntimeVariab
     throw invalid("informe uma URL PostgreSQL bem formada.");
   }
 
-  // shortcut: a validação do nome só barra identidades conhecidas, adote os nomes exatos ao provisionar os papéis.
-  if (!/^[a-z_][a-z0-9_]{0,62}$/.test(user) || reservedRole.test(user)) {
-    throw invalid("informe uma identidade de aplicação não reservada.");
+  if (user !== runtimeRoles[variable]) {
+    throw invalid(`use o papel ${runtimeRoles[variable]}.`);
   }
   if (!password.trim() || controlCharacter.test(password)) {
     throw invalid("informe uma senha válida e explícita.");
@@ -77,8 +79,8 @@ export function readDatabaseConfig(env: Readonly<Record<string, string | undefin
   const read = parseLocalConnection(env.DATABASE_READ_URL, runtimeVariables.read);
   const grading = parseLocalConnection(env.DATABASE_GRADING_URL, runtimeVariables.grading);
 
-  if (read.user === grading.user || read.password === grading.password) {
-    throw new DatabaseError("configuration", "DATABASE_READ_URL e DATABASE_GRADING_URL exigem papéis e senhas distintos.");
+  if (read.password === grading.password) {
+    throw new DatabaseError("configuration", "DATABASE_READ_URL e DATABASE_GRADING_URL exigem senhas distintas.");
   }
 
   return { read, grading };

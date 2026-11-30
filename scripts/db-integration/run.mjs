@@ -14,6 +14,7 @@ import {
 import { testMigrationsAndTap } from "./sql.mjs";
 import { testDriver } from "./driver.mjs";
 import { testEditorialConcurrency } from "./editorial.mjs";
+import { connectQuestionBankLogin, provisionQuestionBankRoles } from "./privileges.mjs";
 
 const root = realpathSync(resolve(import.meta.dirname, "../.."));
 const stop = new AbortController();
@@ -172,9 +173,28 @@ async function runIntegration(failAfterProvision) {
     await provisionRoles();
     admin = await connectVerified(config.admin);
     await admin.query("SET default_transaction_read_only = off");
-    await admin.query(`REVOKE ALL ON DATABASE ${run.database} FROM PUBLIC;
-      GRANT CONNECT ON DATABASE ${run.database} TO ${run.roles.read}, ${run.roles.grading};
+    const closeDatabase = (client, database) => client.query(`
+      REVOKE ALL ON DATABASE ${database} FROM PUBLIC;
       REVOKE ALL ON SCHEMA public FROM PUBLIC`);
+    await closeDatabase(admin, run.database);
+    await admin.query(`GRANT CONNECT ON DATABASE ${run.database} TO ${run.roles.read}, ${run.roles.grading}`);
+    stage = "provisionamento dos papéis definitivos";
+    const logins = await provisionQuestionBankRoles(admin, config.admin);
+    const openUpgrade = async () => {
+      await assertTarget();
+      const database = `${run.database}_upgrade`;
+      await admin.query(`CREATE DATABASE ${database} TEMPLATE template0`);
+      const upgrade = await connectVerified({ ...config.admin, database });
+      try {
+        await upgrade.query("SET default_transaction_read_only = off");
+        await closeDatabase(upgrade, database);
+        await provisionQuestionBankRoles(upgrade, { ...config.admin, database }, logins);
+        return upgrade;
+      } catch (error) {
+        await upgrade.end();
+        throw error;
+      }
+    };
     stage = "migrações e pgTAP";
     mkdirSync(join(workdir, "supabase"));
     writeFileSync(join(workdir, "supabase", "config.json"), JSON.stringify({
@@ -185,13 +205,14 @@ async function runIntegration(failAfterProvision) {
       cwd: workdir, env: { ...env, DO_NOT_TRACK: "1", SUPABASE_TELEMETRY_DISABLED: "1", ...extraEnv },
       encoding: "utf8", timeout: 35_000, windowsHide: true,
     });
-    await testMigrationsAndTap({ run, admin, workdir, cli, assertTarget, docker, id });
+    await testMigrationsAndTap({ run, admin, workdir, cli, assertTarget, docker, id, logins, openUpgrade });
     stage = "driver, privilégios e transações";
     await assertTarget();
     await testDriver({ run, config, admin, checkInterrupted });
     stage = "concorrência editorial";
     await assertTarget();
-    await testEditorialConcurrency({ admin, connect: () => connectVerified(config.admin), checkInterrupted });
+    await testEditorialConcurrency({ admin, connect: () => connectVerified(config.admin),
+      connectEditor: () => connectQuestionBankLogin(admin, logins[1]), checkInterrupted });
   } catch (error) {
     if (creationAttempted && !cluster && error.constructor.name === "LocalDbError") console.error(error.message);
     throw error;

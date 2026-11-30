@@ -20,11 +20,12 @@ const scalar = async (client, sql, values) => (await client.query(sql, values)).
 const versionStatus = (n) => `SELECT status AS value FROM ${versions} WHERE id = ${version(n)}`;
 const challengeStatus = (offset) => `SELECT status AS value FROM ${challenges} WHERE id = ${day(offset)}`;
 
-export async function testEditorialConcurrency({ admin, connect, checkInterrupted }) {
+export async function testEditorialConcurrency({ admin, connect, connectEditor, checkInterrupted }) {
   let first;
   let second;
-  let firstPid;
-  let secondPid;
+  let editorFirst;
+  let editorSecond;
+  const pids = new Map();
   let passed = 0;
 
   const check = async (name, exercise) => {
@@ -41,21 +42,23 @@ export async function testEditorialConcurrency({ admin, connect, checkInterrupte
   try {
     first = await connect();
     second = await connect();
-    for (const client of [first, second]) {
+    editorFirst = await connectEditor();
+    editorSecond = await connectEditor();
+    for (const client of [first, second, editorFirst, editorSecond]) {
       await client.query("SET default_transaction_read_only = off; SET statement_timeout = '4s'; SET lock_timeout = '3s'");
+      pids.set(client, await scalar(client, "SELECT pg_backend_pid() AS value"));
     }
-    firstPid = await scalar(first, "SELECT pg_backend_pid() AS value");
-    secondPid = await scalar(second, "SELECT pg_backend_pid() AS value");
-    assert.notEqual(firstPid, secondPid);
+    assert.equal(new Set(pids.values()).size, 4);
 
-    const race = async ({ before, competing, observe, result, rejection, rollback = false }) => {
-      await first.query("BEGIN");
-      await second.query("BEGIN");
+    const race = async ({ before, competing, observe, result, rejection, rollback = false, editors = false }) => {
+      const [writer, contender] = editors ? [editorFirst, editorSecond] : [first, second];
+      await writer.query("BEGIN");
+      await contender.query("BEGIN");
       let pending;
       try {
-        await first.query(before);
-        if (observe) await observe(second);
-        pending = second.query(competing).then((value) => ({ value, error: null }), (error) => ({ error }));
+        await writer.query(before);
+        if (observe) await observe(contender);
+        pending = contender.query(competing).then((value) => ({ value, error: null }), (error) => ({ error }));
         const deadline = performance.now() + 2_000;
         let blocked = false;
         while (performance.now() < deadline) {
@@ -64,27 +67,27 @@ export async function testEditorialConcurrency({ admin, connect, checkInterrupte
             SELECT $1::int = ANY(pg_blocking_pids($2::int)) AND EXISTS (
               SELECT 1 FROM pg_locks WHERE pid = $2 AND locktype = 'advisory'
                 AND classid = 194831772 AND objid = 43 AND objsubid = 2 AND NOT granted
-            ) AS value`, [firstPid, secondPid]);
+            ) AS value`, [pids.get(writer), pids.get(contender)]);
           if (blocked) break;
           await wait(20);
         }
         assert.ok(blocked, "a segunda sessão deve esperar pela transação da primeira");
-        if (rollback) await assert.rejects(first.query("SELECT 1 / 0"), { code: "22012" });
-        assert.equal((await first.query(rollback ? "ROLLBACK" : "COMMIT")).command, rollback ? "ROLLBACK" : "COMMIT");
+        if (rollback) await assert.rejects(writer.query("SELECT 1 / 0"), { code: "22012" });
+        assert.equal((await writer.query(rollback ? "ROLLBACK" : "COMMIT")).command, rollback ? "ROLLBACK" : "COMMIT");
         const { error, value } = await pending;
         if (rejection) {
           assert.equal(error?.code, "23514");
           assert.equal(error.message, rejection);
-          await second.query("ROLLBACK");
+          await contender.query("ROLLBACK");
         } else {
           assert.equal(error, null);
           result?.(value);
-          assert.equal((await second.query("COMMIT")).command, "COMMIT");
+          assert.equal((await contender.query("COMMIT")).command, "COMMIT");
         }
       } finally {
-        await first.query("ROLLBACK");
+        await writer.query("ROLLBACK");
         await pending;
-        await second.query("ROLLBACK");
+        await contender.query("ROLLBACK");
       }
     };
 
@@ -119,6 +122,7 @@ export async function testEditorialConcurrency({ admin, connect, checkInterrupte
 
     await check("publicação espera retirada de versão e mantém desafio em rascunho", async () => {
       await race({
+        editors: true,
         before: `SELECT question_editorial.withdraw_version(${version(2)}, 'Retirada')`,
         competing: publish(10), rejection: "schedule_requires_approved_version",
         observe: async (client) => assert.equal(await scalar(client, versionStatus(2)), "approved"),
@@ -127,6 +131,7 @@ export async function testEditorialConcurrency({ admin, connect, checkInterrupte
     });
     await check("publicação espera retirada de recurso referenciado por apoio compartilhado", async () => {
       await race({
+        editors: true,
         before: `SELECT question_editorial.withdraw_asset(${id("asset-1")}, 'Retirada')`,
         competing: publish(20), rejection: "schedule_requires_approved_version",
         observe: async (client) => assert.equal(await scalar(client, versionStatus(4)), "approved"),
@@ -137,10 +142,11 @@ export async function testEditorialConcurrency({ admin, connect, checkInterrupte
     });
     await check("publicação espera consolidação e encontra itens canônicos repetidos", async () => {
       await race({
+        editors: true,
         before: "SELECT question_editorial.consolidate_questions('editorial-7', 'editorial-8', 'editorial-7', 'Revisor')",
         competing: publish(30), rejection: "publication_duplicate_identity",
         observe: async (client) => assert.equal(await scalar(client,
-          "SELECT question_editorial.canonical_id('editorial-8') AS value"), "editorial-8"),
+          "SELECT coalesce(canonical_question_id, id) AS value FROM question_catalog.questions WHERE id = 'editorial-8'"), "editorial-8"),
       });
       assert.equal(await scalar(admin, challengeStatus(30)), "draft");
       assert.equal(await scalar(admin, "SELECT question_editorial.canonical_id('editorial-8') AS value"), "editorial-7");
@@ -220,17 +226,30 @@ export async function testEditorialConcurrency({ admin, connect, checkInterrupte
       });
     });
 
+    await check("retirada editorial espera publicação e invalida o desafio recém-confirmado", async () => {
+      await admin.query(schedule(120, 7, 5, 6));
+      await race({
+        editors: true,
+        before: publish(120),
+        competing: `SELECT question_editorial.withdraw_version(${version(5)}, 'Retirada concorrente')`,
+        observe: async (client) => assert.equal(await scalar(client, challengeStatus(120)), "draft"),
+      });
+      assert.equal(await scalar(admin, challengeStatus(120)), "withdrawn");
+      assert.equal(await scalar(admin, versionStatus(5)), "withdrawn");
+    });
+
     await check("uma consolidação concorrente relê as raízes depois do primeiro merge", async () => {
       await admin.query(`INSERT INTO question_editorial.question_duplicate_candidates
         (question_low_id, question_high_id, reason, status)
         VALUES ('editorial-3', 'editorial-7', 'Triagem', 'pending'),
                ('editorial-3', 'editorial-9', 'Triagem', 'pending')`);
       await race({
+        editors: true,
         before: "SELECT question_editorial.consolidate_questions('editorial-3', 'editorial-7', 'editorial-7', 'Revisor')",
         competing: "SELECT question_editorial.consolidate_questions('editorial-3', 'editorial-9', 'editorial-3', 'Revisor')",
         rejection: "consolidation_invalid_root",
         observe: async (client) => assert.equal(await scalar(client,
-          "SELECT question_editorial.canonical_id('editorial-3') AS value"), "editorial-3"),
+          "SELECT coalesce(canonical_question_id, id) AS value FROM question_catalog.questions WHERE id = 'editorial-3'"), "editorial-3"),
       });
       assert.equal(await scalar(admin, `SELECT status AS value FROM question_editorial.question_duplicate_candidates
         WHERE question_low_id = 'editorial-3' AND question_high_id = 'editorial-9'`), "pending");
@@ -238,7 +257,7 @@ export async function testEditorialConcurrency({ admin, connect, checkInterrupte
       assert.equal(await scalar(admin, "SELECT question_editorial.canonical_id('editorial-9') AS value"), "editorial-7");
     });
   } finally {
-    await Promise.all([first?.end(), second?.end()]);
+    await Promise.all([first, second, editorFirst, editorSecond].map((client) => client?.end()));
   }
   await check("sessões editoriais são encerradas e liberam as travas", async () => {
     const deadline = performance.now() + 2_000;
@@ -246,7 +265,7 @@ export async function testEditorialConcurrency({ admin, connect, checkInterrupte
     do {
       remaining = await scalar(admin, `
         SELECT count(*)::int AS value FROM pg_stat_activity WHERE pid = ANY($1::int[])
-      `, [[firstPid, secondPid]]);
+      `, [[...pids.values()]]);
       if (remaining === 0) break;
       await wait(20);
     } while (performance.now() < deadline);

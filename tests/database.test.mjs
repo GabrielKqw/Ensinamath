@@ -7,14 +7,14 @@ import { createDatabasePools } from "../src/lib/database/pools.ts";
 import { runTransaction } from "../src/lib/database/transaction.ts";
 
 const target = "127.0.0.1:54322/postgres";
-const readUrl = `postgresql://reader_fixture:read%40fixture@${target}`;
-const gradingUrl = `postgres://grader_fixture:grading-fixture@${target}`;
+const readUrl = `postgresql://ensinamath_read:read%40fixture@${target}`;
+const gradingUrl = `postgres://ensinamath_grading:grading-fixture@${target}`;
 const valid = { DATABASE_READ_URL: readUrl, DATABASE_GRADING_URL: gradingUrl };
 
 test("decodes both runtime URLs into explicit driver fields", () => {
   const { read, grading } = readDatabaseConfig(valid);
   assert.deepEqual([read.user, read.password, grading.user, grading.password],
-    ["reader_fixture", "read@fixture", "grader_fixture", "grading-fixture"]);
+    ["ensinamath_read", "read@fixture", "ensinamath_grading", "grading-fixture"]);
   for (const config of [read, grading]) {
     assert.equal(config.host, "127.0.0.1");
     assert.equal(config.port, 54322);
@@ -26,9 +26,9 @@ test("decodes both runtime URLs into explicit driver fields", () => {
 
 test("rejects missing, blank, malformed and incomplete runtime URLs without echoing values", () => {
   for (const value of [undefined, "", "  ", "not-a-url-secret", "https://fixture.invalid",
-    `postgres://${target}`, `postgres://reader_fixture@${target}`, `postgres://:secret@${target}`,
-    `postgres://reader_fixture:%XX@${target}`, `postgres://reader_fixture:%00@${target}`,
-    `postgres://reader_fixture:%20@${target}`, `${readUrl}\n`]) {
+    `postgres://${target}`, `postgres://ensinamath_read@${target}`, `postgres://:secret@${target}`,
+    `postgres://ensinamath_read:%XX@${target}`, `postgres://ensinamath_read:%00@${target}`,
+    `postgres://ensinamath_read:%20@${target}`, `${readUrl}\n`]) {
     assert.throws(() => readDatabaseConfig({ ...valid, DATABASE_READ_URL: value }), {
       code: "configuration", message: /^DATABASE_READ_URL: /,
     });
@@ -65,14 +65,14 @@ test("rejects ambiguous URL syntax, connection overrides and TLS parameters", ()
 });
 
 test("rejects shared credentials, reserved identities and administrative fallback", () => {
-  for (const user of ["postgres", "supabase_admin", "%73upabase_admin", "pg_monitor", "service_role", "root", "Reader_Fixture"]) {
-    assert.throws(() => readDatabaseConfig({ ...valid, DATABASE_READ_URL: readUrl.replace("reader_fixture", user) }),
+  for (const user of ["postgres", "supabase_admin", "%73upabase_admin", "pg_monitor", "service_role", "root", "EnsinaMath_Read", "unprovisioned", "ensinamath_grading", "ensinamath_editor_exec"]) {
+    assert.throws(() => readDatabaseConfig({ ...valid, DATABASE_READ_URL: readUrl.replace("ensinamath_read", user) }),
       { code: "configuration", message: /^DATABASE_READ_URL: / });
   }
-  for (const url of [gradingUrl.replace("grader_fixture", "reader_fixture"), gradingUrl.replace("grading-fixture", "read%40fixture")]) {
-    assert.throws(() => readDatabaseConfig({ ...valid, DATABASE_GRADING_URL: url }),
-      { code: "configuration", message: /DATABASE_READ_URL.*DATABASE_GRADING_URL/ });
-  }
+  assert.throws(() => readDatabaseConfig({ ...valid, DATABASE_GRADING_URL: gradingUrl.replace("ensinamath_grading", "ensinamath_read") }),
+    { code: "configuration", message: /^DATABASE_GRADING_URL: / });
+  assert.throws(() => readDatabaseConfig({ ...valid, DATABASE_GRADING_URL: gradingUrl.replace("grading-fixture", "read%40fixture") }),
+    { code: "configuration", message: /DATABASE_READ_URL.*DATABASE_GRADING_URL/ });
   assert.throws(() => readDatabaseConfig({
     DATABASE_MIGRATION_URL: readUrl, TEST_DATABASE_ADMIN_URL: readUrl,
     PGUSER: "postgres", PGHOST: "127.0.0.1", PGPORT: "54322", PGPASSWORD: "admin-fixture",
@@ -97,7 +97,7 @@ test("pins connection options even when pg sees conflicting environment values",
     assert.equal(client.sslNegotiation, "postgres");
     assert.equal(client.connectionParameters.connect_timeout, 3);
     assert.deepEqual(client.getStartupConf(), {
-      user: "reader_fixture", database: "postgres", application_name: "ensinamath-read",
+      user: "ensinamath_read", database: "postgres", application_name: "ensinamath-read",
       options: "-c client_encoding=UTF8", replication: "false",
     });
   } finally {
@@ -130,7 +130,7 @@ test("creates and reuses one independent pool per purpose on demand", () => {
   assert.equal(reads(), 1);
   assert.deepEqual(created.map(({ options }) => [options.user, options.max,
     options.connectionTimeoutMillis, options.idleTimeoutMillis]), [
-    ["reader_fixture", 2, 3000, 10000], ["grader_fixture", 2, 3000, 10000],
+    ["ensinamath_read", 2, 3000, 10000], ["ensinamath_grading", 2, 3000, 10000],
   ]);
   read.emit("error", new Error(readUrl));
   assert.equal(reported[0].code, "idle_connection");
@@ -164,7 +164,7 @@ test("closes only created pools, shares shutdown and allows reopening after it c
   assert.throws(() => pools.get("read"), { code: "closing" });
   resolve();
   await closing;
-  assert.deepEqual(ended, ["grader_fixture"]);
+  assert.deepEqual(ended, ["ensinamath_grading"]);
   assert.notEqual(pools.get("grading"), first);
   assert.equal(reads(), 2);
   await pools.close();
@@ -174,13 +174,13 @@ test("attempts to close both pools and blocks new pools when shutdown fails", as
   const ended = [];
   const { pools } = poolFixture(async (user) => {
     ended.push(user);
-    if (user === "reader_fixture") throw new Error(readUrl);
+    if (user === "ensinamath_read") throw new Error(readUrl);
   });
   pools.get("read");
   pools.get("grading");
   const closing = pools.close();
   await assert.rejects(closing, { code: "shutdown" });
-  assert.deepEqual(ended, ["reader_fixture", "grader_fixture"]);
+  assert.deepEqual(ended, ["ensinamath_read", "ensinamath_grading"]);
   assert.equal(pools.close(), closing);
   assert.throws(() => pools.get("read"), { code: "closing" });
 });

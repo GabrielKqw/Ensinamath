@@ -74,7 +74,7 @@ Campos obrigatórios por padrão. **?** indica nulável. Campos terminados em `_
 1. [Catálogo e evidências](../../supabase/migrations/20261130150000_question_catalog.sql) cria `question_catalog` para identidades, versões e alternativas, e `question_editorial` para procedência, textos de apoio, catálogo de figuras e triagem de duplicatas. Apoios precedem as versões que os referenciam. A futura leitura de apoios e figuras precisará de projeções que preservem a evidência editorial.
 2. [Correção e calendário](../../supabase/migrations/20261130150100_question_grading_and_calendar.sql) cria `question_grading` para gabaritos e resoluções, e `challenge_admin` para desafios e itens. As FKs compostas usam chaves que a primeira migração já criou.
 
-Cada migração revoga acesso a seus schemas e tabelas de `PUBLIC`, `anon`, `authenticated` e `service_role`. A Data API local fica desabilitada. A 4.4 define papéis, projeções, operações e políticas definitivas. As credenciais administrativas pertencem ao processo de migração.
+As migrações iniciais revogam o acesso de `PUBLIC`, `anon`, `authenticated` e `service_role` a seus schemas e tabelas. A Data API local fica desabilitada. A 4.4B.1 introduz o proprietário dedicado e a identidade restrita de migração.
 
 Os campos, tipos e a nulabilidade seguem o dicionário. A origem usa os valores `authorial` e `external`. Para autoria própria, os campos de exame (`institution`, `exam_name`, `exam_year`, `phase`, `original_reference` e `official_url`) ficam ausentes. O banco aceita `content_format = 1` e valida os quatro corpos JSONB com `CASE`, que só mede o comprimento depois de confirmar que o valor é um array. As FKs bloqueiam a exclusão do registro referenciado, inclusive em rascunhos. Apoios e figuras registram momento e motivo da retirada juntos. A ordenação dos pares de duplicatas usa a collation `C`. Os índices de PK e unicidade atendem às consultas com as mesmas chaves.
 
@@ -99,13 +99,13 @@ Escritas diretas sob a credencial administrativa passam pelas mesmas verificaç�
 
 **Repetição.** A verificação abrange versões distintas do mesmo ID e todos os IDs do grupo. A própria composição fica fora da comparação. A janela atual é de 0 a 99 dias de distância, em ambas as direções. Durante o agendamento e a publicação, itens de rascunho reservam a identidade até a edição ou retirada do rascunho. Ao reavaliar publicações após uma consolidação, o banco compara usos confirmados e ignora esses rascunhos. Uma composição publicada conta mesmo quando futura. Uma composição retirada conta a partir da sua data lógica se teve publicação registrada, inclusive se foi cancelada antecipadamente. Rascunhos retirados sem publicação ficam fora da contagem. A regra usa o relógio em `America/Sao_Paulo`, consultado pelas validações depois da trava. O tratamento de cancelamentos antecipados na contagem histórica, o prazo das reservas, a reutilização, a distribuição temática e o horizonte operacional seguem para revisão na 4.8.
 
-**Privilégios.** As funções executam como `SECURITY INVOKER`, com `search_path` fixo e referências qualificadas. As migrações revogam explicitamente `EXECUTE` de `PUBLIC`, `anon`, `authenticated` e `service_role`, inclusive o direito padrão concedido a `PUBLIC`. A capacidade de proprietários e superusuários de alterar DDL, desativar triggers ou administrar a replicação fica fora dessa proteção. A 4.4 define os papéis e os limites definitivos de escrita, leitura, grants e RLS.
+**Privilégios.** As funções atuais executam como `SECURITY INVOKER`, com `search_path` fixo e referências qualificadas. As migrações revogam explicitamente `EXECUTE` de `PUBLIC`, `anon`, `authenticated` e `service_role`. A administração e o proprietário retêm as capacidades inerentes a seus papéis. Os logins operacionais não podem desativar triggers ou administrar replicação.
 
 ### Auditoria integrada (4.3C)
 
 A [migração corretiva](../../supabase/migrations/20261130150400_question_bank_audit.sql) mantém as dez tabelas e as quatro migrações anteriores. Restringe datas e instantes a valores finitos e calcula a distância entre datas sem extrapolar o domínio do PostgreSQL. Congela `storage_kind` e `object_key` desde a inserção do recurso. Rejeita uma decisão `distinct` dentro de um grupo e uma consolidação que contradiga uma decisão registrada. Alterar uma decisão editorial final exige um procedimento de revisão a definir.
 
-A rotina interna que retira publicações por versão adquire a trava antes de iniciar o `UPDATE`. A [suíte concorrente](../../scripts/db-integration/editorial.mjs) reproduz a omissão de uma publicação confirmada durante a espera e comprova que ambas as composições são retiradas após a correção. Também demonstra que um `DELETE` direto pode retornar zero usando o snapshot da instrução original. A 4.4 deve manter DML e operações administrativas fora dos papéis de runtime e expor apenas operações estreitas. Para escritas administrativas cujo conjunto de linhas dependa do estado concorrente, o contrato é adquirir a trava em uma instrução anterior. Grants, RLS, donos e privilégios padrão precisam ser testados sob os papéis efetivos. Funções novas ainda exigem revogação explícita de `EXECUTE` de `PUBLIC` na mesma migração enquanto o padrão de criação não for revisto na 4.4.
+A rotina interna que retira publicações por versão adquire a trava antes de iniciar o `UPDATE`. A [suíte concorrente](../../scripts/db-integration/editorial.mjs) reproduz a omissão de uma publicação confirmada durante a espera e comprova que ambas as composições são retiradas após a correção. Também demonstra que um `DELETE` direto pode retornar zero usando o snapshot da instrução original. Para escritas administrativas cujo conjunto de linhas dependa do estado concorrente, o contrato é adquirir a trava em uma instrução anterior. Os logins de runtime ficam sem DML direto. O editor opera pelas funções autorizadas.
 
 A [suíte SQL da auditoria](../../supabase/tests/question-audit.sql) cobre escritas em lote, `MERGE`, `ON CONFLICT`, integridade das decisões, retirada de composição ativa, recursos retirados, limites da janela e a conversão imediatamente antes e depois da meia-noite em São Paulo. A 4.5–4.7 continua responsável pela camada de dados, validação semântica e importação. A publicação no banco fecha a composição. A disponibilização ao estudante depende da integração com a data oficial.
 
@@ -154,7 +154,7 @@ A consolidação passa pela mesma trava transacional usada na publicação. A FK
 
 ## Calendário, identidade e integração
 
-**Calendário explícito.** Preparar e aprovar datas com antecedência. `published` indica composição fechada, e a página diária só libera a composição da data corrente. O servidor captura o instante de recebimento antes de operações assíncronas e calcula a data lógica em `America/Sao_Paulo` uma vez por requisição. Usar `date` para a data do desafio e `timestamptz` para instantes de publicação e retirada. Ler a data juntamente com os vínculos e sua elegibilidade em um snapshot coerente. Consultas de apresentação e correção exigem a data de recebimento e o estado `published`. Um desafio futuro, em rascunho ou retirado fica indisponível. [Conversões de data e fuso no PostgreSQL](https://www.postgresql.org/docs/current/functions-datetime.html).
+**Calendário explícito.** Preparar e aprovar datas com antecedência. `published` indica composição fechada, e a página diária só libera a composição da data corrente. O PostgreSQL captura seu horário efetivo no início da operação autorizada e determina a data oficial em `America/Sao_Paulo`. A operação usa essa data em conjunto com a elegibilidade e os vínculos lidos em um snapshot coerente. Usar `date` para a data do desafio e `timestamptz` para instantes de publicação e retirada. Apresentação e correção exigem a data oficial e o estado `published`. Um desafio futuro, em rascunho ou retirado fica indisponível. [Conversões de data e fuso no PostgreSQL](https://www.postgresql.org/docs/17/functions-datetime.html).
 
 Uma seleção determinística por data reduziria trabalho editorial, mas, sem congelar o catálogo usado na escolha, a entrada ou retirada de uma questão poderia mudar composições já vistas. Um gerador futuro pode sugerir itens e gravar um calendário antes da publicação. Para a meta de 100 dias sem repetição, consultar usos pela **identidade canônica**, incluindo versões antigas, equivalentes registrados e datas futuras já programadas. Medir os 100 dias sobre o conjunto elegível. A dificuldade com menos raízes elegíveis limita a sequência, mesmo se o catálogo bruto tiver 300 registros. Em caso de escassez, ausência de versão válida ou retirada, exibir indisponibilidade comum a todos. Não publicar composição parcial, repetir silenciosamente ou trocar o item sob o mesmo ID. Uma política de edição substitutiva posterior exigiria decisão própria.
 
@@ -170,33 +170,219 @@ Uma seleção determinística por data reduziria trabalho editorial, mas, sem co
 
 **Desempenho histórico.** O vínculo entre item e versão é a referência arquitetural para preservar a dificuldade e o assunto apresentados ao estudante. As estatísticas devem manter a associação histórica com a classificação vigente na versão respondida, inclusive se o catálogo ganhar nova versão, o rótulo temático mudar ou uma questão for consolidada como equivalente. Em caso de retirada, aplica-se a política de retenção autorizada. A Sprint 04 deve definir a identidade temática estável e a Sprint 05, como guardar essa associação no progresso local. A modelagem de contas e tentativas sincronizadas pertence ao planejamento da Sprint 06.
 
-O layout compartilhado atual mantém os provedores ao mudar a dificuldade. A integração futura deve entregar o ID do desafio a um limite de estado controlado pelos dados carregados no servidor e montá-lo com uma chave por desafio. Os mapas são indexados por item e sobrevivem à troca de dificuldade no mesmo dia. Quando a aplicação observar novo desafio, troca-se o escopo dos dois provedores juntos. A requisição de confirmação captura `item_id`, a alternativa e o escopo do desafio. Se o servidor recebeu a requisição antes da virada, ela pode concluir depois e corrige somente a versão fixada, desde que o desafio continue publicado e o item elegível no momento da leitura. Uma requisição nova para o desafio anterior recebe estado expirado. O MVP não tem tolerância adicional. Uma resposta tardia só atualiza o escopo original se ele ainda estiver montado.
+O layout compartilhado atual mantém os provedores ao mudar a dificuldade. A integração futura deve entregar o ID do desafio a um limite de estado controlado pelos dados carregados no servidor e montá-lo com uma chave por desafio. Os mapas são indexados por item e sobrevivem à troca de dificuldade no mesmo dia. Quando a aplicação observar novo desafio, troca-se o escopo dos dois provedores juntos. A requisição de confirmação captura `item_id`, a alternativa e o escopo do desafio. A correção usa a data oficial capturada no início da operação no PostgreSQL e valida a versão fixada, o estado publicado e a elegibilidade. Após a virada, o PostgreSQL retorna indisponibilidade para um item do dia anterior, mesmo se o Next.js recebeu o pedido antes da virada. A interface poderá identificar a expiração ao revalidar o escopo do desafio. Uma resposta tardia só atualiza o escopo original se ele ainda estiver montado.
 
 **Caches e navegação.** Consultar a data vigente no servidor também ao navegar entre dificuldades e pelo histórico do navegador. No MVP, excluir dados diários do cache compartilhado e impedir que prefetch ou cache de navegação reaproveitem uma resposta de outra data como desafio atual. Revalidar a aba na virada quando ativa, ao voltar ao primeiro plano e ao restaurar pelo histórico do navegador. O cliente pode solicitar a revalidação, e o servidor decide a data. A confirmação continua protegida se a tela ainda exibir dados antigos. Caso se adote cache depois, condicionar a leitura à data oficial e à elegibilidade atual, com expiração na virada e invalidação por retirada.
 
 ## Segurança e acesso
 
-O navegador fala com o **Next.js**. O servidor consulta PostgreSQL com papéis restritos. O catálogo e as respostas ficam em schemas fora da Data API, com separação de privilégios. Se nenhuma integração exigir Data API, a proposta é mantê-la desabilitada. Conceder explicitamente apenas o acesso necessário aos schemas, tabelas, projeções e funções de cada papel. Revisar permissões efetivas, herdadas e padrão para objetos novos e existentes, incluindo `PUBLIC`, `anon` e `authenticated`. RLS é uma camada que filtra linhas onde há acesso autorizado. Ela complementa os grants e não opera como limite para papéis que têm `BYPASSRLS` ou, em geral, para o dono da tabela. A aplicação cotidiana usa papéis próprios sem esses privilégios. As credenciais ficam somente no servidor, em configuração privada, com rotação e sem exposição a bundles, payloads ou logs. [Segurança da Data API](https://supabase.com/docs/guides/api/securing-your-api) · [RLS no Supabase](https://supabase.com/docs/guides/database/postgres/row-level-security).
+O navegador fala com o **Next.js** e o MVP mantém acesso sem autenticação obrigatória para estudantes. A Data API fica desabilitada e as dez tabelas privadas ficam sem RLS. A fronteira do banco usa schemas privados, privilégios de objetos e papéis restritos. As credenciais ficam somente no servidor, em configuração privada, com rotação e sem exposição a bundles, payloads ou logs. [Segurança da Data API](https://supabase.com/docs/guides/api/securing-your-api).
 
-| Ator | Dados de apresentação | Gabarito, resolução e evidências | Operações editoriais |
-|---|---|---|---|
-| Estudante anônimo no navegador | Desafio ativo e recursos autorizados, via Next.js. | Via ação, recebe apenas o resultado e a resolução do item confirmado. Sem leitura direta do banco. | Nenhuma. |
-| Papel de leitura do Next.js | Projeção explícita da composição elegível, com apoio e figuras usados na apresentação. | Sem acesso à resposta, à evidência de permissão e a recursos exclusivos da resolução. | Nenhuma. |
-| Papel de correção do Next.js | Identidade do desafio, item, versão e alternativa para validar a entrada. | Acesso mínimo pela operação de correção a um item por chamada. Sem acesso a evidências editoriais. | Nenhuma. |
-| Operação editorial autorizada | Catálogo de trabalho conforme função. | Gabaritos e evidências conforme a tarefa editorial. | Revisar, publicar ou retirar por operações controladas. |
-| Administração e migrações | Acesso operacional separado do tráfego cotidiano. | Conforme responsabilidade operacional. | Gerenciar esquema e permissões. |
+### Provisionamento e ownership (4.4B.1)
 
-**Operações.** Consultas parametrizadas enviam os valores separadamente do comando. Aplicar também validação de formato e limites, elegibilidade do desafio e do item e pertencimento da opção à versão. Correção retorna somente o resultado e a resolução do item solicitado. A separação de papéis limita o acesso a tabelas ou projeções. A consulta e a validação de cada chamada limitam a resposta a um item. Evitar repassar registros privados completos ao cliente. Aplicar RLS onde houver necessidade de restringir linhas além das permissões e verificar o contexto em que a regra roda. [Parâmetros no PostgreSQL](https://www.postgresql.org/docs/current/libpq-exec.html).
+| Identidade | Login | Responsabilidade |
+|---|---|---|
+| Administrador inicial | Conforme a infraestrutura | Provisionar papéis e credenciais, aplicar as cinco migrações legadas e executar a transferência inicial de propriedade. |
+| `ensinamath_migrator` | Sim | Aplicar mudanças futuras e manter o histórico de migrações. |
+| `ensinamath_owner` | Não | Possuir os cinco schemas, as dez tabelas, seus objetos dependentes e as rotinas auxiliares. |
+| `ensinamath_editor` | Sim | Consultar o acervo completo e executar operações editoriais autorizadas. |
+| `ensinamath_read` e `ensinamath_grading` | Sim | Executar as operações privadas de leitura e correção. |
+| `ensinamath_editor_exec`, `ensinamath_read_exec` e `ensinamath_grading_exec` | Não | Possuir as funções de entrada e usar os grants por finalidade. |
 
-**Funções.** Preferir operações com os privilégios do chamador, o padrão `SECURITY INVOKER`, e consultas parametrizadas no servidor. Avaliar `SECURITY DEFINER` apenas se houver uma operação estreita que justifique acesso indireto. A função passa a usar os privilégios do proprietário. Nesse caso, usar proprietário dedicado sem login, com o mínimo de grants e sem `BYPASSRLS`, evitar que seja dono das tabelas protegidas e testar as permissões efetivas. Qualificar schemas dos objetos, fixar `search_path` com schemas confiáveis e `pg_temp` por último, excluir schemas graváveis por papéis não confiáveis e evitar SQL dinâmico. Restringir `EXECUTE`, inclusive revogando `PUBLIC` e concedendo aos papéis certos na mesma transação de criação. Revisar privilégios padrão de funções para evitar exposição em mudanças futuras. [Privilégios no PostgreSQL](https://www.postgresql.org/docs/current/ddl-priv.html) · [Funções no PostgreSQL](https://www.postgresql.org/docs/current/sql-createfunction.html).
+Os oito papéis têm `NOINHERIT`, `NOSUPERUSER`, `NOBYPASSRLS`,
+`NOCREATEROLE`, `NOCREATEDB` e `NOREPLICATION`. As únicas associações
+do grafo EnsinaMath ligam o migrador ao proprietário e aos três
+executores, com `SET TRUE, INHERIT FALSE, ADMIN FALSE`. Os quatro
+logins recebem `CONNECT`. Os logins operacionais seguem sem
+associações a outros papéis. `PUBLIC`, `anon`, `authenticated` e
+`service_role` ficam sem grants nos schemas, tabelas e funções do
+produto. O `BYPASSRLS` já existente de
+`service_role` permanece sob controle da plataforma.
 
-**Testes negativos futuros.** Usar as conexões dos papéis reais. Verificar que leitura não vê gabaritos, evidências, objetos privados ou drafts e não escreve. Correção não edita nem lê evidências e rejeita item futuro, retirado, expirado ou opção de outra versão. Edição comum não altera conteúdo congelado, não contorna a publicação e não amplia grants. Verificar que chamadas diretas de papéis do navegador e execução de funções fora do papel autorizado sejam negadas. Testar também a entrega de imagens antes da confirmação, após retirada e com autorização de outro item.
+O [provisionamento administrativo](../../supabase/provision-question-bank-roles.sql)
+valida atributos, configurações de papel, associações, capacidade de criação
+e ownership antes de conceder acesso. O destino precisa ter `CREATE` e
+`TEMP` de banco e `CREATE` nos schemas compartilhados fechados aos papéis
+EnsinaMath. No banco descartável, o executor revoga os grants de
+`PUBLIC` no banco e no schema `public` recém-criados antes do provisionamento.
+O administrador aplica a [transição de ownership](../../supabase/migrations/20261130150500_question_bank_ownership.sql).
+Os índices, tipos derivados de tabela e TOAST acompanham as tabelas. Os
+triggers e as constraints mantêm seus vínculos. O histórico da CLI e os
+objetos da plataforma continuam com seus donos.
+
+O migrador usa `USAGE` em `supabase_migrations`, `SELECT (version)`
+e `INSERT (version, name, statements)` em `schema_migrations`, sem
+privilégios de alteração, exclusão ou criação nesse schema. A CLI 3.4.0
+dispensa o DDL do histórico quando encontra essas colunas previamente
+provisionadas. O arquivo de migração futuro usa `SET LOCAL ROLE` no
+lote transacional da CLI e `RESET ROLE` antes do registro no histórico.
+O teste cobre `db push --skip-vault`, dry-run, reexecução e rollback.
+Operações da CLI que reparam o histórico, aplicam seeds ou exigem novo
+DDL administrativo extrapolam esses grants. O destino hospedado e
+outras versões da CLI exigem validação própria. [Histórico na CLI 3.4.0](https://github.com/supabase/cli/blob/v3.4.0/apps/cli/src/command-internal/migration-history.ts).
+
+Os defaults globais **neste banco**, para o proprietário, os três
+executores e o migrador, removem `EXECUTE` em rotinas e `USAGE` em
+tipos de `PUBLIC`. Uma revogação restrita ao schema não remove os
+grants globais do criador. Tabelas, views, sequências e schemas já
+nascem sem grants a terceiros no padrão nativo. A migração rejeita
+defaults adicionais a terceiros para esses criadores. Os defaults
+dos criadores da plataforma ficam intactos. Os tipos de linha e
+arrays gerados pelas tabelas legadas mantêm a ACL implícita de tipo.
+A resolução desses nomes exige `USAGE` no schema privado correspondente.
+Os privilégios dos objetos existentes são tratados separadamente.
+[Privilégios padrão no PostgreSQL 17](https://www.postgresql.org/docs/17/sql-alterdefaultprivileges.html).
+
+### Acesso operacional (4.4B.2)
+
+| Papel | `USAGE` | Dados e execução |
+|---|---|---|
+| `ensinamath_migrator` | `supabase_migrations` | `SELECT (version)` e `INSERT (version, name, statements)` no histórico. Pode assumir explicitamente o proprietário e os três executores. |
+| `ensinamath_owner` | Cinco schemas do produto | Propriedade dos schemas, tabelas e auxiliares. `EXECUTE` nas oito entradas editoriais. |
+| `ensinamath_editor` | Quatro schemas de dados | `SELECT` nas dez tabelas e `EXECUTE` nas oito operações. |
+| `ensinamath_read` | `challenge_access` | Somente `EXECUTE` em `read_today()`. |
+| `ensinamath_grading` | `challenge_access` | Somente `EXECUTE` em `grade_item(uuid, text)`. |
+| `ensinamath_editor_exec` | Quatro schemas de dados | Leitura necessária às rotinas e triggers editoriais. Atualização restrita às colunas abaixo. |
+| `ensinamath_read_exec` | `challenge_access`, `challenge_admin`, `question_catalog`, `question_editorial` | Leitura por coluna do calendário, elegibilidade, conteúdo de apresentação e atribuição. Nenhum grant em `question_grading`. |
+| `ensinamath_grading_exec` | Cinco schemas do produto | Leitura por coluna do calendário, elegibilidade, IDs das alternativas, resposta da versão e metadados de recursos da resolução. |
+
+O executor editorial atualiza `questions.canonical_question_id`,
+`question_duplicate_candidates.(status, reviewer_ref, reviewed_at)`,
+`question_sources.permission_status`, `question_versions` (`status` e
+campos de retirada), `supporting_texts` e `content_assets` (campos de
+retirada), e `daily_challenges` (`status`, `published_at` e campos de
+retirada). A leitura de linhas completas desse executor se limita a
+`question_versions` e `daily_challenge_items`, que alimentam validadores
+de tipos compostos. O executor de leitura e o de correção usam três
+auxiliares invocadores, `logical_date_at(timestamptz)`,
+`eligible_items(date)` e `project_content(jsonb, boolean)`. A migração
+lista todas as colunas e assinaturas, e o teste compara a matriz com as
+ACLs do catálogo e os privilégios efetivos. [Migração operacional](../../supabase/migrations/20261130150600_question_bank_operational_access.sql) · [Verificações de privilégios](../../scripts/db-integration/privileges.mjs).
+
+As oito entradas são `question_editorial.approve_version(uuid)`,
+`consolidate_questions(text, text, text, text)`, `withdraw_version(uuid, text)`,
+`withdraw_support(uuid, text)`, `withdraw_asset(uuid, text)`,
+`revoke_source(uuid, text)`, `challenge_admin.publish_challenge(uuid)` e
+`withdraw_challenge(uuid, text)`. Elas retornam `void` e preservam as
+regras, diagnósticos editoriais e a trava transacional. O proprietário
+administrativo também pode executá-las para manter a operação de manutenção.
+O editor fica sem DML direto, DDL e delegação. Seus demais fluxos de
+preparação editorial serão implementados em etapas futuras.
+
+As dez entradas usam `SECURITY DEFINER`, propriedade nos respectivos
+executores `NOLOGIN`, SQL estático, objetos do produto qualificados e
+`search_path` fixado em `pg_catalog, pg_temp`. O migrador cria as rotinas
+diretamente sob seus executores usando `SET LOCAL ROLE`. Na mesma
+transação, a migração fecha `EXECUTE` aos papéis não autorizados e revoga
+o `CREATE` temporário nos schemas. Os grants externos são concedidos sem
+opção de delegação. As rotinas auxiliares seguem como `SECURITY INVOKER`.
+O trigger `check_duplicate_confirmation()` também permanece invocador.
+Ao executar no `COMMIT` ou em `SET CONSTRAINTS … IMMEDIATE` após a
+consolidação, ele lê a raiz diretamente de `question_catalog.questions`,
+usando o `SELECT` que o editor já possui. Assim, a verificação sobrevive
+ao retorno da função privilegiada e a assinatura do trigger fica privada.
+[SECURITY DEFINER no PostgreSQL 17](https://www.postgresql.org/docs/17/sql-createfunction.html) · [Privilégios no PostgreSQL 17](https://www.postgresql.org/docs/17/ddl-priv.html).
+
+#### Contratos para a integração 4.5
+
+| Chamada | Retorno SQL `jsonb` |
+|---|---|
+| `challenge_access.read_today()` | `{ challengeId, date, items }`, ou `NULL` se a composição estiver indisponível. `date` é `YYYY-MM-DD` em Brasília. `items` contém três itens ordenados em `easy`, `medium`, `hard`. |
+| `challenge_access.grade_item(item_id uuid, alternative_id text)` | `{ correct, correctAlternativeId, solution }` para item e opção válidos. `correct` é booleano, `correctAlternativeId` é texto e `solution` é um array de blocos. Item, data, versão, dependência ou alternativa inelegíveis resultam no mesmo `NULL` SQL. |
+
+Cada item de leitura traz `itemId`, `difficulty`, `subject`, `subtopic`,
+`statement`, `attribution`, `alternatives` e `support`.
+`alternatives` contém objetos `{ id, content }` em ordem de posição.
+`support` é `null` ou `{ id, content, sourceLabel, sourceUrl }`, com
+`sourceUrl` anulável. `attribution` traz `kind` (`authorial` ou
+`external`) e, quando preenchidos, `author`, `sourceName`, `institution`,
+`examName`, `examYear`, `phase`, `originalReference` e `officialUrl`.
+Os identificadores de desafio, item, apoio e recursos são UUIDs. O
+identificador da alternativa é texto no escopo da versão fixada.
+
+Os blocos usam `{ kind: "text", text }`, `{ kind: "math", latex }`,
+`{ kind: "table", headers, rows }` ou
+`{ kind: "image", assetId, alt, caption?, resource }`. Cabeçalhos e células
+são reconstruídos como strings, e objetos internos inesperados invalidam
+o bloco. `resource` contém `mimeType`, `width`, `height`, `sourceLabel`
+e, quando preenchida, `sourceUrl`. O identificador de recurso é opaco. A
+apresentação só admite recursos `presentation`. A solução pode incluir
+`solution_only` e retorna apenas depois de validar o item e a alternativa.
+Chaves de armazenamento, dados de importação, evidências e campos extras
+ficam fora da projeção. A aprovação valida as dependências e congela
+os registros verificados. Retiradas de recursos, apoios, fontes e versões
+propagam a indisponibilidade por versionamento e calendário. A consulta
+revalida a data, a versão aprovada, a fonte, o apoio, a raiz canônica e
+candidatos pendentes. A projeção também confere a elegibilidade das imagens
+usadas em sua resposta.
+
+Cada chamada `VOLATILE` captura uma vez `clock_timestamp()` na entrada.
+`logical_date_at` converte esse instante em `America/Sao_Paulo`. Uma
+transação aberta antes da virada usa a data da chamada, sem carência.
+Em `READ COMMITTED`, a consulta de dados da função recebe um snapshot
+novo. A elegibilidade e a projeção usam esse mesmo snapshot, inclusive
+nas auxiliares `STABLE`. Se a retirada tiver sido confirmada antes dele,
+o conteúdo fica indisponível. Uma chamada já admitida conserva a data e
+o snapshot da sua operação e pode terminar após uma retirada ou virada.
+Uma chamada posterior reavalia ambos. Os demais isolamentos retornam
+SQLSTATE `0A000`, mensagem `challenge_requires_read_committed`.
+[Relógio e fuso no PostgreSQL 17](https://www.postgresql.org/docs/17/functions-datetime.html) · [Volatilidade e snapshots](https://www.postgresql.org/docs/17/xfunc-volatility.html) · [READ COMMITTED](https://www.postgresql.org/docs/17/transaction-iso.html).
+
+A 4.5 deve validar formato e tamanho dos parâmetros antes de enviar
+`uuid` e `text` pelo driver, mapear `NULL` para indisponibilidade e
+sanitizar erros do driver, inclusive erros de conversão que acontecem
+antes da entrada da função. Também deve adaptar os blocos e aplicar
+as regras de revalidação do desafio no cliente. Caminhos privados e
+entrega HTTP de recursos serão tratados em outra etapa. O Next.js ainda
+usa os dados em memória. [Parâmetros no PostgreSQL](https://www.postgresql.org/docs/17/libpq-exec.html).
 
 **Proteção contra abuso.** A trava atual evita repetir pela interface da mesma aba. Segurança dos dados impede acesso indevido a gabaritos e recursos, mesmo para quem repete chamadas. Disponibilidade mede se o serviço continua respondendo sob carga. Antes de publicar, avaliar limitação de taxa e carga nas rotas de leitura e correção, com resposta previsível ao atingir o limite. Limitação de taxa protege capacidade e não garante uma tentativa por estudante anônimo. Avaliar falsos positivos em redes compartilhadas, retenção e minimização dos dados técnicos. Nenhum mecanismo de identificação integra esta proposta.
 
+### Auditoria integrada de segurança (4.4B.3)
+
+A instalação limpa e a atualização com dados sintéticos conferem as ACLs
+por banco, schema, relação, coluna e assinatura. Os quatro logins têm
+`CONNECT` no destino descartável. `TEMP`, `CREATE` e a delegação de
+`CONNECT` ficam fechados. O caso com `TEMP` concedido apenas durante o
+teste diferencia DDL temporário de DDL permanente. Os oito papéis ficam
+sem permissão para alterar `session_replication_role`. Configurações de
+sessão como `TimeZone` permanecem disponíveis e a data oficial usa fuso
+fixo no servidor.
+
+A migração de auditoria corrige uma falha de integridade na saída do
+projetor. O teste usa cabeçalho com duas colunas e linha com uma célula,
+além de um cabeçalho vazio. Esses blocos agora invalidam o corpo. Uma
+tabela com cabeçalho válido e sem linhas continua disponível. A projeção
+é compartilhada por apresentação e resolução e preserva as ACLs e os
+dados existentes. A ingestão e a aprovação editorial ainda precisam
+validar o conteúdo submetido. O SQL não identifica uma resposta escrita
+por engano no enunciado ou em outro campo público.
+[Migração de projeção](../../supabase/migrations/20261130150700_question_bank_table_projection.sql) · [Regressão pgTAP](../../supabase/tests/question-audit.sql).
+
+Em teste com os logins reais, uma triagem pendente pode tornar a leitura
+indisponível enquanto outro item do mesmo desafio segue elegível para
+correção. A retirada confirmada do desafio bloqueia ambas as operações
+em snapshots posteriores. O teste da virada exercita o conversor com
+instantes explícitos imediatamente antes e depois da meia-noite. Os
+testes das entradas usam o relógio real, transações antigas, fusos de
+sessão divergentes e retiradas confirmadas. A disponibilidade continua
+sujeita à carga e à duração das transações. O MVP permite chamadas de
+correção repetidas.
+
+Para a 4.5, validar parâmetros e respostas em tempo de execução, usar
+uma credencial por finalidade, mapear `NULL` para indisponibilidade e
+preservar a sanitização de erros. Revalidar o desafio após a virada ou
+retirada e manter a entrega de recursos privados fora dos caminhos
+públicos. Antes de liberar um destino hospedado, verificar os grants
+efetivos e o papel observado em cada conexão, o provisionamento e a
+aplicação restrita com histórico, o isolamento e snapshots com o pooler
+escolhido, TLS com verificação de cadeia e nome, e a configuração da Data
+API. Confirmar as permissões dos schemas compartilhados sem alterar em
+bloco os objetos administrados pela plataforma.
+
 ## Desempenho, riscos e implementação
 
-A leitura diária usa o índice único da data, os itens indexados por desafio e as alternativas ordenadas por versão. Pode carregar as três questões em uma consulta delimitada ou em um pequeno conjunto de consultas sob o mesmo snapshot, sem percorrer o catálogo. Resolver os IDs de recursos em lote. A correção começa pela PK de `item_id`, usa o vínculo composto da opção e busca a resposta pela PK da versão. Índices sobre JSONB, busca textual e taxonomia separada devem acompanhar consultas reais. Manter importação e revisão separadas da leitura diária.
+A leitura diária usa a data única do calendário, os itens vinculados ao desafio e as alternativas ordenadas por versão. A correção restringe o item ao conjunto elegível da data e vincula a opção e a resposta à versão. A entrega de recursos, os índices adicionais e a busca textual devem acompanhar as consultas das próximas etapas.
 
 ### Pipeline de importação
 
@@ -216,15 +402,16 @@ cluster antes de aplicar migrações ou remover recursos.
 A CLI 3.4.0 opera em diretório isolado com destino explícito e
 `db push --skip-vault`, precedido de `--dry-run`. O executor verifica a
 ordem, o histórico e a reexecução das migrações. O pgTAP roda dentro
-do contêiner e valida o schema definitivo e o sintético. Os testes de driver verificam,
-em sessões autenticadas, que leitura consulta a apresentação e correção
-consulta também o gabarito, com a administração restrita ao papel de teste.
+do contêiner e valida o schema definitivo e o sintético. Os testes de driver
+usam papéis e dados sintéticos para exercitar leitura e correção. Uma suíte
+separada conecta os quatro logins definitivos e confirma o fechamento do
+produto na instalação limpa e na atualização com dados.
 Consulte o [fluxo de integração no README](../../README.md#integração-postgresql-42e).
 
 Permanecem em aberto o vocabulário temático inicial e seus identificadores estáveis, os critérios de evidência por fonte, a retenção dos registros e o desenho operacional dos papéis, do armazenamento privado e da proteção contra abuso. A edição do calendário precisa confirmar a oferta de raízes elegíveis por dificuldade e o horizonte de agendamento.
 
 1. Definir os procedimentos de revisão, retirada e proteção contra abuso e validar as referências permitidas dos materiais.
-2. Na 4.4, definir e testar os privilégios, RLS e as fronteiras de acesso com os papéis definitivos. A [suíte editorial](../../supabase/tests/question-editorial.sql) já cobre as invariantes SQL. Os [testes concorrentes](../../scripts/db-integration/editorial.mjs) usam sessões independentes e verificam a espera pela trava.
+2. A 4.4B.2 define os grants, as oito operações editoriais e as funções de leitura e correção. A suíte cobre instalação limpa e atualização com dados sintéticos, além de testar chamadas em sessões autenticadas com os papéis definitivos. [Invariantes editoriais](../../supabase/tests/question-editorial.sql) · [Concorrência](../../scripts/db-integration/editorial.mjs) · [Acesso operacional](../../scripts/db-integration/operational.mjs).
 3. Nas etapas 4.5 a 4.7, completar a camada de dados, a validação editorial e a importação reexecutável com questões autorais. Conferir procedência, autenticidade e escopo da permissão, correção matemática, classificação e correspondência da revisão com o conteúdo exato. Testar conflitos, falhas parciais e duplicatas entre fontes.
 4. Implementar calendário, confirmação por item e acesso a recursos. Validar composição incompleta, retiradas, horário oficial, cache, prefetch e concorrência.
 5. Vincular os provedores ao desafio diário e testar virada, navegação e respostas pendentes. Preparar o catálogo ampliado em lotes revisados e autorizados.

@@ -89,10 +89,13 @@ diretório temporário, sem projeto vinculado. A migração sintética da
 infraestrutura é criada ali com `migration new`. O fluxo usa
 `migration list --remote=<DSN>`,
 `db push --skip-vault --dry-run --remote=<DSN>` e
-`db push --skip-vault --remote=<DSN>`. `migration up --remote=<DSN>`
-verifica a reexecução com o histórico em dia. O executor confere banco
-limpo, ordem, histórico e ausência de reaplicação. Para testar uma segunda
-reconstrução, rode `npm run test:db` novamente após a verificação da limpeza.
+`db push --skip-vault --remote=<DSN>`. O executor valida uma instalação
+limpa e a atualização de outro banco descartável no mesmo contêiner, com
+as cinco migrações anteriores e dados sintéticos. Compara os catálogos e
+confere a preservação dos dados, das definições e do histórico. Depois
+exercita a aplicação restrita, a reexecução e a falha atômica com o
+migrador. `migration up --remote=<DSN>` também é exercitado com o histórico
+em dia no fluxo de regressão.
 O seletor `--remote=<DSN>` da CLI
 3.4.0 recebe exclusivamente o destino local comprovado. A senha efêmera
 fica no argumento do processo durante essa chamada e pode ser vista por
@@ -128,8 +131,8 @@ atual, o build e os testes unitários funcionam sem credenciais e sem Docker.
 
 | Variável | Uso previsto |
 | --- | --- |
-| `DATABASE_READ_URL` | Runtime do Next.js, papel restrito à leitura da apresentação. |
-| `DATABASE_GRADING_URL` | Runtime do Next.js, papel restrito à operação de correção. |
+| `DATABASE_READ_URL` | Runtime do Next.js, exige `ensinamath_read`. |
+| `DATABASE_GRADING_URL` | Runtime do Next.js, exige `ensinamath_grading`. |
 | `DATABASE_MIGRATION_URL` | Processo de migração, com credencial própria. |
 
 Forneça a variável de migração apenas ao processo previsto para ela.
@@ -143,9 +146,8 @@ No primeiro uso de qualquer pool, a camada valida as duas URLs de runtime.
 Ela aceita `postgres` e `postgresql` com destino exato
 `127.0.0.1:54322/postgres`, usuário e senha explícitos, sem parâmetros ou
 fragmentos. Use percent-encoding nos caracteres reservados das credenciais.
-As identidades e senhas devem ser distintas. A validação recusa nomes
-reservados conhecidos. A integração verifica esses privilégios no PostgreSQL
-com papéis e objetos sintéticos.
+As senhas dos dois papéis devem ser distintas. O executor de testes
+mantém seus destinos e credenciais descartáveis em configuração própria.
 
 O módulo `src/lib/database/server.ts` fornece consultas parametrizadas e
 transações apenas no servidor Node.js. Ele cria um pool por finalidade sob
@@ -174,10 +176,66 @@ tem dez tabelas em schemas privados. A 4.3B adiciona aprovação, imutabilidade,
 triagem e consolidação de equivalentes, validação de referências, publicação
 e retirada em transações `READ COMMITTED`. A 4.3C corrigiu a seleção de
 publicações após a espera pela trava, a consistência da triagem e as validações
-de datas e de identidade de armazenamento. As operações permanecem
-restritas à credencial administrativa de migração e teste. A 4.4 define
-papéis e políticas de acesso. Consulte os contratos e as etapas restantes na
-[arquitetura](docs/architecture/question-bank.md#operações-transacionais-43b).
+de datas e de identidade de armazenamento.
+
+### Provisionamento e ownership do banco de questões (4.4B.1)
+
+O executor fecha o banco descartável e chama
+[`provision-question-bank-roles.sql`](supabase/provision-question-bank-roles.sql)
+com a identidade administrativa inicial. O SQL valida papéis preexistentes,
+cria os oito papéis aprovados e configura as associações. O executor atribui
+senhas efêmeras fora do SQL versionado. O administrador aplica as cinco
+migrações legadas e a [migração de ownership](supabase/migrations/20261130150500_question_bank_ownership.sql),
+que transfere os objetos do produto para `ensinamath_owner`, cria o schema
+privado `challenge_access` e concede o acesso mínimo ao histórico da CLI.
+
+Nas migrações seguintes, use a identidade `ensinamath_migrator`, o
+destino descartável explícito e `--skip-vault`, com dry-run antes da aplicação.
+Para alterar objetos do produto na transação da CLI, use
+`SET LOCAL ROLE ensinamath_owner` e `RESET ROLE` antes de gravar o histórico.
+A CLI 3.4.0 exige que seu histórico já esteja provisionado para esse fluxo.
+O migrador só lê a coluna `version` e insere registros no histórico.
+Ele pode assumir explicitamente o proprietário e os três papéis
+`*_exec`, com `SET` habilitado e `INHERIT` e `ADMIN` desabilitados.
+Novas rotinas e tipos desses criadores ficam sem grants automáticos a
+`PUBLIC`. O teste cobre também schemas, tabelas, views e sequências novos.
+
+### Acesso operacional ao banco de questões (4.4B.2)
+
+| Papel | Acesso ao produto |
+| --- | --- |
+| `ensinamath_editor` | Consulta as dez tabelas e executa oito operações editoriais. |
+| `ensinamath_read` | Executa apenas `challenge_access.read_today()`, sem acesso direto às tabelas. |
+| `ensinamath_grading` | Executa apenas `challenge_access.grade_item(uuid, text)`, sem acesso direto às tabelas. |
+| Executores `NOLOGIN` | São donos das funções de entrada, com grants por finalidade e por coluna. |
+
+`read_today()` retorna a composição completa do dia em JSONB ou `NULL`.
+`grade_item(itemId, alternativeId)` retorna `correct`,
+`correctAlternativeId` e `solution` do item vigente ou `NULL`.
+Cada chamada captura uma vez o relógio do PostgreSQL, calcula a data em
+`America/Sao_Paulo` e lê um snapshot novo em `READ COMMITTED`.
+Uma retirada confirmada antes desse snapshot impede o retorno do conteúdo.
+O trigger adiado de consolidação usa a leitura já concedida ao editor e
+executa com os privilégios do chamador.
+
+O desafio no Next.js usa as questões em memória. A integração futura
+consumirá os dois contratos no servidor e tratará indisponibilidade e erros.
+A entrega HTTP de recursos e o registro de tentativas ficam fora desta etapa.
+A Data API segue desabilitada e as dez tabelas privadas seguem sem RLS.
+[Matriz completa, contratos e limites](docs/architecture/question-bank.md#acesso-operacional-44b2).
+
+### Auditoria integrada de segurança (4.4B.3)
+
+A auditoria usa os quatro logins reais em instâncias descartáveis e
+confere os privilégios efetivos nas rotas de instalação limpa e atualização.
+A migração adicional corrige a projeção de tabelas JSONB. Cabeçalhos vazios
+e linhas com larguras diferentes do cabeçalho tornam o corpo indisponível.
+A leitura exige a composição inteira. A correção avalia a elegibilidade
+do item solicitado e a projeção da sua resolução.
+
+Antes de configurar o runtime em um destino hospedado, valide os papéis,
+grants efetivos, histórico de migração e conexões TLS nesse destino.
+[Evidências, limites e contrato para a 4.5](docs/architecture/question-bank.md#auditoria-integrada-de-segurança-44b3).
 
 ## Validação do desafio diário e da lousa
 

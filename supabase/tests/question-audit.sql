@@ -1,5 +1,5 @@
 SET LOCAL search_path = tap, pg_catalog, pg_temp;
-SELECT plan(36);
+SELECT plan(39);
 
 SELECT throws_ok($$UPDATE question_editorial.content_assets SET object_key = 'outro.png'
   WHERE id = md5('asset-3')::uuid$$, '23514', 'asset_storage_identity_frozen',
@@ -126,14 +126,24 @@ SELECT ok(NOT EXISTS (
   WHERE n.nspname IN ('question_catalog','question_editorial','question_grading','challenge_admin')
     AND NOT ('search_path=pg_catalog, pg_temp' = ANY(coalesce(p.proconfig, ARRAY[]::text[])))
 ), 'rotinas privadas usam search_path restrito');
-SELECT ok(EXISTS (
+SELECT ok(NOT EXISTS (
   SELECT 1 FROM pg_proc p CROSS JOIN LATERAL aclexplode(coalesce((
     SELECT defaclacl FROM pg_default_acl WHERE defaclrole = p.proowner
       AND defaclnamespace = 0 AND defaclobjtype = 'f'
   ), acldefault('f', p.proowner))) AS acl
   WHERE p.oid = 'question_editorial.approve_version(uuid)'::regprocedure
     AND acl.grantee = 0 AND acl.privilege_type = 'EXECUTE'
-), 'criação pelo proprietário das migrações mantém EXECUTE padrão de PUBLIC');
+), 'criação pelo proprietário do produto exclui EXECUTE padrão de PUBLIC');
+SELECT is(challenge_access.project_content(
+  '[{"kind":"table","headers":["A","B"],"rows":[["1"]]}]', false), NULL::jsonb,
+  'projeção rejeita linha com largura diferente do cabeçalho');
+SELECT is(challenge_access.project_content(
+  '[{"kind":"table","headers":[],"rows":[]}]', true), NULL::jsonb,
+  'projeção rejeita tabela sem cabeçalho');
+SELECT is(challenge_access.project_content(
+  '[{"kind":"table","headers":["A"],"rows":[]}]', false),
+  '[{"kind":"table","headers":["A"],"rows":[]}]'::jsonb,
+  'projeção preserva cabeçalho válido sem linhas');
 SELECT * FROM finish();
 ROLLBACK;
 \echo ensinamath-pgtap-complete

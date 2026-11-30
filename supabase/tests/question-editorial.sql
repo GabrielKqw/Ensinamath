@@ -342,11 +342,11 @@ SELECT lives_ok($$SELECT challenge_admin.withdraw_challenge(md5('day-20')::uuid,
 SELECT throws_ok($$UPDATE challenge_admin.daily_challenges SET status = 'draft', withdrawn_at = NULL, withdrawal_reason = NULL WHERE id = md5('day-20')::uuid$$,
   '23514', 'challenge_frozen', 'impede reabertura de desafio retirado');
 
-SELECT ok(NOT EXISTS (
-  SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+SELECT is((
+  SELECT count(*)::int FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
   WHERE n.nspname IN ('question_catalog', 'question_editorial', 'question_grading', 'challenge_admin')
     AND p.prosecdef
-), 'todas as funções editoriais executam como invocador');
+), 8, 'somente oito operações editoriais executam com privilégios do proprietário');
 
 SELECT ok(NOT EXISTS (
   SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
