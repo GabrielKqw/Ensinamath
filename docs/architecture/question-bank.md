@@ -484,7 +484,7 @@ do contêiner e valida o schema definitivo e o sintético. Os testes de driver
 usam papéis e dados sintéticos para exercitar leitura e correção. Uma suíte
 separada conecta os quatro logins definitivos e confirma o fechamento do
 produto na instalação limpa e na atualização com dados.
-Consulte o [fluxo de integração no README](../../README.md#integração-postgresql-42e).
+Consulte o [fluxo de integração no README](../../README.md#testes).
 
 Permanecem em aberto o vocabulário temático inicial e seus identificadores estáveis, os critérios de evidência por fonte, a retenção dos registros e o desenho operacional dos papéis, do armazenamento privado e da proteção contra abuso. A edição do calendário precisa confirmar a oferta de raízes elegíveis por dificuldade e o horizonte de agendamento.
 
