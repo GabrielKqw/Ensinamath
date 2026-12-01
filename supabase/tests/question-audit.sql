@@ -1,5 +1,5 @@
 SET LOCAL search_path = tap, pg_catalog, pg_temp;
-SELECT plan(39);
+SELECT plan(43);
 
 SELECT throws_ok($$UPDATE question_editorial.content_assets SET object_key = 'outro.png'
   WHERE id = md5('asset-3')::uuid$$, '23514', 'asset_storage_identity_frozen',
@@ -144,6 +144,18 @@ SELECT is(challenge_access.project_content(
   '[{"kind":"table","headers":["A"],"rows":[]}]', false),
   '[{"kind":"table","headers":["A"],"rows":[]}]'::jsonb,
   'projeção preserva cabeçalho válido sem linhas');
+SELECT throws_ok($$SELECT question_editorial.validate_content(
+  '[{"kind":"table","headers":["A","B"],"rows":[["1"]]}]', false)$$, '23514', 'content_block_invalid',
+  'validação editorial rejeita linha com largura diferente do cabeçalho');
+SELECT throws_ok($$SELECT question_editorial.validate_content(
+  '[{"kind":"table","headers":[],"rows":[]}]', true)$$, '23514', 'content_block_invalid',
+  'validação editorial rejeita tabela sem cabeçalho');
+SELECT throws_ok($$SELECT question_editorial.validate_content(
+  '[{"kind":"table","headers":["A"],"rows":[[{"text":"1"}]]}]', false)$$, '23514', 'content_block_invalid',
+  'validação editorial rejeita célula que não é texto');
+SELECT lives_ok($$SELECT question_editorial.validate_content(
+  '[{"kind":"table","headers":["A","B"],"rows":[["1","2"]]},{"kind":"table","headers":["A"],"rows":[]}]', false)$$,
+  'validação editorial aceita as tabelas que a projeção entrega');
 SELECT * FROM finish();
 ROLLBACK;
 \echo ensinamath-pgtap-complete

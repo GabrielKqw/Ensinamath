@@ -8,6 +8,11 @@ import { editorialEntries, questionBankData, questionBankDefinitions, questionBa
 
 const migrationsPath = join(import.meta.dirname, "../../supabase/migrations");
 const suitesPath = join(import.meta.dirname, "../../supabase/tests");
+// Definitions created or replaced by migrations applied after the operational access migration.
+const postOperationalChanges = new Set([
+  "index:question_duplicate_candidates_pending_idx",
+  "routine:question_editorial.validate_content(jsonb,boolean)",
+]);
 
 export function verifyTap(output, planned) {
   const lines = output.split(/\r?\n/);
@@ -111,8 +116,9 @@ export async function testMigrationsAndTap({ run, admin, workdir, cli, assertTar
     unlinkSync(join(path, operational));
     assert.deepEqual(await questionBankData(upgrade), before);
     upgradedDefinitions = await questionBankDefinitions(upgrade);
-    const unchangedDefinitions = upgradedDefinitions.filter(({ relation, name }) => relation !== "challenge_access" &&
-      name !== "question_editorial.check_duplicate_confirmation()").map((definition) =>
+    const unchangedDefinitions = upgradedDefinitions.filter(({ kind, relation, name }) => relation !== "challenge_access" &&
+      name !== "question_editorial.check_duplicate_confirmation()" &&
+      !postOperationalChanges.has(`${kind}:${name}`)).map((definition) =>
       editorialEntries.some((signature) => signature.replaceAll(", ", ",") === definition.name)
         ? { ...definition, definition: definition.definition.replace(/\s+SECURITY DEFINER\b/, "") }
         : definition);
@@ -289,10 +295,10 @@ export async function testMigrationsAndTap({ run, admin, workdir, cli, assertTar
   const editorialFixtures = "BEGIN;\n" + readFileSync(join(import.meta.dirname, "editorial-fixtures.sql"), "utf8");
   for (const [label, sql, count] of [
     ["infraestrutura", suite, 12],
-    ["schema do banco de questões", readFileSync(join(suitesPath, "question-bank.sql"), "utf8"), 157],
+    ["schema do banco de questões", readFileSync(join(suitesPath, "question-bank.sql"), "utf8"), 159],
     ["integridade editorial", editorialFixtures +
       readFileSync(join(suitesPath, "question-editorial.sql"), "utf8"), 105],
-    ["auditoria editorial", editorialFixtures + readFileSync(join(suitesPath, "question-audit.sql"), "utf8"), 39],
+    ["auditoria editorial", editorialFixtures + readFileSync(join(suitesPath, "question-audit.sql"), "utf8"), 43],
   ]) {
     await assertTarget();
     const { status, output } = psql(sql);
