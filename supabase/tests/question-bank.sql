@@ -1,6 +1,6 @@
 BEGIN;
 SET LOCAL search_path = tap, pg_catalog, pg_temp;
-SELECT plan(157);
+SELECT plan(159);
 
 SELECT has_table('question_catalog', 'questions', 'existe questions');
 SELECT has_table('question_catalog', 'question_versions', 'existe question_versions');
@@ -158,10 +158,15 @@ FROM (VALUES
   ('question_catalog', 'question_versions', 'question_versions_supporting_text_id_idx', 'supporting_text_id'),
   ('question_catalog', 'question_alternatives', 'question_alternatives_version_position_key', 'version_id,"position"'),
   ('question_editorial', 'question_duplicate_candidates', 'question_duplicate_candidates_high_id_idx', 'question_high_id'),
+  ('question_editorial', 'question_duplicate_candidates', 'question_duplicate_candidates_pending_idx', 'question_low_id,question_high_id'),
   ('challenge_admin', 'daily_challenges', 'daily_challenges_challenge_date_key', 'challenge_date'),
   ('challenge_admin', 'daily_challenge_items', 'daily_challenge_items_version_id_idx', 'version_id'),
   ('challenge_admin', 'daily_challenge_items', 'daily_challenge_items_question_challenge_idx', 'question_id,challenge_id')
 ) AS expected(s, t, i, columns) ORDER BY i;
+
+SELECT is((SELECT pg_get_expr(i.indpred, i.indrelid) FROM pg_catalog.pg_index AS i
+  WHERE i.indexrelid = 'question_editorial.question_duplicate_candidates_pending_idx'::regclass),
+  '(status = ''pending''::text)', 'índice parcial restrito às triagens pendentes');
 
 SELECT pg_temp.rejects($$UPDATE question_catalog.questions SET id = E' \t' WHERE id = 'b'$$,
   '23514', 'questions_id_check', 'rejeita ID de questão em branco');
