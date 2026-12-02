@@ -8,7 +8,7 @@
 - IDs estáveis usam inglês em `snake_case`. Rótulos usam português brasileiro. IDs de subassuntos são únicos no catálogo inteiro.
 - Uma versão pode usar subassuntos distintos do mesmo assunto. O conjunto de secundárias exclui duplicatas e a classificação principal.
 - Estatísticas do MVP usam somente a classificação principal. As secundárias servem à organização editorial e a possíveis usos futuros.
-- O revisor humano confirma a classificação e a dificuldade na aprovação editorial existente. Uma sugestão de ingestão entra como rascunho e não vale como aprovação.
+- O revisor humano confirma a classificação temática na aprovação editorial existente. A [política de dificuldade](difficulty-classification.md) define a avaliação assistida por IA e os casos de revisão humana. Uma sugestão de ingestão entra como rascunho e não vale como aprovação.
 - O vocabulário evolui por revisão editorial e migrações versionadas. Preservar os IDs históricos e os rótulos das versões aprovadas. Uma categoria desativada continua consultável para referências históricas e fica indisponível para novas classificações.
 - A transição de versões legadas é excepcional. Atribuir apenas o novo vínculo temático por meio de mapeamento humano aprovado e preservar conteúdo, evidências, identidade e rótulos.
 
@@ -54,7 +54,7 @@ Os índices das chaves primárias e da unicidade das posições bastam para cons
 - Reusar a proteção das tabelas filhas nas secundárias. Conferir os vínculos de origem e destino ao mover uma linha. Aprovação ou retirada congelam a principal, os rótulos e as secundárias.
 - Conferir conflito com a principal nos dois sentidos, ao inserir ou mudar uma secundária e ao trocar a principal. O limite de três fica nas restrições de posição e unicidade. Evitar `CHECK` que consulte outras linhas.
 - Verificar termos ativos e correspondência dos rótulos na transição de rascunho para aprovado. Essa regra pertence à aprovação. A validação reaproveitada pelo calendário deve continuar aceitando referências históricas desativadas quando a versão ainda for elegível.
-- A aprovação existente registra o aceite humano da classificação e da dificuldade junto com a revisão da versão. A futura ingestão escreve apenas rascunhos e fornece IDs da lista controlada. [Trava e guardas existentes](../../supabase/migrations/20261130150200_editorial_integrity.sql) · [Validação reutilizada pelo calendário](../../supabase/migrations/20261130150300_editorial_calendar.sql)
+- A aprovação existente registra o aceite humano da classificação temática junto com a revisão da versão. A dificuldade integra os metadados da versão aprovada e segue a [política editorial de dificuldade](difficulty-classification.md). A futura ingestão escreve apenas rascunhos e fornece IDs da lista controlada. [Trava e guardas existentes](../../supabase/migrations/20261130150200_editorial_integrity.sql) · [Validação reutilizada pelo calendário](../../supabase/migrations/20261130150300_editorial_calendar.sql)
 
 Na migração de estrutura, o catálogo começa vazio e a principal aceita nulo para permitir a transição. A ativação carrega ou confere a fotografia exata da v1.0, exige a principal e passa a verificar os rótulos em novas aprovações. O executor descartável compara IDs, rótulos, hierarquia e estado ativo com o JSON nas duas rotas. O snapshot SQL é fixo para reexecução histórica. O runtime consulta o PostgreSQL e os termos artificiais ficam nas fixtures.
 
