@@ -1,5 +1,6 @@
 -- Run once per database as its provisioning administrator, before the ownership migration.
 -- Login passwords are assigned separately by the administrator.
+-- Use provision-question-ingestion-roles.sql for the separate ingestion roles.
 DO $provision$
 DECLARE
   role_name text;
@@ -37,7 +38,8 @@ BEGIN
     JOIN pg_catalog.pg_roles grantor ON grantor.oid = m.grantor
     WHERE (granted.rolname = ANY(managed_roles) OR member.rolname = ANY(managed_roles)
         OR grantor.rolname = ANY(managed_roles))
-      AND NOT (member.rolname = 'ensinamath_migrator' AND granted.rolname = ANY(execution_roles)
+      AND NOT (member.rolname = 'ensinamath_migrator'
+        AND (granted.rolname = ANY(execution_roles) OR granted.rolname = 'ensinamath_ingest_exec')
         AND m.set_option AND NOT m.inherit_option AND NOT m.admin_option AND grantor.rolsuper)
   ) OR EXISTS (
     SELECT FROM pg_catalog.pg_auth_members m

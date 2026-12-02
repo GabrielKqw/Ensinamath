@@ -72,6 +72,11 @@ cria os papéis com [`provision-question-bank-roles.sql`](../../supabase/provisi
 e atribui as senhas dos quatro logins. O administrador aplica as migrações
 até a de ownership, inclusive. As seguintes são aplicadas como `ensinamath_migrator`.
 
+No ambiente descartável, o [provisionamento da ingestão](../../supabase/provision-question-ingestion-roles.sql)
+cria os dois papéis dedicados antes da migração 4.7A. O executor de testes
+é responsável por atribuir a senha efêmera ao login de importação.
+[Infraestrutura de ingestão](ingestion.md)
+
 Leia o plano antes de aplicar migrações, usando um destino explícito e conferido.
 Para adicionar uma migração, crie um arquivo novo em
 [`supabase/migrations/`](../../supabase/migrations/) no padrão
@@ -102,3 +107,4 @@ entre a estrutura e a ativação da taxonomia.
 | `20261201120100_question_bank_table_validation` | Validação editorial de tabelas alinhada à projeção |
 | `20261201120200_question_taxonomy_structure` | Catálogo e vínculos da taxonomia |
 | `20261201120300_activate_question_taxonomy` | Carga do vocabulário e classificação principal obrigatória |
+| `20261201120400_question_ingestion` | Escrita restrita e idempotente de rascunhos pela operação de ingestão |

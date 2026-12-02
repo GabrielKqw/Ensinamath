@@ -477,6 +477,8 @@ A leitura diária usa a data única do calendário, os itens vinculados ao desaf
 
 ### Pipeline de importação
 
+A fundação 4.7A oferece uma CLI privada e a entrada restrita `question_editorial.import_draft(jsonb, text)`. A entrada insere exclusivamente a versão inicial em `draft`, devolve os IDs existentes em reexecuções idênticas e rejeita divergências. O planejamento abaixo descreve também a preparação e revisão posteriores. [Contratos, permissões e operação local](../development/ingestion.md)
+
 Os materiais de referência informados são **Foco na Questão**, do Professor Ferretto, com 100 questões anunciadas, e **Matemática Online**, de Alisson Marques, com 1.000 anunciadas. As contagens não são estimativa de questões elegíveis. A compilação e o exame original são referências distintas, e cada permissão deve cobrir o uso pretendido.
 
 1. **Identificar.** Atribuir uma `ingest_key` estável por documento lógico, edição e identificador de registro na origem. Quando não houver identificador, manter uma chave editorial persistente ligada à localização, preservando o mapeamento entre reexecuções. Registrar documento, páginas, referência original do exame, lote de origem e SHA-256 do arquivo quando disponível. Mudança de hash sinaliza revisão do material. O hash não compõe a identidade de reexecução por si só nem comprova equivalência ou autorização.

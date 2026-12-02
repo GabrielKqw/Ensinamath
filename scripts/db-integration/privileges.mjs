@@ -5,8 +5,10 @@ import { Client } from "pg";
 import { requireLocal } from "../check-local-db-network.mjs";
 
 const provision = readFileSync(new URL("../../supabase/provision-question-bank-roles.sql", import.meta.url), "utf8");
-const logins = ["ensinamath_migrator", "ensinamath_editor", "ensinamath_read", "ensinamath_grading"];
-const owners = ["ensinamath_owner", "ensinamath_editor_exec", "ensinamath_read_exec", "ensinamath_grading_exec"];
+const provisionIngestion = readFileSync(new URL("../../supabase/provision-question-ingestion-roles.sql", import.meta.url), "utf8");
+const logins = ["ensinamath_migrator", "ensinamath_editor", "ensinamath_read", "ensinamath_grading", "ensinamath_ingest"];
+const owners = ["ensinamath_owner", "ensinamath_editor_exec", "ensinamath_read_exec", "ensinamath_grading_exec",
+  "ensinamath_ingest_exec"];
 const privateSchemas = ["question_catalog", "question_editorial", "question_grading", "challenge_admin", "challenge_access"];
 const blocked = ["public", "anon", "authenticated", "service_role", ...logins, ...owners.slice(1)];
 const sqlNames = (names) => names.map((name) => `'${name}'`).join(", ");
@@ -24,9 +26,10 @@ export const editorialEntries = [
 ];
 const readEntry = "challenge_access.read_today()";
 const gradeEntry = "challenge_access.grade_item(uuid, text)";
+const importEntry = "question_editorial.import_draft(jsonb, text)";
 const entryOwners = new Map([
   ...editorialEntries.map((entry) => [entry, owners[1]]),
-  [readEntry, owners[2]], [gradeEntry, owners[3]],
+  [readEntry, owners[2]], [gradeEntry, owners[3]], [importEntry, owners[4]],
 ]);
 const expectedGrants = new Map();
 const expect = (object, privilege, ...roles) => {
@@ -43,6 +46,9 @@ expect("challenge_access", "USAGE", "read", "grading", "read_exec", "grading_exe
 for (const entry of editorialEntries) expect(entry, "EXECUTE", "editor", "owner");
 expect(readEntry, "EXECUTE", "read");
 expect(gradeEntry, "EXECUTE", "grading");
+expect(importEntry, "EXECUTE", "ingest");
+expect("question_editorial", "USAGE", "ingest");
+for (const schema of ["question_catalog", "question_editorial", "question_grading"]) expect(schema, "USAGE", "ingest_exec");
 
 for (const helper of [
   "question_editorial.lock_writes()", "question_editorial.canonical_id(text)",
@@ -57,6 +63,12 @@ for (const helper of [
   "challenge_admin.has_conflicting_use(text, uuid, date, boolean, date)",
   "challenge_admin.withdraw_version_challenges(uuid, timestamp with time zone, text)",
 ]) expect(helper, "EXECUTE", "editor_exec");
+for (const helper of [
+  "question_editorial.lock_writes()",
+  "question_editorial.verified_permission(text, text, text, timestamp with time zone)",
+  "question_editorial.validate_content(jsonb, boolean)",
+  "question_editorial.require_active_subtopic(text)",
+]) expect(helper, "EXECUTE", "ingest_exec");
 for (const helper of [
   "challenge_admin.logical_date_at(timestamp with time zone)", "challenge_access.eligible_items(date)",
   "challenge_access.project_content(jsonb, boolean)",
@@ -90,6 +102,25 @@ for (const [table, editorial, updates, runtime, reading, grading] of [
       for (const column of columns.split(" ")) {
         expect(`${table}.${column === "position" ? '"position"' : column}`, privilege, ...roles);
       }
+    }
+  }
+}
+
+for (const [table, common, selectOnly = "", insertOnly = ""] of [
+  ["question_catalog.questions", "id ingest_key"],
+  ["question_catalog.question_versions", "id question_id version_no difficulty statement content_format supporting_text_id status math_reviewer_ref math_reviewed_at math_review_evidence primary_subtopic_id", "", "subject subtopic"],
+  ["question_catalog.question_alternatives", "version_id id position content"],
+  ["question_grading.question_answers", "version_id correct_alternative_id solution"],
+  ["question_editorial.question_sources", "version_id kind author source_name institution exam_name exam_year phase original_reference official_url document_reference document_pages document_sha256 permission_evidence provenance_reviewer_ref provenance_reviewed_at", "", "import_batch_ref permission_status"],
+  ["question_editorial.supporting_texts", "id content content_format source_label source_url permission_status permission_evidence provenance_reviewer_ref provenance_reviewed_at", "withdrawn_at"],
+  ["question_editorial.content_assets", "id visibility storage_kind object_key mime_type width height sha256 source_label source_url permission_status permission_evidence provenance_reviewer_ref provenance_reviewed_at", "withdrawn_at"],
+  ["question_editorial.question_version_secondary_topics", "version_id subtopic_id position"],
+  ["question_catalog.subjects", "", "id label deactivated_at"],
+  ["question_catalog.subtopics", "", "id subject_id label deactivated_at"],
+]) {
+  for (const [columns, privilege] of [[`${common} ${selectOnly}`, "SELECT"], [`${common} ${insertOnly}`, "INSERT"]]) {
+    for (const column of columns.split(" ").filter(Boolean)) {
+      expect(`${table}.${column === "position" ? '"position"' : column}`, privilege, "ingest_exec");
     }
   }
 }
@@ -141,6 +172,8 @@ export async function provisionQuestionBankRoles(admin, destination, existing) {
   }
   await admin.query(provision);
   await admin.query(provision);
+  await admin.query(provisionIngestion);
+  await admin.query(provisionIngestion);
   const passwords = existing
     ? Object.fromEntries(existing.map(({ user, password }) => [user, password]))
     : Object.fromEntries(logins.map((user) => [user, randomBytes(32).toString("hex")]));
@@ -150,6 +183,10 @@ export async function provisionQuestionBankRoles(admin, destination, existing) {
     await admin.query(sql);
   }
   return logins.map((user) => ({ ...destination, user, password: passwords[user] }));
+}
+
+export async function verifyIngestionProvisioning(admin) {
+  await admin.query(provisionIngestion);
 }
 
 export async function questionBankInventory(admin) {
@@ -250,14 +287,15 @@ export async function testQuestionBankPrivileges(admin, destinations, inventory,
     const owner = role === owners[0];
     const editor = role === logins[1];
     const executor = role === owners[1];
-    const canReadTerms = owner || editor || executor;
+    const importer = role === owners[4];
+    const canReadTerms = owner || editor || executor || importer;
     for (const [sql, allowed] of [
       ["SELECT id, label, deactivated_at FROM question_catalog.subjects LIMIT 0", canReadTerms],
       ["SELECT id, subject_id, label, deactivated_at FROM question_catalog.subtopics LIMIT 0", canReadTerms],
       ["SELECT version_id, subtopic_id FROM question_editorial.question_version_secondary_topics LIMIT 0", canReadTerms],
-      ["SELECT position FROM question_editorial.question_version_secondary_topics LIMIT 0", owner || editor],
+      ["SELECT position FROM question_editorial.question_version_secondary_topics LIMIT 0", owner || editor || importer],
       ["SELECT primary_subtopic_id FROM question_catalog.question_versions LIMIT 0", canReadTerms],
-      ["SELECT question_editorial.require_active_subtopic(NULL::text)", owner || executor],
+      ["SELECT question_editorial.require_active_subtopic(NULL::text)", owner || executor || importer],
     ]) {
       if (allowed) await client.query(sql);
       else await assert.rejects(client.query(sql), { code: "42501" }, sql);
@@ -273,7 +311,7 @@ export async function testQuestionBankPrivileges(admin, destinations, inventory,
       ORDER BY 1`);
     assert.equal(tables.length, 3);
     for (const { relation, writable, has_owner_rights } of tables) {
-      assert.equal(writable, owner, relation);
+      assert.equal(writable, owner || (importer && relation === "question_editorial.question_version_secondary_topics"), relation);
       assert.equal(has_owner_rights, owner, relation);
     }
   });
@@ -314,7 +352,7 @@ export async function testQuestionBankPrivileges(admin, destinations, inventory,
   await check("catálogo", "ownership, dependências, RLS e modo das rotinas", async () => {
     assert.equal(objects.filter(({ category }) => category === "schema").length, 5);
     assert.equal(objects.filter(({ category }) => category === "r").length, 13);
-    assert.equal(objects.filter(({ category }) => category === "routine").length, 40);
+    assert.equal(objects.filter(({ category }) => category === "routine").length, 41);
     for (const { category, name, owner, grants } of objects) {
       assert.equal(owner, entryOwners.get(name) ?? owners[0], name);
       if (category !== "type") assert.deepEqual(grants.toSorted(), expectedGrants.get(name) ?? [], name);
@@ -334,6 +372,12 @@ export async function testQuestionBankPrivileges(admin, destinations, inventory,
       UNION ALL SELECT relname FROM pg_class
         WHERE oid IN (SELECT reltoastrelid FROM pg_class WHERE relnamespace IN
           (SELECT oid FROM pg_namespace WHERE nspname IN (${schemas}))) AND relowner <> 'ensinamath_owner'::regrole`), []);
+  });
+
+  await check("catálogo", "testemunha do cluster disponível ao login de ingestão", async () => {
+    assert.deepEqual(await rows(admin, `SELECT has_function_privilege($1, 'pg_catalog.pg_control_system()', 'EXECUTE') AS access,
+      has_function_privilege($1, 'pg_catalog.pg_control_system()', 'EXECUTE WITH GRANT OPTION') AS delegation`,
+    [logins[4]]), [{ access: true, delegation: false }]);
   });
 
   for (const role of blocked) {
@@ -399,6 +443,7 @@ export async function testQuestionBankPrivileges(admin, destinations, inventory,
           `SELECT ${entry.split("(")[0]}(${entry.split("(")[1].slice(0, -1).split(", ").map((type) => `NULL::${type}`).join(", ")})`)),
         ...(user === logins[2] ? [] : ["SELECT challenge_access.read_today()"]),
         ...(user === logins[3] ? [] : ["SELECT challenge_access.grade_item(NULL, NULL)"]),
+        ...(user === logins[4] ? [] : ["SELECT question_editorial.import_draft(NULL, NULL)"]),
         "SELECT challenge_access.eligible_items(DATE '2026-11-30')",
         "SELECT challenge_access.project_content('[]'::jsonb, false)",
         "SELECT challenge_admin.logical_date_at(TIMESTAMPTZ '2026-11-30 12:00:00+00')",

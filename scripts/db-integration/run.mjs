@@ -15,6 +15,7 @@ import { testMigrationsAndTap } from "./sql.mjs";
 import { testDriver } from "./driver.mjs";
 import { testEditorialConcurrency } from "./editorial.mjs";
 import { testOperationalAccess } from "./operational.mjs";
+import { testIngestion } from "./ingestion.mjs";
 import { connectQuestionBankLogin, provisionQuestionBankRoles } from "./privileges.mjs";
 
 const root = realpathSync(resolve(import.meta.dirname, "../.."));
@@ -32,6 +33,11 @@ try {
 } catch (error) {
   console.error(error.constructor.name === "LocalDbError" ? error.message :
     `Falha na integração PostgreSQL durante ${stage}.`);
+  if (error.constructor.name !== "LocalDbError") {
+    const code = /^[A-Z0-9_]{1,24}$/.test(error.code ?? "") ? ` (${error.code})` : "";
+    const origin = error.stack?.split("\n").find((line) => /^\s+at .*scripts[\\/]db-integration[\\/]/.test(line));
+    if (origin) console.error(`${origin.trim()}${code}`);
+  }
   process.exitCode = 1;
 }
 
@@ -242,6 +248,9 @@ async function runIntegration(failAfterProvision) {
     await admin.query("SET default_transaction_read_only = off");
     await admin.query(readFileSync(join(import.meta.dirname, "editorial-fixtures.sql"), "utf8"));
     await testOperationalAccess(run, admin, logins, "instalação limpa");
+    stage = "ingestão na instalação limpa";
+    await assertTarget();
+    await testIngestion(admin, logins.find(({ user }) => user === "ensinamath_ingest"), logins[1], "instalação limpa", workdir);
   } catch (error) {
     if (creationAttempted && !cluster && error.constructor.name === "LocalDbError") console.error(error.message);
     throw error;

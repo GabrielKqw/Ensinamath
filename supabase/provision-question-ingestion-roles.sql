@@ -1,0 +1,59 @@
+-- Run as the provisioning administrator before the ingestion migration in the target database.
+-- Assign the importer password separately. The importer never inherits an executor role.
+DO $provision$
+DECLARE
+  role_name text;
+  managed_roles constant text[] := ARRAY['ensinamath_ingest', 'ensinamath_ingest_exec'];
+BEGIN
+  PERFORM pg_catalog.set_config('search_path', 'pg_catalog, pg_temp', true);
+  PERFORM pg_catalog.pg_advisory_xact_lock(1742401);
+
+  FOREACH role_name IN ARRAY managed_roles LOOP
+    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = role_name) THEN
+      EXECUTE format('CREATE ROLE %I %s NOINHERIT NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOREPLICATION',
+        role_name, CASE WHEN role_name = 'ensinamath_ingest' THEN 'LOGIN' ELSE 'NOLOGIN' END);
+    END IF;
+    IF EXISTS (SELECT FROM pg_roles WHERE rolname = role_name AND (
+        rolcanlogin <> (role_name = 'ensinamath_ingest') OR rolinherit OR rolsuper OR rolbypassrls
+        OR rolcreaterole OR rolcreatedb OR rolreplication OR rolconnlimit <> -1 OR rolvaliduntil IS NOT NULL))
+      OR EXISTS (SELECT FROM pg_db_role_setting WHERE setrole = role_name::regrole) THEN
+      RAISE EXCEPTION 'Incompatible role attributes or settings for %', role_name;
+    END IF;
+  END LOOP;
+
+  IF EXISTS (
+    SELECT FROM pg_auth_members m JOIN pg_roles granted ON granted.oid = m.roleid
+    JOIN pg_roles member ON member.oid = m.member JOIN pg_roles grantor ON grantor.oid = m.grantor
+    WHERE (granted.rolname = ANY(managed_roles) OR member.rolname = ANY(managed_roles)
+        OR grantor.rolname = ANY(managed_roles))
+      AND NOT (member.rolname = 'ensinamath_migrator' AND granted.rolname = 'ensinamath_ingest_exec'
+        AND m.set_option AND NOT m.inherit_option AND NOT m.admin_option AND grantor.rolsuper)
+  ) OR (SELECT count(*) FROM pg_auth_members WHERE member = 'ensinamath_migrator'::regrole
+    AND roleid = 'ensinamath_ingest_exec'::regrole) > 1 THEN
+    RAISE EXCEPTION 'Incompatible ingestion role membership graph';
+  END IF;
+
+  IF EXISTS (SELECT FROM unnest(managed_roles) AS r(name)
+    WHERE has_database_privilege(r.name, current_database(), 'CREATE,TEMP,CONNECT WITH GRANT OPTION')
+      OR EXISTS (SELECT FROM pg_namespace n WHERE has_schema_privilege(r.name, n.oid, 'CREATE,USAGE WITH GRANT OPTION')))
+    OR EXISTS (SELECT FROM pg_shdepend d
+      WHERE d.refclassid = 'pg_authid'::regclass AND d.deptype = 'o'
+        AND (d.refobjid = 'ensinamath_ingest'::regrole OR (d.refobjid = 'ensinamath_ingest_exec'::regrole
+          AND (d.dbid = 0 OR (d.dbid = (SELECT oid FROM pg_database WHERE datname = current_database())
+            AND NOT (d.classid = 'pg_proc'::regclass AND d.objid = coalesce(
+              to_regprocedure('question_editorial.import_draft(jsonb,text)')::oid, 0::oid))
+            AND NOT EXISTS (SELECT FROM pg_default_acl a WHERE d.classid = 'pg_default_acl'::regclass
+              AND a.oid = d.objid AND a.defaclnamespace = 0 AND a.defaclrole = d.refobjid
+              AND a.defaclacl::text[] = CASE a.defaclobjtype
+                WHEN 'f' THEN ARRAY['ensinamath_ingest_exec=X/ensinamath_ingest_exec']
+                WHEN 'T' THEN ARRAY['ensinamath_ingest_exec=U/ensinamath_ingest_exec'] END)))))) THEN
+    RAISE EXCEPTION 'Incompatible ingestion role administration privileges or ownership';
+  END IF;
+
+  IF NOT EXISTS (SELECT FROM pg_auth_members WHERE member = 'ensinamath_migrator'::regrole
+    AND roleid = 'ensinamath_ingest_exec'::regrole) THEN
+    GRANT ensinamath_ingest_exec TO ensinamath_migrator WITH SET TRUE, INHERIT FALSE, ADMIN FALSE;
+  END IF;
+  EXECUTE format('GRANT CONNECT ON DATABASE %I TO ensinamath_ingest', current_database());
+END
+$provision$;

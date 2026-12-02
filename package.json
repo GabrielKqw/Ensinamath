@@ -12,6 +12,7 @@
     "lint": "eslint",
     "test": "node --test",
     "test:db": "node scripts/db-integration/run.mjs",
+    "ingest": "node scripts/ingestion/cli.mts",
     "db:start": "node scripts/check-local-db-network.mjs start",
     "db:status": "node scripts/check-local-db-network.mjs status",
     "db:stop": "node scripts/check-local-db-network.mjs stop"

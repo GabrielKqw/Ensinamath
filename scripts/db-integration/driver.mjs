@@ -129,7 +129,7 @@ export async function testDriver({ run, config, admin, checkInterrupted }) {
         FROM objects, LATERAL aclexplode(acl) WHERE grantee <> owner
         ORDER BY object, role, privilege`);
       assert.deepEqual(directGrants, [
-        ...["editor", "grading", "migrator", "read"].map((role) => ["database", `ensinamath_${role}`, "CONNECT"]),
+        ...["editor", "grading", "ingest", "migrator", "read"].map((role) => ["database", `ensinamath_${role}`, "CONNECT"]),
         ["database", run.roles.grading, "CONNECT"], ["database", run.roles.read, "CONNECT"],
         ["fixture_private", run.roles.grading, "USAGE"], [answer, run.roles.grading, "SELECT"],
         ["fixture_public", run.roles.grading, "USAGE"], ["fixture_public", run.roles.read, "USAGE"],

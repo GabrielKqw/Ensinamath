@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { requireLocal } from "../check-local-db-network.mjs";
 import { testOperationalAccess } from "./operational.mjs";
+import { testIngestion } from "./ingestion.mjs";
 import { editorialEntries, questionBankData, questionBankDefinitions, questionBankInventory, reportInventory,
-  testQuestionBankPrivileges } from "./privileges.mjs";
+  testQuestionBankPrivileges, verifyIngestionProvisioning } from "./privileges.mjs";
 
 const migrationsPath = join(import.meta.dirname, "../../supabase/migrations");
 const suitesPath = join(import.meta.dirname, "../../supabase/tests");
@@ -46,17 +47,19 @@ export async function testMigrationsAndTap({ run, admin, workdir, cli, assertTar
   const history = async (client = admin) => (await client.query("SELECT to_regclass('supabase_migrations.schema_migrations') AS ledger"))
     .rows[0].ledger ? (await historyRows(client)).map(({ version, name }) => `${version}_${name}.sql`) : [];
   const definitive = readdirSync(migrationsPath).filter((file) => file.endsWith(".sql")).sort();
-  requireLocal(definitive.length === 12 && definitive.every((file) => /^\d{14}_[a-z0-9_]+\.sql$/.test(file)),
+  requireLocal(definitive.length === 13 && definitive.every((file) => /^\d{14}_[a-z0-9_]+\.sql$/.test(file)),
     "Os arquivos de migração definitivos estão ausentes ou têm nomes inválidos.");
   const legacy = definitive.slice(0, 5);
   const ownership = definitive[5];
   const operational = definitive[6];
   const taxonomy = "20261201120200_question_taxonomy_structure.sql";
   const activation = "20261201120300_activate_question_taxonomy.sql";
+  const ingestion = "20261201120400_question_ingestion.sql";
   requireLocal(ownership?.endsWith("_question_bank_ownership.sql"), "Migração de ownership ausente.");
   requireLocal(operational?.endsWith("_question_bank_operational_access.sql"), "Migração operacional ausente.");
   requireLocal(definitive[10] === taxonomy, "Migração estrutural da taxonomia ausente.");
   requireLocal(definitive[11] === activation, "Migração de ativação da taxonomia ausente.");
+  requireLocal(definitive[12] === ingestion, "Migração de ingestão ausente.");
   const vocabulary = JSON.parse(readFileSync(join(import.meta.dirname, "../../docs/editorial/mathematical-taxonomy-v1.0.json"), "utf8"));
   const seed = readFileSync(join(migrationsPath, activation), "utf8").match(/DO \$seed_taxonomy\$[\s\S]+?\$seed_taxonomy\$;/)?.[0];
   requireLocal(seed, "Bloco versionado de carga ausente.");
@@ -258,7 +261,7 @@ export async function testMigrationsAndTap({ run, admin, workdir, cli, assertTar
     assert.deepEqual(await questionBankData(upgrade), mapped);
     await checkMaintenanceState();
     await applyOperational(upgrade, [activation]);
-    assert.deepEqual(await history(upgrade), definitive);
+    assert.deepEqual(await history(upgrade), definitive.slice(0, 12));
     await verifyVocabulary(upgrade);
     upgradedDefinitions = await questionBankDefinitions(upgrade);
     const taxonomyGuard = ({ name }) => name === "question_editorial.guard_primary_taxonomy()";
@@ -280,8 +283,22 @@ export async function testMigrationsAndTap({ run, admin, workdir, cli, assertTar
     }
     assert.deepEqual(dataWithTaxonomy.get("question_editorial.question_version_secondary_topics"), []);
     console.log("Taxonomia: catálogo idêntico ao JSON, seis mapas rejeitados, falha após preenchimento revertida, reclassificação recusada e dez versões preenchidas.");
+    const beforeIngestion = await questionBankData(upgrade);
+    const taxonomyDefinitions = upgradedDefinitions;
+    await applyOperational(upgrade, [ingestion]);
+    assert.deepEqual(await history(upgrade), definitive);
+    assert.deepEqual(await questionBankData(upgrade), beforeIngestion);
+    await verifyIngestionProvisioning(upgrade);
+    upgradedDefinitions = await questionBankDefinitions(upgrade);
+    const importer = ({ kind, name }) => kind === "routine" && name === "question_editorial.import_draft(jsonb,text)";
+    assert.equal(upgradedDefinitions.filter(importer).length, 1);
+    assert.deepEqual(upgradedDefinitions.filter((definition) => !importer(definition)), taxonomyDefinitions);
     upgradedInventory = await questionBankInventory(upgrade);
-    assert.deepEqual(upgradedInventory.defaults, closedInventory.defaults);
+    assert.deepEqual(upgradedInventory.defaults.filter(({ creator }) => creator !== "ensinamath_ingest_exec"), closedInventory.defaults);
+    assert.deepEqual(upgradedInventory.defaults.filter(({ creator }) => creator === "ensinamath_ingest_exec"), [
+      { creator: "ensinamath_ingest_exec", scope: "*", kind: "T", acl: ["ensinamath_ingest_exec=U/ensinamath_ingest_exec"] },
+      { creator: "ensinamath_ingest_exec", scope: "*", kind: "f", acl: ["ensinamath_ingest_exec=X/ensinamath_ingest_exec"] },
+    ]);
     assert.deepEqual(upgradedInventory.memberships, closedInventory.memberships);
     assert.deepEqual(upgradedInventory.shared.filter(({ object }) => object !== "supabase_migrations"),
       initialInventory.shared.filter(({ object }) => object !== "supabase_migrations"));
@@ -308,6 +325,7 @@ export async function testMigrationsAndTap({ run, admin, workdir, cli, assertTar
       ${definitions.length} definições anteriores verificadas e aprovação exercitada como ensinamath_owner.`);
     await assertTarget();
     await testOperationalAccess(run, upgrade, destinations, "atualização");
+    await testIngestion(upgrade, destinations.find(({ user }) => user === "ensinamath_ingest"), destinations[1], "atualização", workdir);
   } finally {
     await upgrade.end();
   }
@@ -353,6 +371,7 @@ export async function testMigrationsAndTap({ run, admin, workdir, cli, assertTar
   await target(["migration", "up"], "migration up sem pendências");
   requireLocal(await historyMatches(), "A reaplicação modificou o histórico.");
 
+  await verifyIngestionProvisioning(admin);
   const cleanInventory = await questionBankInventory(admin);
   reportInventory("final", cleanInventory);
   assert.deepEqual(cleanInventory.objects, upgradedInventory.objects);

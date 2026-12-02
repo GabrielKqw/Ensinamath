@@ -173,7 +173,7 @@ export function localDocker() {
     requireLocal(image?.RepoDigests?.includes(`${repository}@${digest}`), "A imagem local não corresponde ao digest fixado.");
     return image.Id;
   };
-  return { docker, env, listeners, imageId };
+  return { docker, env, context: dockerContext, listeners, imageId };
 }
 
 async function main() {
