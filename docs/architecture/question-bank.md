@@ -148,6 +148,8 @@ Aprovar uma versão exige enunciado válido, 2 a 5 alternativas em posições co
 
 ### Duplicatas e identidade canônica
 
+A [política de duplicidade e equivalência matemática](../editorial/question-deduplication.md) define os critérios para consolidar duplicatas e preservar equivalentes com valor pedagógico. As equivalências entre identidades próprias exigem conferência editorial da janela de 100 dias e do próprio desafio, pois as verificações atuais operam pela identidade canônica.
+
 `question_duplicate_candidates` guarda a análise editorial do par. Enquanto `pending`, os dois grupos envolvidos ficam fora de novos agendamentos e publicações até decisão humana. `distinct` libera a avaliação individual. Ao confirmar `same`, escolher uma raiz editorial que represente o grupo e apontar todas as demais `questions` diretamente para ela. O `question_id` original continua identificando a questão e suas versões. Cada fonte e sua permissão permanecem ligadas à versão correspondente. A permissão de uma fonte não autoriza o conteúdo de outra.
 
 A consolidação passa pela mesma trava transacional usada na publicação. A FK autorreferente garante que a raiz exista. A operação editorial garante que a raiz tenha FK canônica nula e que o grupo fique sem cadeias ou ciclos. Se dois grupos forem unidos, todos os membros passam a apontar à mesma raiz. O calendário agenda apenas versões elegíveis da raiz e consulta ocorrências passadas por todos os IDs do grupo. Reavaliar composições agendadas após cada consolidação. Rascunhos podem ser refeitos antes de publicar. Se a consolidação revelar uma violação em uma composição ativa ou futura já publicada, retirá-la de maneira explícita. Desafios encerrados mantêm IDs e versões originais. A análise de repetições passa a reconhecer a equivalência, preservando o que de fato foi servido.
@@ -163,7 +165,7 @@ Uma seleção determinística por data reduziria trabalho editorial, mas, sem co
 | Identidade | Uso |
 |---|---|
 | `question_id` | A questão editorial ao longo de revisões. Referência para catálogo, fontes e histórico original. |
-| Identidade canônica | A raiz do grupo de equivalentes. Referência para agenda e controle de repetição. |
+| Identidade canônica | A raiz do grupo consolidado. Referência para as verificações de repetição do banco. |
 | `version_id` | O conteúdo, a classificação temática, a dificuldade, as opções e a correção que valem juntos. As posições das alternativas podem mudar entre versões. O gabarito referencia o ID da opção no escopo da versão. |
 | `challenge_id` e `challenge_date` | O desafio oficial e a data de Brasília que o identifica no calendário. |
 | `item_id` | O uso de uma versão em um desafio. Chave recomendada para rascunhos e respostas dentro do desafio e entrada da futura Server Action junto com o ID da alternativa. |
