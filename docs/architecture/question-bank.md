@@ -8,14 +8,14 @@ O MVP tem como meta 300 questões elegíveis, 100 de cada dificuldade, e 100 dia
 
 O calendário mantém o histórico das composições oficiais. O histórico de participação e a persistência local das respostas do estudante entram na Sprint 05. Um arquivo público para revisitar desafios e um modo de treino ficam fora do MVP. O desafio diário dispensa cadastro, e a decisão sobre quando disponibilizar contas opcionais segue pendente.
 
-O **modelo híbrido aprovado** mantém as dez entidades do dicionário de dados. Questões, versões, alternativas, gabaritos e itens do calendário têm identidades e vínculos relacionais. Cada corpo de conteúdo guarda um array ordenado de blocos em `jsonb`. O calendário explícito fixa as versões que compõem cada dia.
+O **modelo híbrido aprovado** reúne as dez entidades iniciais do dicionário de dados e as três tabelas privadas da [taxonomia ativa](#taxonomia-matemática-46a32-e-46a33). Questões, versões, alternativas, gabaritos e itens do calendário têm identidades e vínculos relacionais. Cada corpo de conteúdo guarda um array ordenado de blocos em `jsonb`. O calendário explícito fixa as versões que compõem cada dia.
 
 ## Compatibilidade com o código atual
 
 | Código atual | Mapeamento proposto |
 |---|---|
 | `Question.id` e `difficulty` | Preservar os IDs de texto das três questões autorais. A dificuldade pertence à versão e aceita `easy`, `medium` ou `hard`. |
-| `subject`, `subtopic` e `statement` | Tema e subtema obrigatórios na versão. A Sprint 04 deve definir o vocabulário controlado e os identificadores estáveis. Enunciado em JSONB. |
+| `subject`, `subtopic` e `statement` | Tema e subtema obrigatórios na versão, vinculados à classificação principal da taxonomia ativa. Enunciado em JSONB. |
 | `supportingTextId?` e `SupportingText.content` | FK opcional para a revisão de um texto compartilhado. Hoje o tipo prevê essa referência, e `ChallengeQuestion` renderiza apenas o enunciado e as alternativas. A composição do texto de apoio será uma integração futura. |
 | `QuestionAlternative.id` e `content` | ID textual no escopo da versão e corpo em JSONB. A posição explícita reconstrói o array que a UI usa para gerar as letras. O protótipo tem cinco alternativas por questão. A UI já percorre um array e a regra editorial de 2 a 5 será validada na aprovação. |
 | `QuestionAnswer.correctAlternativeId` e `solution` | Registro privado por versão. Uma FK composta garante que o gabarito aponte para uma alternativa da própria versão. A resolução usa os mesmos tipos de bloco. |
@@ -31,7 +31,7 @@ O **modelo híbrido aprovado** mantém as dez entidades do dicionário de dados.
 
 ```mermaid
 erDiagram
-    QUESTIONS |o..o{ QUESTIONS : agrupa_equivalentes
+    QUESTIONS |o..o{ QUESTIONS : agrupa_duplicatas
     QUESTIONS ||..o{ QUESTION_VERSIONS : possui
     QUESTIONS ||--o{ QUESTION_DUPLICATE_CANDIDATES : lado_menor
     QUESTIONS ||--o{ QUESTION_DUPLICATE_CANDIDATES : lado_maior
@@ -93,7 +93,7 @@ A [migração de integridade editorial](../../supabase/migrations/20261130150200
 | `question_editorial.withdraw_version`, `withdraw_support`, `withdraw_asset` e `revoke_source` | Recebem o ID e o motivo. Explicitam a retirada, preservam campos revisados e tornam indisponíveis desafios publicados que usam as versões atingidas. A revogação de fonte é por versão, conforme a granularidade da tabela. Para uma autorização compartilhada entre vários registros, a operação editorial deve identificar os registros afetados e revogá-los na mesma transação. |
 | `challenge_admin.withdraw_challenge(challenge_id, reason)` | Retira uma composição em rascunho ou publicada, preservando seus itens, data e eventual instante de publicação. |
 
-Escritas diretas sob a credencial administrativa passam pelas mesmas verificações. Triggers também protegem exclusões, mudanças de referência pelos dois lados e `TRUNCATE`. A alteração de uma raiz exige mover o grupo inteiro, com confirmação revisada da equivalência. Ciclos, cadeias, desmembramentos e confirmações parciais falham. Se uma consolidação revelar conflito em um desafio ativo ou futuro publicado, o desafio passa a `withdrawn`. A reavaliação dessas publicações compara usos confirmados. Rascunhos são reavaliados ao publicar e podem ser refeitos se perderem elegibilidade. Composições encerradas mantêm estado, itens e IDs em operações de consolidação.
+Escritas diretas sob a credencial administrativa passam pelas mesmas verificações. Triggers também protegem exclusões, mudanças de referência pelos dois lados e `TRUNCATE`. A alteração de uma raiz exige mover o grupo inteiro, com confirmação revisada da duplicidade. Ciclos, cadeias, desmembramentos e confirmações parciais falham. Se uma consolidação revelar conflito em um desafio ativo ou futuro publicado, o desafio passa a `withdrawn`. A reavaliação dessas publicações compara usos confirmados. Rascunhos são reavaliados ao publicar e podem ser refeitos se perderem elegibilidade. Composições encerradas mantêm estado, itens e IDs em operações de consolidação.
 
 **Concorrência.** Execute escritas em `READ COMMITTED`. As funções de operação adquirem `pg_advisory_xact_lock(194831772, 43)` antes de ler o estado. Um trigger `BEFORE STATEMENT` usa a mesma trava para DML em todas as tabelas, incluindo os filhos. A trava dura até o fim da transação. Consultas separadas dentro das funções `VOLATILE` observam o estado confirmado depois da espera. O snapshot da instrução externa continua válido para a própria seleção de linhas. Quando uma escrita depende de leituras anteriores ou de localizar um conjunto completo de registros, adquira a trava com `question_editorial.lock_writes()` antes dessas leituras e execute a escrita em uma instrução posterior. Obtenha a trava comum antes de bloqueios de linha ou outras travas administrativas. Isolamentos diferentes falham nas escritas com SQLSTATE `0A000`. [Isolamento](https://www.postgresql.org/docs/17/transaction-iso.html) · [Travas](https://www.postgresql.org/docs/17/explicit-locking.html) · [Volatilidade](https://www.postgresql.org/docs/17/xfunc-volatility.html).
 
@@ -107,7 +107,7 @@ A [migração corretiva](../../supabase/migrations/20261130150400_question_bank_
 
 A rotina interna que retira publicações por versão adquire a trava antes de iniciar o `UPDATE`. A [suíte concorrente](../../scripts/db-integration/editorial.mjs) reproduz a omissão de uma publicação confirmada durante a espera e comprova que ambas as composições são retiradas após a correção. Também demonstra que um `DELETE` direto pode retornar zero usando o snapshot da instrução original. Para escritas administrativas cujo conjunto de linhas dependa do estado concorrente, o contrato é adquirir a trava em uma instrução anterior. Os logins de runtime ficam sem DML direto. O editor opera pelas funções autorizadas.
 
-A [suíte SQL da auditoria](../../supabase/tests/question-audit.sql) cobre escritas em lote, `MERGE`, `ON CONFLICT`, integridade das decisões, retirada de composição ativa, recursos retirados, limites da janela e a conversão imediatamente antes e depois da meia-noite em São Paulo. A 4.5–4.7 continua responsável pela camada de dados, validação semântica e importação. A publicação no banco fecha a composição. A disponibilização ao estudante depende da integração com a data oficial.
+A [suíte SQL da auditoria](../../supabase/tests/question-audit.sql) cobre escritas em lote, `MERGE`, `ON CONFLICT`, integridade das decisões, retirada de composição ativa, recursos retirados, limites da janela e a conversão imediatamente antes e depois da meia-noite em São Paulo. A 4.5 concluiu a camada de acesso a dados. A 4.7 prepara a importação e a aplicação dos controles editoriais. A publicação no banco fecha a composição. A disponibilização ao estudante depende da integração com a data oficial.
 
 ## Conteúdo e recursos
 
@@ -135,6 +135,8 @@ JSONB é a representação de JSON armazenada pelo PostgreSQL. A ordem dos eleme
 
 Aprovar uma versão exige enunciado válido, 2 a 5 alternativas em posições contíguas a partir de 1, exatamente um gabarito da versão e resolução comentada. Exige também revisão matemática, procedência verificada, permissão comprovada e apoios e recursos elegíveis. A [política de procedência e autorização](../editorial/question-provenance.md) define a verificação editorial da evidência, a correspondência com os estados técnicos e os casos que permanecem fora do catálogo.
 
+A unicidade do gabarito no banco diz respeito ao registro vinculado à versão. A [política de resolução e revisão editorial](../editorial/question-review.md) exige checar se exatamente uma alternativa é matematicamente correta e define o registro das evidências, o bloqueio por pendências e a revisão de versões corrigidas.
+
 **Rastreabilidade.** A versão registra `math_reviewer_ref`, `math_reviewed_at` e evidência da revisão matemática, como uma referência privada à ficha que confere enunciado, dificuldade, opções, gabarito e resolução. A fonte, os textos de apoio e os recursos registram `provenance_reviewer_ref`, `provenance_reviewed_at` e evidência da permissão. As referências identificam responsáveis em um registro editorial controlado e ficam restritas à operação editorial. O fluxo pode usar referências internas estáveis sem criar contas ou tabelas de revisores. A evidência deve poder ser recuperada durante a revisão. A aprovação captura o conjunto conferido e guarda apenas os dados pessoais indispensáveis.
 
 **Publicação atômica.** A transação preserva o estado anterior se qualquer validação falhar. A publicação congela a composição e os vínculos com as versões originais. Um desafio publicado só pode transitar para `withdrawn`, e um rascunho pode ser publicado ou retirado. O estado de retirada é terminal.
@@ -158,7 +160,7 @@ A consolidação passa pela mesma trava transacional usada na publicação. A FK
 
 **Calendário explícito.** Preparar e aprovar datas com antecedência. `published` indica composição fechada, e a página diária só libera a composição da data corrente. O PostgreSQL captura seu horário efetivo no início da operação autorizada e determina a data oficial em `America/Sao_Paulo`. A operação usa essa data em conjunto com a elegibilidade e os vínculos lidos em um snapshot coerente. Usar `date` para a data do desafio e `timestamptz` para instantes de publicação e retirada. Apresentação e correção exigem a data oficial e o estado `published`. Um desafio futuro, em rascunho ou retirado fica indisponível. [Conversões de data e fuso no PostgreSQL](https://www.postgresql.org/docs/17/functions-datetime.html).
 
-Uma seleção determinística por data reduziria trabalho editorial, mas, sem congelar o catálogo usado na escolha, a entrada ou retirada de uma questão poderia mudar composições já vistas. Um gerador futuro pode sugerir itens e gravar um calendário antes da publicação. Para a meta de 100 dias sem repetição, consultar usos pela **identidade canônica**, incluindo versões antigas, equivalentes registrados e datas futuras já programadas. Medir os 100 dias sobre o conjunto elegível. A dificuldade com menos raízes elegíveis limita a sequência, mesmo se o catálogo bruto tiver 300 registros. Em caso de escassez, ausência de versão válida ou retirada, exibir indisponibilidade comum a todos. Não publicar composição parcial, repetir silenciosamente ou trocar o item sob o mesmo ID. Uma política de edição substitutiva posterior exigiria decisão própria.
+Uma seleção determinística por data reduziria trabalho editorial, mas, sem congelar o catálogo usado na escolha, a entrada ou retirada de uma questão poderia mudar composições já vistas. Um gerador futuro pode sugerir itens e gravar um calendário antes da publicação. Para a meta de 100 dias sem repetição, combinar a verificação da **identidade canônica** no banco com a [conferência editorial por par equivalente](../editorial/question-deduplication.md#janela-de-publicação). Considerar versões históricas e datas futuras conforme a regra da janela. A dificuldade com menos opções elegíveis limita a sequência, mesmo se o catálogo bruto tiver 300 registros. Em caso de escassez, ausência de versão válida ou retirada, exibir indisponibilidade comum a todos. Não publicar composição parcial, repetir silenciosamente ou trocar o item sob o mesmo ID. Uma política de edição substitutiva posterior exigiria decisão própria.
 
 **Distribuição temática.** Ao compor o calendário, priorizar três assuntos diferentes no dia e buscar equilíbrio ao longo das datas, conforme relevância pedagógica e oferta elegível. Essa preferência admite dias com assuntos repetidos e dispensa cotas iguais. A composição completa, a integridade, a autorização e as regras de repetição continuam sendo requisitos de publicação.
 
@@ -170,7 +172,7 @@ Uma seleção determinística por data reduziria trabalho editorial, mas, sem co
 | `challenge_id` e `challenge_date` | O desafio oficial e a data de Brasília que o identifica no calendário. |
 | `item_id` | O uso de uma versão em um desafio. Chave recomendada para rascunhos e respostas dentro do desafio e entrada da futura Server Action junto com o ID da alternativa. |
 
-**Desempenho histórico.** O vínculo entre item e versão é a referência arquitetural para preservar a dificuldade e o assunto apresentados ao estudante. As estatísticas devem manter a associação histórica com a classificação vigente na versão respondida, inclusive se o catálogo ganhar nova versão, o rótulo temático mudar ou uma questão for consolidada como equivalente. Em caso de retirada, aplica-se a política de retenção autorizada. A Sprint 04 deve definir a identidade temática estável e a Sprint 05, como guardar essa associação no progresso local. A modelagem de contas e tentativas sincronizadas pertence ao planejamento da Sprint 06.
+**Desempenho histórico.** O vínculo entre item e versão é a referência arquitetural para preservar a dificuldade e o assunto apresentados ao estudante. As estatísticas devem manter a associação histórica com a classificação principal da versão respondida, inclusive se o catálogo ganhar nova versão, o rótulo temático mudar ou uma duplicata for consolidada. Em caso de retirada, aplica-se a política de retenção autorizada. A taxonomia ativa define a identidade temática estável. A Sprint 05 deve definir como obter e guardar essa associação no progresso local. A modelagem de contas e tentativas sincronizadas pertence ao planejamento da Sprint 06.
 
 O layout compartilhado atual mantém os provedores ao mudar a dificuldade. A integração futura deve entregar o ID do desafio a um limite de estado controlado pelos dados carregados no servidor e montá-lo com uma chave por desafio. Os mapas são indexados por item e sobrevivem à troca de dificuldade no mesmo dia. Quando a aplicação observar novo desafio, troca-se o escopo dos dois provedores juntos. A requisição de confirmação captura `item_id`, a alternativa e o escopo do desafio. A correção usa a data oficial capturada no início da operação no PostgreSQL e valida a versão fixada, o estado publicado e a elegibilidade. Após a virada, o PostgreSQL retorna indisponibilidade para um item do dia anterior, mesmo se o Next.js recebeu o pedido antes da virada. A interface poderá identificar a expiração ao revalidar o escopo do desafio. Uma resposta tardia só atualiza o escopo original se ele ainda estiver montado.
 
@@ -186,7 +188,7 @@ O navegador fala com o **Next.js** e o MVP mantém acesso sem autenticação obr
 |---|---|---|
 | Administrador inicial | Conforme a infraestrutura | Provisionar papéis e credenciais, aplicar as cinco migrações legadas e executar a transferência inicial de propriedade. |
 | `ensinamath_migrator` | Sim | Aplicar mudanças futuras e manter o histórico de migrações. |
-| `ensinamath_owner` | Não | Possuir os cinco schemas, as dez tabelas, seus objetos dependentes e as rotinas auxiliares. |
+| `ensinamath_owner` | Não | Possuir os cinco schemas, as tabelas, seus objetos dependentes e as rotinas auxiliares. |
 | `ensinamath_editor` | Sim | Consultar o acervo completo e executar operações editoriais autorizadas. |
 | `ensinamath_read` e `ensinamath_grading` | Sim | Executar as operações privadas de leitura e correção. |
 | `ensinamath_editor_exec`, `ensinamath_read_exec` e `ensinamath_grading_exec` | Não | Possuir as funções de entrada e usar os grants por finalidade. |
@@ -241,7 +243,7 @@ Os privilégios dos objetos existentes são tratados separadamente.
 |---|---|---|
 | `ensinamath_migrator` | `supabase_migrations` | `SELECT (version)` e `INSERT (version, name, statements)` no histórico. Pode assumir explicitamente o proprietário e os três executores. |
 | `ensinamath_owner` | Cinco schemas do produto | Propriedade dos schemas, tabelas e auxiliares. `EXECUTE` nas oito entradas editoriais. |
-| `ensinamath_editor` | Quatro schemas de dados | `SELECT` nas dez tabelas e `EXECUTE` nas oito operações. |
+| `ensinamath_editor` | Quatro schemas de dados | `SELECT` nas dez tabelas iniciais e nas três da taxonomia. `EXECUTE` nas oito operações. |
 | `ensinamath_read` | `challenge_access` | Somente `EXECUTE` em `read_today()`. |
 | `ensinamath_grading` | `challenge_access` | Somente `EXECUTE` em `grade_item(uuid, text)`. |
 | `ensinamath_editor_exec` | Quatro schemas de dados | Leitura necessária às rotinas e triggers editoriais. Atualização restrita às colunas abaixo. |
@@ -497,10 +499,10 @@ separada conecta os quatro logins definitivos e confirma o fechamento do
 produto na instalação limpa e na atualização com dados.
 Consulte o [guia de testes de integração](../development/testing.md#integração-postgresql).
 
-Permanecem em aberto o vocabulário temático inicial e seus identificadores estáveis, os critérios de evidência por fonte, a retenção dos registros e o desenho operacional dos papéis, do armazenamento privado e da proteção contra abuso. A edição do calendário precisa confirmar a oferta de raízes elegíveis por dificuldade e o horizonte de agendamento.
+O vocabulário temático inicial e os papéis do banco estão definidos. O [guia editorial](../editorial/README.md) consolida as políticas, os controles ainda necessários e os critérios para a 4.7. Permanecem em aberto a operação de retenção, o armazenamento privado de recursos e a proteção contra abuso. A edição do calendário precisa confirmar a oferta elegível após considerar duplicatas e equivalências e delimitar o horizonte de agendamento.
 
-1. Definir os procedimentos de revisão, retirada e proteção contra abuso e validar as referências permitidas dos materiais.
+1. Operacionalizar a revisão e a retirada, verificar os direitos de uso dos materiais candidatos e tratar a proteção contra abuso antes da integração pública.
 2. A 4.4B.2 define os grants, as oito operações editoriais e as funções de leitura e correção. A suíte cobre instalação limpa e atualização com dados sintéticos, além de testar chamadas em sessões autenticadas com os papéis definitivos. [Invariantes editoriais](../../supabase/tests/question-editorial.sql) · [Concorrência](../../scripts/db-integration/editorial.mjs) · [Acesso operacional](../../scripts/db-integration/operational.mjs).
-3. Nas etapas 4.5 a 4.7, completar a camada de dados e a validação editorial e testar a importação reexecutável com questões autorais de teste. Conferir procedência, autenticidade e escopo da permissão, correção matemática, classificação e correspondência da revisão com o conteúdo exato. Testar conflitos, falhas parciais e duplicatas entre fontes.
+3. Na 4.7, demonstrar a importação reexecutável com questões autorais de teste e executar o piloto de 30 questões conforme os [pré-requisitos editoriais e técnicos](../editorial/README.md#preparação-da-47-e-piloto-de-30-questões).
 4. Implementar calendário, confirmação por item e acesso a recursos. Validar composição incompleta, retiradas, horário oficial, cache, prefetch e concorrência.
 5. Vincular os provedores ao desafio diário e testar virada, navegação e respostas pendentes. Preparar o catálogo ampliado em lotes revisados e autorizados.
