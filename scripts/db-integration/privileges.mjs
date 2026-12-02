@@ -51,6 +51,7 @@ for (const helper of [
   "question_editorial.validate_content(jsonb, boolean)",
   "question_editorial.validate_version(question_catalog.question_versions)",
   "question_editorial.body_references_asset(jsonb, uuid)",
+  "question_editorial.require_active_subtopic(text)",
   "challenge_admin.validate_item(challenge_admin.daily_challenge_items, date)",
   "challenge_admin.logical_date()", "challenge_admin.logical_date_at(timestamp with time zone)",
   "challenge_admin.has_conflicting_use(text, uuid, date, boolean, date)",
@@ -75,6 +76,9 @@ for (const [table, editorial, updates, runtime, reading, grading] of [
   ["question_editorial.question_duplicate_candidates", "question_low_id question_high_id status", "status reviewer_ref reviewed_at", "question_low_id question_high_id status"],
   ["challenge_admin.daily_challenges", "id challenge_date status published_at", "status published_at withdrawn_at withdrawal_reason", "id challenge_date status"],
   ["challenge_admin.daily_challenge_items", "*", "", "id challenge_id version_id question_id difficulty"],
+  ["question_catalog.subjects", "id label deactivated_at"],
+  ["question_catalog.subtopics", "id subject_id label deactivated_at"],
+  ["question_editorial.question_version_secondary_topics", "version_id subtopic_id"],
 ]) {
   expect(table, "SELECT", "editor");
   for (const [columns, privilege, roles] of [
@@ -242,6 +246,37 @@ export async function testQuestionBankPrivileges(admin, destinations, inventory,
     counts[category] = (counts[category] ?? 0) + 1;
   };
   const { objects, roles, memberships } = inventory;
+  const checkTaxonomySession = (client, role) => check("taxonomia em sessão", role, async () => {
+    const owner = role === owners[0];
+    const editor = role === logins[1];
+    const executor = role === owners[1];
+    const canReadTerms = owner || editor || executor;
+    for (const [sql, allowed] of [
+      ["SELECT id, label, deactivated_at FROM question_catalog.subjects LIMIT 0", canReadTerms],
+      ["SELECT id, subject_id, label, deactivated_at FROM question_catalog.subtopics LIMIT 0", canReadTerms],
+      ["SELECT version_id, subtopic_id FROM question_editorial.question_version_secondary_topics LIMIT 0", canReadTerms],
+      ["SELECT position FROM question_editorial.question_version_secondary_topics LIMIT 0", owner || editor],
+      ["SELECT primary_subtopic_id FROM question_catalog.question_versions LIMIT 0", canReadTerms],
+      ["SELECT question_editorial.require_active_subtopic(NULL::text)", owner || executor],
+    ]) {
+      if (allowed) await client.query(sql);
+      else await assert.rejects(client.query(sql), { code: "42501" }, sql);
+    }
+    const tables = await rows(client, `
+      SELECT n.nspname || '.' || c.relname AS relation,
+        has_table_privilege(current_user, c.oid, 'DELETE,TRUNCATE,TRIGGER,MAINTAIN')
+          OR has_any_column_privilege(current_user, c.oid, 'INSERT,UPDATE,REFERENCES') AS writable,
+        pg_has_role(current_user, c.relowner, 'USAGE') AS has_owner_rights
+      FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE (n.nspname, c.relname) IN (('question_catalog','subjects'), ('question_catalog','subtopics'),
+        ('question_editorial','question_version_secondary_topics'))
+      ORDER BY 1`);
+    assert.equal(tables.length, 3);
+    for (const { relation, writable, has_owner_rights } of tables) {
+      assert.equal(writable, owner, relation);
+      assert.equal(has_owner_rights, owner, relation);
+    }
+  });
   for (const name of [...logins, ...owners]) {
     await check("atributos", name, () => {
       assert.deepEqual(roles.find((role) => role.name === name), {
@@ -278,8 +313,8 @@ export async function testQuestionBankPrivileges(admin, destinations, inventory,
   });
   await check("catálogo", "ownership, dependências, RLS e modo das rotinas", async () => {
     assert.equal(objects.filter(({ category }) => category === "schema").length, 5);
-    assert.equal(objects.filter(({ category }) => category === "r").length, 10);
-    assert.equal(objects.filter(({ category }) => category === "routine").length, 36);
+    assert.equal(objects.filter(({ category }) => category === "r").length, 13);
+    assert.equal(objects.filter(({ category }) => category === "routine").length, 40);
     for (const { category, name, owner, grants } of objects) {
       assert.equal(owner, entryOwners.get(name) ?? owners[0], name);
       if (category !== "type") assert.deepEqual(grants.toSorted(), expectedGrants.get(name) ?? [], name);
@@ -335,6 +370,7 @@ export async function testQuestionBankPrivileges(admin, destinations, inventory,
           current_database() AS db, inet_server_port() AS port, pg_postmaster_start_time()::text AS start`, [user])));
         console.log(`  session_user=${user}, current_user=${user}`);
       });
+      await checkTaxonomySession(client, user);
       const migrator = user === logins[0];
       for (const role of [...owners, ...logins, "anon", "authenticated", "service_role", "supabase_admin", "pg_read_all_data"]) {
         if (role === user) continue;
@@ -345,6 +381,7 @@ export async function testQuestionBankPrivileges(admin, destinations, inventory,
               assert.deepEqual(await rows(client, "SELECT session_user AS login, current_user AS active"),
                 [{ login: user, active: role }]);
               console.log(`  session_user=${user}, current_user=${role}`);
+              await checkTaxonomySession(client, role);
             } finally {
               await client.query("RESET ROLE");
             }

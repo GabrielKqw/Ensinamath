@@ -73,6 +73,11 @@ export async function testOperationalAccess(run, admin, logins, route) {
       missingId, versionId] = ids.rows.map(({ id }) => id);
 
     await admin.query(readFileSync(new URL("./operational-fixtures.sql", import.meta.url), "utf8"));
+    await admin.query(readFileSync(new URL("./taxonomy-fixtures.sql", import.meta.url), "utf8"));
+    await admin.query(`UPDATE question_catalog.question_versions SET subject = 'Geometria plana', subtopic = 'Áreas e perímetros'
+      WHERE status = 'draft' AND primary_subtopic_id = 'areas_and_perimeters';
+      INSERT INTO question_editorial.question_version_secondary_topics (version_id, subtopic_id, position)
+      VALUES (${version(1)}, 'test_angles', 1)`);
     const unicodeSample = "  Opção A\u0301 😀  ";
     const unicodeOption = "x".repeat(256 - Buffer.byteLength(unicodeSample)) + unicodeSample;
     assert.equal(Buffer.byteLength(unicodeOption), 256);
@@ -119,6 +124,42 @@ export async function testOperationalAccess(run, admin, logins, route) {
     await check("publicação posterior é visível em transações READ COMMITTED abertas antes dela", async () => {
       await editor.query(`SELECT challenge_admin.publish_challenge(${day(0)})`);
       assert.equal((await read()).challengeId, currentId);
+      assert.ok(await grade(easyId, "option-2"));
+    });
+
+    await check("uma segunda versão aprovada com outro gabarito preserva a apresentação e a correção do item", async () => {
+      const presentation = await read();
+      const original = await grade(easyId, "option-2");
+      assert.equal(original.correct, false);
+      const newer = version("1-revised");
+      await admin.query(`
+        INSERT INTO question_catalog.question_versions
+          (id, question_id, version_no, difficulty, subject, subtopic, primary_subtopic_id,
+           statement, content_format, status, math_reviewer_ref, math_reviewed_at, math_review_evidence)
+        SELECT ${newer}, question_id, 2, difficulty, 'Geometria plana', 'Triângulos', 'triangles',
+          statement, content_format, 'draft', math_reviewer_ref, math_reviewed_at, math_review_evidence
+        FROM question_catalog.question_versions WHERE id = ${version(1)};
+        INSERT INTO question_catalog.question_alternatives (version_id, id, position, content)
+        SELECT ${newer}, id, position, content FROM question_catalog.question_alternatives WHERE version_id = ${version(1)};
+        INSERT INTO question_grading.question_answers (version_id, correct_alternative_id, solution)
+        VALUES (${newer}, 'option-2', '[{"kind":"text","text":"Solução revisada"}]');
+        INSERT INTO question_editorial.question_sources
+          (version_id, kind, permission_status, permission_evidence, provenance_reviewer_ref, provenance_reviewed_at)
+        SELECT ${newer}, kind, permission_status, permission_evidence, provenance_reviewer_ref, provenance_reviewed_at
+        FROM question_editorial.question_sources WHERE version_id = ${version(1)}`);
+      await editor.query(`SELECT question_editorial.approve_version(${newer})`);
+      assert.deepEqual(await read(), presentation);
+      assert.deepEqual(await grade(easyId, "option-2"), original);
+    });
+
+    await check("renomear e desativar a classificação mantém o desafio publicado e seus rótulos", async () => {
+      const presentation = await read();
+      assert.equal(presentation.items[0].subject, "Geometria plana");
+      assert.equal(presentation.items[0].subtopic, "Áreas e perímetros");
+      await admin.query(`UPDATE question_catalog.subjects SET label = 'Outro assunto' WHERE id = 'plane_geometry';
+        UPDATE question_catalog.subtopics SET label = 'Outro subassunto', deactivated_at = now()
+        WHERE id = 'areas_and_perimeters'`);
+      assert.deepEqual(await read(), presentation);
       assert.ok(await grade(easyId, "option-2"));
     });
 
@@ -171,7 +212,8 @@ export async function testOperationalAccess(run, admin, logins, route) {
       const raw = JSON.stringify(result);
       assert.equal(raw.match(/GABARITO_SENTINELA/g)?.length, 1);
       for (const sentinel of ["SEGREDO_", "approved.png", "solution.png", solutionAsset,
-        "correctAlternativeId", "solution", "versionId", "questionId", "objectKey"]) {
+        "correctAlternativeId", "solution", "versionId", "questionId", "objectKey",
+        "primarySubtopicId", "secondaryTopics", "areas_and_perimeters", "test_angles"]) {
         assert.ok(!raw.includes(sentinel), sentinel);
       }
       assert.equal(await scalar(admin, `SELECT challenge_access.project_content(
@@ -207,7 +249,8 @@ export async function testOperationalAccess(run, admin, logins, route) {
       assert.equal(hard.support, null);
       const presentation = JSON.stringify(result.value);
       for (const sentinel of ["SEGREDO_", "approved.png", "solution.png", solutionAsset,
-        "correctAlternativeId", "solution", "versionId", "questionId", "objectKey"]) {
+        "correctAlternativeId", "solution", "versionId", "questionId", "objectKey",
+        "primarySubtopicId", "secondaryTopics", "areas_and_perimeters", "test_angles"]) {
         assert.equal(presentation.includes(sentinel), false, sentinel);
       }
     }, true);

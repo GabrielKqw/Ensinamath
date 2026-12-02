@@ -5,6 +5,7 @@ import { requireLocal } from "../check-local-db-network.mjs";
 
 const versions = "question_catalog.question_versions";
 const alternatives = "question_catalog.question_alternatives";
+const secondaryTopics = "question_editorial.question_version_secondary_topics";
 const challenges = "challenge_admin.daily_challenges";
 const items = "challenge_admin.daily_challenge_items";
 const id = (value) => `md5('${value}')::uuid`;
@@ -50,8 +51,8 @@ export async function testEditorialConcurrency({ admin, connect, connectEditor, 
     }
     assert.equal(new Set(pids.values()).size, 4);
 
-    const race = async ({ before, competing, observe, result, rejection, rollback = false, editors = false }) => {
-      const [writer, contender] = editors ? [editorFirst, editorSecond] : [first, second];
+    const race = async ({ before, competing, observe, result, rejection, rollback = false, editors = false,
+      writer = editors ? editorFirst : first, contender = editors ? editorSecond : second }) => {
       await writer.query("BEGIN");
       await contender.query("BEGIN");
       let pending;
@@ -76,8 +77,13 @@ export async function testEditorialConcurrency({ admin, connect, connectEditor, 
         assert.equal((await writer.query(rollback ? "ROLLBACK" : "COMMIT")).command, rollback ? "ROLLBACK" : "COMMIT");
         const { error, value } = await pending;
         if (rejection) {
-          assert.equal(error?.code, "23514");
-          assert.equal(error.message, rejection);
+          if (typeof rejection === "string") {
+            assert.equal(error?.code, "23514");
+            assert.equal(error.message, rejection);
+          } else {
+            assert.equal(error?.code, rejection.code);
+            assert.equal(error.constraint, rejection.constraint);
+          }
           await contender.query("ROLLBACK");
         } else {
           assert.equal(error, null);
@@ -92,6 +98,64 @@ export async function testEditorialConcurrency({ admin, connect, connectEditor, 
     };
 
     await admin.query(readFileSync(new URL("./editorial-fixtures.sql", import.meta.url), "utf8"));
+    await admin.query(readFileSync(new URL("./taxonomy-fixtures.sql", import.meta.url), "utf8"));
+    const addTopic = (n, topic, slot) =>
+      `INSERT INTO ${secondaryTopics} (version_id, subtopic_id, position) VALUES (${version(n)}, '${topic}', ${slot})`;
+    await check("a última posição concorrente conserva a secundária confirmada", async () => {
+      await admin.query(`${addTopic(6, "test_angles", 1)}; ${addTopic(6, "test_lines", 2)}`);
+      await race({
+        before: addTopic(6, "test_solids", 3), competing: addTopic(6, "test_equations", 3),
+        rejection: { code: "23505", constraint: "question_version_secondary_topics_version_id_position_key" },
+      });
+      assert.deepEqual(await scalar(admin, `SELECT array_agg(subtopic_id ORDER BY position) AS value
+        FROM ${secondaryTopics} WHERE version_id = ${version(6)}`), ["test_angles", "test_lines", "test_solids"]);
+    });
+    await check("lotes sobre as mesmas versões preservam a ordem das transações", async () => {
+      const batch = (topic) => `UPDATE ${versions} SET primary_subtopic_id = '${topic}'
+        WHERE id IN (${version(3)}, ${version(4)})`;
+      await race({ before: batch("test_lines"), competing: batch("test_angles"),
+        result: ({ rowCount }) => assert.equal(rowCount, 2) });
+      assert.equal(await scalar(admin, `SELECT count(*)::int AS value FROM ${versions}
+        WHERE id IN (${version(3)}, ${version(4)}) AND primary_subtopic_id = 'test_angles'`), 2);
+      await admin.query(batch("areas_and_perimeters"));
+    });
+    await check("aprovação relê a nova principal antes de conferir os rótulos", async () => {
+      await race({ before: `UPDATE ${versions} SET primary_subtopic_id = 'test_area' WHERE id = ${version(8)}`,
+        competing: approve(8), contender: editorSecond, rejection: "taxonomy_labels_mismatch" });
+      assert.equal(await scalar(admin, versionStatus(8)), "draft");
+      await admin.query(`UPDATE ${versions} SET primary_subtopic_id = 'areas_and_perimeters' WHERE id = ${version(8)}`);
+    });
+    await check("aprovação relê a desativação do pai e a renomeação do subassunto", async () => {
+      const subject = "UPDATE question_catalog.subjects SET deactivated_at";
+      const subtopic = "UPDATE question_catalog.subtopics SET label";
+      await race({ before: `${subject} = now() WHERE id = 'plane_geometry'`, competing: approve(8),
+        contender: editorSecond, rejection: "taxonomy_term_inactive" });
+      await admin.query(`${subject} = NULL WHERE id = 'plane_geometry'`);
+      await race({ before: `${subtopic} = 'Nome de teste' WHERE id = 'areas_and_perimeters'`, competing: approve(8),
+        contender: editorSecond, rejection: "taxonomy_labels_mismatch" });
+      assert.equal(await scalar(admin, versionStatus(8)), "draft");
+      await admin.query(`${subtopic} = 'Áreas e perímetros' WHERE id = 'areas_and_perimeters'`);
+    });
+    await check("aprovação congela a inserção e a movimentação concorrentes de secundárias", async () => {
+      await race({ before: approve(7), writer: editorFirst, competing: addTopic(7, "test_area", 1),
+        rejection: "version_child_frozen" });
+      await race({ before: approve(8), writer: editorFirst,
+        competing: `UPDATE ${secondaryTopics} SET version_id = ${version(8)} WHERE version_id = ${version(6)}`,
+        rejection: "version_child_frozen" });
+      assert.equal(await scalar(admin, `SELECT count(*)::int AS value FROM ${secondaryTopics}
+        WHERE version_id IN (${version(7)}, ${version(8)})`), 0);
+      assert.equal(await scalar(admin, `SELECT count(*)::int AS value FROM ${secondaryTopics}
+        WHERE version_id = ${version(6)}`), 3);
+    });
+    await check("a troca da principal relê a secundária confirmada após esperar pela trava", async () => {
+      const secondary = `INSERT INTO question_editorial.question_version_secondary_topics VALUES (${version(9)}, 'test_angles', 1)`;
+      const primary = `UPDATE ${versions} SET primary_subtopic_id = 'test_angles' WHERE id = ${version(9)}`;
+      await race({ before: secondary, competing: primary, rejection: "taxonomy_repeats_primary" });
+      await admin.query(`DELETE FROM question_editorial.question_version_secondary_topics WHERE version_id = ${version(9)}`);
+      await race({ before: secondary, competing: primary, rollback: true });
+      assert.equal(await scalar(admin, `SELECT primary_subtopic_id AS value FROM ${versions} WHERE id = ${version(9)}`), "test_angles");
+      await admin.query(`UPDATE ${versions} SET primary_subtopic_id = 'areas_and_perimeters' WHERE id = ${version(9)}`);
+    });
     await check("aprovação espera edição concorrente e relê alternativas", async () => {
       await race({
         before: `UPDATE ${alternatives} SET position = 3 WHERE version_id = ${version(9)} AND position = 2`,
@@ -255,6 +319,14 @@ export async function testEditorialConcurrency({ admin, connect, connectEditor, 
         WHERE question_low_id = 'editorial-3' AND question_high_id = 'editorial-9'`), "pending");
       await admin.query("SELECT question_editorial.consolidate_questions('editorial-3', 'editorial-9', 'editorial-7', 'Revisor')");
       assert.equal(await scalar(admin, "SELECT question_editorial.canonical_id('editorial-9') AS value"), "editorial-7");
+    });
+    await check("retirada preserva todas as secundárias durante uma remoção concorrente", async () => {
+      await race({ before: `SELECT question_editorial.withdraw_version(${version(6)}, 'Retirada editorial')`,
+        writer: editorFirst, competing: `DELETE FROM ${secondaryTopics} WHERE version_id = ${version(6)}`,
+        rejection: "version_child_frozen" });
+      assert.equal(await scalar(admin, versionStatus(6)), "withdrawn");
+      assert.deepEqual(await scalar(admin, `SELECT array_agg(subtopic_id ORDER BY position) AS value
+        FROM ${secondaryTopics} WHERE version_id = ${version(6)}`), ["test_angles", "test_lines", "test_solids"]);
     });
   } finally {
     await Promise.all([first, second, editorFirst, editorSecond].map((client) => client?.end()));
