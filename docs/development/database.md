@@ -108,3 +108,4 @@ entre a estrutura e a ativação da taxonomia.
 | `20261201120200_question_taxonomy_structure` | Catálogo e vínculos da taxonomia |
 | `20261201120300_activate_question_taxonomy` | Carga do vocabulário e classificação principal obrigatória |
 | `20261201120400_question_ingestion` | Escrita restrita e idempotente de rascunhos pela operação de ingestão |
+| `20261202120500_question_math_review_methods` | Modalidades de revisão matemática na validação, aprovação e ingestão de versões |

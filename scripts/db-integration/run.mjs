@@ -25,11 +25,11 @@ const checkInterrupted = () => requireLocal(!stop.signal.aborted, "Execução in
 
 let stage = "pré-validação";
 try {
-  const failAfterProvision = validateIntegrationArgs(process.argv.slice(2));
+  const options = validateIntegrationArgs(process.argv.slice(2));
   for (const key of Object.keys(process.env)) {
     if (/^(PG|(?:TEST_)?DATABASE_|SUPABASE_)/i.test(key)) delete process.env[key];
   }
-  await runIntegration(failAfterProvision);
+  await runIntegration(options);
 } catch (error) {
   console.error(error.constructor.name === "LocalDbError" ? error.message :
     `Falha na integração PostgreSQL durante ${stage}.`);
@@ -41,7 +41,7 @@ try {
   process.exitCode = 1;
 }
 
-async function runIntegration(failAfterProvision) {
+async function runIntegration({ failAfterProvision, batchId }) {
   const { docker, env, listeners, imageId } = localDocker();
   const run = createRun();
   const config = integrationConnections(run, run.urls);
@@ -216,19 +216,40 @@ async function runIntegration(failAfterProvision) {
     stage = "driver, privilégios e transações";
     await assertTarget();
     await testDriver({ run, config, admin, checkInterrupted });
-    stage = "isolamento dos dados sintéticos da concorrência editorial";
+    stage = "isolamento dos bancos de ensaio";
     await assertTarget();
     // PostgreSQL requires the clean source database to have no open sessions during the copy.
     await admin.end();
     admin = undefined;
     const editorialDatabase = `${run.database}_editorial`;
+    const rehearsalDatabase = `${run.database}_rehearsal`;
     await bootstrap.query("SET default_transaction_read_only = off");
     try {
       await bootstrap.query(`CREATE DATABASE ${editorialDatabase} OWNER ${run.roles.admin} TEMPLATE ${run.database}`);
       await bootstrap.query(`REVOKE ALL ON DATABASE ${editorialDatabase} FROM PUBLIC;
         GRANT CONNECT ON DATABASE ${editorialDatabase} TO ensinamath_editor`);
+      if (batchId) {
+        await bootstrap.query(`CREATE DATABASE ${rehearsalDatabase} OWNER ${run.roles.admin} TEMPLATE ${run.database}`);
+        await bootstrap.query(`REVOKE ALL ON DATABASE ${rehearsalDatabase} FROM PUBLIC;
+          GRANT CONNECT ON DATABASE ${rehearsalDatabase} TO ensinamath_ingest`);
+      }
     } finally {
       await bootstrap.query("SET default_transaction_read_only = on");
+    }
+
+    const destination = logins.find(({ user }) => user === "ensinamath_ingest");
+    if (batchId) {
+      stage = "ensaio de ingestão do lote privado";
+      const rehearsalAdmin = await connectVerified({ ...config.admin, database: rehearsalDatabase });
+      try {
+        const { rehearseIngestion } = await import("./rehearsal.mjs");
+        await rehearseIngestion({
+          workspace: root, batchId, admin: rehearsalAdmin, cluster, checkInterrupted,
+          destination: { ...destination, database: rehearsalDatabase },
+        });
+      } finally {
+        await rehearsalAdmin.end();
+      }
     }
 
     stage = "concorrência editorial";
@@ -250,7 +271,7 @@ async function runIntegration(failAfterProvision) {
     await testOperationalAccess(run, admin, logins, "instalação limpa");
     stage = "ingestão na instalação limpa";
     await assertTarget();
-    await testIngestion(admin, logins.find(({ user }) => user === "ensinamath_ingest"), logins[1], "instalação limpa", workdir);
+    await testIngestion(admin, destination, logins[1], "instalação limpa", workdir);
   } catch (error) {
     if (creationAttempted && !cluster && error.constructor.name === "LocalDbError") console.error(error.message);
     throw error;

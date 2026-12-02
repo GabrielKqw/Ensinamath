@@ -21,7 +21,7 @@ INSERT INTO pg_temp.expected_question_tables VALUES
   ('question_catalog', 'questions',
     'id:text canonical_question_id:text? ingest_key:text? created_at:timestamptz', 'id'),
   ('question_catalog', 'question_versions',
-    'id:uuid question_id:text version_no:integer difficulty:text subject:text subtopic:text statement:jsonb content_format:smallint supporting_text_id:uuid? status:text created_at:timestamptz math_reviewer_ref:text? math_reviewed_at:timestamptz? math_review_evidence:text? withdrawn_at:timestamptz? withdrawal_reason:text? primary_subtopic_id:text', 'id'),
+    'id:uuid question_id:text version_no:integer difficulty:text subject:text subtopic:text statement:jsonb content_format:smallint supporting_text_id:uuid? status:text created_at:timestamptz math_reviewer_ref:text? math_reviewed_at:timestamptz? math_review_evidence:text? withdrawn_at:timestamptz? withdrawal_reason:text? primary_subtopic_id:text math_review_methods:text[]?', 'id'),
   ('question_catalog', 'question_alternatives',
     'version_id:uuid id:text position:smallint content:jsonb', 'version_id,id'),
   ('question_grading', 'question_answers',

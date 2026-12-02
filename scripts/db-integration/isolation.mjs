@@ -1,15 +1,18 @@
 import { randomBytes } from "node:crypto";
 import { localConnectionOptions } from "../../src/lib/database/config.ts";
 import { expected, healthcheck, requireLocal } from "../check-local-db-network.mjs";
+import { isBatchName } from "../ingestion/contracts.mts";
 
 export const runLabel = "org.ensinamath.integration";
 const projectLabel = "com.docker.compose.project";
 const dockerId = /^[a-f0-9]{64}$/;
 
 export function validateIntegrationArgs(args) {
-  requireLocal(args.length === 0 || (args.length === 1 && args[0] === "--fail-after-provision"),
-    "Use test:db sem argumentos de destino.");
-  return args.length === 1;
+  if (args.length === 0) return {};
+  if (args.length === 1 && args[0] === "--fail-after-provision") return { failAfterProvision: true };
+  requireLocal(args.length === 2 && args[0] === "--ingestion-rehearsal" && isBatchName(args[1]),
+    "Use test:db sem destino ou com --ingestion-rehearsal <lote-privado>.");
+  return { batchId: args[1] };
 }
 
 export function createRun() {

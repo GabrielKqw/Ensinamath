@@ -108,7 +108,7 @@ for (const [table, editorial, updates, runtime, reading, grading] of [
 
 for (const [table, common, selectOnly = "", insertOnly = ""] of [
   ["question_catalog.questions", "id ingest_key"],
-  ["question_catalog.question_versions", "id question_id version_no difficulty statement content_format supporting_text_id status math_reviewer_ref math_reviewed_at math_review_evidence primary_subtopic_id", "", "subject subtopic"],
+  ["question_catalog.question_versions", "id question_id version_no difficulty statement content_format supporting_text_id status math_reviewer_ref math_reviewed_at math_review_evidence primary_subtopic_id math_review_methods", "", "subject subtopic"],
   ["question_catalog.question_alternatives", "version_id id position content"],
   ["question_grading.question_answers", "version_id correct_alternative_id solution"],
   ["question_editorial.question_sources", "version_id kind author source_name institution exam_name exam_year phase original_reference official_url document_reference document_pages document_sha256 permission_evidence provenance_reviewer_ref provenance_reviewed_at", "", "import_batch_ref permission_status"],

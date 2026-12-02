@@ -47,7 +47,7 @@ export async function testMigrationsAndTap({ run, admin, workdir, cli, assertTar
   const history = async (client = admin) => (await client.query("SELECT to_regclass('supabase_migrations.schema_migrations') AS ledger"))
     .rows[0].ledger ? (await historyRows(client)).map(({ version, name }) => `${version}_${name}.sql`) : [];
   const definitive = readdirSync(migrationsPath).filter((file) => file.endsWith(".sql")).sort();
-  requireLocal(definitive.length === 13 && definitive.every((file) => /^\d{14}_[a-z0-9_]+\.sql$/.test(file)),
+  requireLocal(definitive.length === 14 && definitive.every((file) => /^\d{14}_[a-z0-9_]+\.sql$/.test(file)),
     "Os arquivos de migração definitivos estão ausentes ou têm nomes inválidos.");
   const legacy = definitive.slice(0, 5);
   const ownership = definitive[5];
@@ -55,11 +55,13 @@ export async function testMigrationsAndTap({ run, admin, workdir, cli, assertTar
   const taxonomy = "20261201120200_question_taxonomy_structure.sql";
   const activation = "20261201120300_activate_question_taxonomy.sql";
   const ingestion = "20261201120400_question_ingestion.sql";
+  const mathReview = "20261202120500_question_math_review_methods.sql";
   requireLocal(ownership?.endsWith("_question_bank_ownership.sql"), "Migração de ownership ausente.");
   requireLocal(operational?.endsWith("_question_bank_operational_access.sql"), "Migração operacional ausente.");
   requireLocal(definitive[10] === taxonomy, "Migração estrutural da taxonomia ausente.");
   requireLocal(definitive[11] === activation, "Migração de ativação da taxonomia ausente.");
   requireLocal(definitive[12] === ingestion, "Migração de ingestão ausente.");
+  requireLocal(definitive[13] === mathReview, "Migração dos métodos de revisão matemática ausente.");
   const vocabulary = JSON.parse(readFileSync(join(import.meta.dirname, "../../docs/editorial/mathematical-taxonomy-v1.0.json"), "utf8"));
   const seed = readFileSync(join(migrationsPath, activation), "utf8").match(/DO \$seed_taxonomy\$[\s\S]+?\$seed_taxonomy\$;/)?.[0];
   requireLocal(seed, "Bloco versionado de carga ausente.");
@@ -286,13 +288,35 @@ export async function testMigrationsAndTap({ run, admin, workdir, cli, assertTar
     const beforeIngestion = await questionBankData(upgrade);
     const taxonomyDefinitions = upgradedDefinitions;
     await applyOperational(upgrade, [ingestion]);
-    assert.deepEqual(await history(upgrade), definitive);
+    assert.deepEqual(await history(upgrade), definitive.slice(0, 13));
     assert.deepEqual(await questionBankData(upgrade), beforeIngestion);
     await verifyIngestionProvisioning(upgrade);
     upgradedDefinitions = await questionBankDefinitions(upgrade);
     const importer = ({ kind, name }) => kind === "routine" && name === "question_editorial.import_draft(jsonb,text)";
     assert.equal(upgradedDefinitions.filter(importer).length, 1);
     assert.deepEqual(upgradedDefinitions.filter((definition) => !importer(definition)), taxonomyDefinitions);
+    const beforeMathReview = upgradedDefinitions;
+    const originalTables = new Map(beforeIngestion);
+    const mathReviewChange = (definition) => importer(definition) || definition.name === "question_versions_math_review_check";
+    const existingIngestionHistory = await historyRows(upgrade);
+    await applyOperational(upgrade, [mathReview]);
+    assert.deepEqual(await history(upgrade), definitive);
+    assert.deepEqual((await historyRows(upgrade)).slice(0, -1), existingIngestionHistory);
+    for (const [table, records] of await questionBankData(upgrade)) {
+      const previous = originalTables.get(table);
+      if (table === "question_catalog.question_versions") {
+        assert.deepEqual(records.map(({ row }) => {
+          const { math_review_methods, ...existing } = JSON.parse(row);
+          assert.equal(math_review_methods, null);
+          return existing;
+        }), previous.map(({ row }) => JSON.parse(row)));
+      } else {
+        assert.deepEqual(records, previous);
+      }
+    }
+    upgradedDefinitions = await questionBankDefinitions(upgrade);
+    assert.deepEqual(upgradedDefinitions.filter((definition) => !mathReviewChange(definition)),
+      beforeMathReview.filter((definition) => !mathReviewChange(definition)));
     upgradedInventory = await questionBankInventory(upgrade);
     assert.deepEqual(upgradedInventory.defaults.filter(({ creator }) => creator !== "ensinamath_ingest_exec"), closedInventory.defaults);
     assert.deepEqual(upgradedInventory.defaults.filter(({ creator }) => creator === "ensinamath_ingest_exec"), [

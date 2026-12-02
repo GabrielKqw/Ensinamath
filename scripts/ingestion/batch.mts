@@ -140,7 +140,7 @@ export async function readVerifiedAsset(area: string, asset: ReturnType<typeof a
   }
 }
 
-async function processItem(area: string, path: string, batchId: string, itemId: string, importDraft?: ImportDraft) {
+async function processItem(area: string, path: string, batchId: string, itemId: string, importDraft?: ImportDraft, authorizedBytes?: Buffer) {
   const envelope = { version: 1, batchId, itemId };
   let key: string | undefined;
   try {
@@ -150,7 +150,7 @@ async function processItem(area: string, path: string, batchId: string, itemId: 
     if (checkpoint?.item.occurrence.retention.kind === "metadata_only") {
       return parseImportReceipt({ ...envelope, ingestKey: ingestKey(checkpoint.item.occurrence), result: "metadata_only" });
     }
-    const raw = readPackage(await readPrivateFile(path, maxPackageBytes));
+    const raw = readPackage(authorizedBytes ?? await readPrivateFile(path, maxPackageBytes));
     if (typeof raw !== "object" || raw === null || Array.isArray(raw)) throw new IngestionError("invalid_package");
     if ("retention" in raw) {
       const occurrence = parseOccurrence(raw);
@@ -185,10 +185,11 @@ async function processItem(area: string, path: string, batchId: string, itemId: 
   }
 }
 
-export async function runBatch({ workspace, batchId, importDraft }: {
+export async function runBatch({ workspace, batchId, importDraft, authorizedFiles }: {
   workspace: string;
   batchId: string;
   importDraft?: ImportDraft;
+  authorizedFiles?: ReadonlyMap<string, string>;
 }): Promise<ImportReceiptV1[]> {
   checkName(batchId);
   const area = await checkDirectory(join(await realpath(workspace), ".ingestion"));
@@ -211,7 +212,20 @@ export async function runBatch({ workspace, batchId, importDraft }: {
       checkName(itemId);
       return itemId;
     });
-    const receipts = join(batch, "receipts");
+    const authorizedBytes = new Map<string, Buffer>();
+    if (authorizedFiles) {
+      if (itemIds.length !== authorizedFiles.size) throw new Error("invalid_manifest");
+      for (const itemId of itemIds) {
+        const bytes = await readPrivateFile(join(items, `${itemId}.json`), maxPackageBytes);
+        if (createHash("sha256").update(bytes).digest("hex") !== authorizedFiles.get(itemId)) {
+          throw new Error("invalid_manifest");
+        }
+        // Authorize the bytes that will actually be parsed, even if a file changes during the run.
+        parseReviewedItem(readPackage(bytes));
+        authorizedBytes.set(itemId, bytes);
+      }
+    }
+    const receipts = join(batch, authorizedFiles ? "receipts-persistentes" : "receipts");
     if (importDraft) {
       await mkdir(receipts, { recursive: true, mode: 0o700 });
       await checkDirectory(receipts);
@@ -219,10 +233,12 @@ export async function runBatch({ workspace, batchId, importDraft }: {
     const results: ImportReceiptV1[] = [];
     for (const itemId of itemIds) {
       await checkDirectory(items);
-      const receipt = await processItem(area, join(items, `${itemId}.json`), batchId, itemId, importDraft);
+      const receipt = await processItem(area, join(items, `${itemId}.json`), batchId, itemId, importDraft, authorizedBytes.get(itemId));
+      if (authorizedFiles && receipt.result === "metadata_only") throw new Error("invalid_manifest");
       // Reconcile successful checkpoints against PostgreSQL too, including after an uncertain COMMIT.
       if (importDraft) await writePrivateFile(receipts, `${itemId}.json`, `${JSON.stringify(receipt)}\n`);
       results.push(receipt);
+      if (authorizedFiles && receipt.result === "failed") break;
     }
     return results;
   } finally {

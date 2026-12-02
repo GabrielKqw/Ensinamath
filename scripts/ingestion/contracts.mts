@@ -7,6 +7,14 @@ import { parseGradeItemInput } from "../../src/features/daily-challenge/challeng
 import type { MathBlock, QuestionDifficulty, TableBlock, TextBlock } from "../../src/features/daily-challenge/question.ts";
 
 export type Evidence = { evidence: string; reviewer: string; reviewedAt: string };
+const mathReviewMethods = ["human", "ai_assisted", "computational"] as const;
+type MathReviewMethod = typeof mathReviewMethods[number];
+type MathReview = (Evidence & { methods?: MathReviewMethod[] }) | {
+  evidence: string;
+  methods: Exclude<MathReviewMethod, "human">[];
+  reviewer?: never;
+  reviewedAt?: never;
+};
 type FullRetention = Evidence & { kind: "full"; basis: "authorized" | "public_domain" };
 type Retention = FullRetention | { kind: "metadata_only"; reason: string; reviewer: string };
 type FullOccurrence = OccurrenceV1 & { retention: FullRetention };
@@ -78,7 +86,7 @@ export interface ReviewedItemV1 {
   correctAlternativeId: string;
   solution: Block[];
   source: Source;
-  mathReview: Evidence;
+  mathReview: MathReview;
   review: {
     duplicateEvidence: string;
     previewEvidence: string;
@@ -194,6 +202,25 @@ export function evidence(value: Record<string, unknown>) {
 function publicationEvidence(value: Record<string, unknown>) {
   evidence(value);
   requireValue(value.publicationAllowed === true);
+}
+
+function checkMathReview(value: unknown) {
+  const entry = record(value);
+  if (!Object.hasOwn(entry, "methods")) {
+    fields(entry, evidenceFields);
+    evidence(entry);
+    return;
+  }
+  const methods = array(entry.methods);
+  requireValue(methods.length > 0 && new Set(methods).size === methods.length &&
+    methods.every((method) => mathReviewMethods.some((allowed) => allowed === method)));
+  if (methods.includes("human")) {
+    fields(entry, `${evidenceFields} methods`);
+    evidence(entry);
+  } else {
+    fields(entry, "evidence methods");
+    requireValue(identifier(entry.evidence));
+  }
 }
 
 export function parseOccurrence(value: unknown): OccurrenceV1 {
@@ -426,9 +453,7 @@ export function parseReviewedItem(value: unknown): ReviewedItemV1 {
   const ids = new Set(options.map(({ id }) => id));
   requireValue(typeof item.correctAlternativeId === "string" && ids.has(item.correctAlternativeId));
   source(item.source);
-  const mathReview = record(item.mathReview);
-  fields(mathReview, evidenceFields);
-  evidence(mathReview);
+  checkMathReview(item.mathReview);
   review(item.review, ids, item.correctAlternativeId, item.difficulty);
   checkResources(item, [statement, ...options.map(({ content }) => content)], blocks(item.solution));
   return item as unknown as ReviewedItemV1;

@@ -1,8 +1,8 @@
 # Procedência, autoria e autorização de questões
 
-## Escopo da 4.6C
+## Estratégia do acervo
 
-O acervo segue um modelo híbrido. A curadoria prioriza as aproximadamente 1.100 questões anunciadas nos PDFs existentes. A contagem indica o volume inicial de triagem, sujeito a duplicidades, adequação ao produto e verificação de direitos. Questões autorais são elegíveis, sem meta de produção inédita nesta etapa.
+O acervo prioriza questões originais do EnsinaMath produzidas com assistência de IA. A meta inicial é de 300 questões aprovadas, 100 por dificuldade, com expansão posterior para aproximadamente 1.100 questões. Itens externos podem complementar o acervo quando houver fundamento documentado para os usos pretendidos. PDFs de terceiros podem orientar a análise de competências e formatos se houver base para esse tratamento. A retenção, extração, transmissão, adaptação e publicação de conteúdo externo exigem conferência do respectivo escopo.
 
 ## Registro de procedência
 
@@ -37,7 +37,7 @@ Uma verificação pode cobrir vários itens da mesma fonte quando a evidência c
 | --- | --- |
 | `external_original` | Questão externa preservada. Permite normalização fiel, como correção de erro de OCR por confronto com o original, ajuste tipográfico e transcrição de fórmulas, desde que se preservem sentido, dados, alternativas e gabarito. |
 | `external_adapted` | Questão derivada com alteração material, como dados, hipótese, comando, alternativas ou contexto relevante. Identifique a fonte e a adaptação, registre o que mudou e confirme a base que cobre a transformação e o uso da versão resultante. Exija nova resolução, validação matemática e nova classificação temática e de dificuldade. |
-| `authorial` | Questão de criação própria. Registre autoria e a base interna de uso. Verifique separadamente eventuais recursos de terceiros. |
+| `authorial` | Questão de criação própria. Registre o crédito verificável, o uso de IA na produção, a referência da versão, a base interna de uso e o responsável editorial quando designado. Use um crédito de produção que descreva a assistência de IA quando aplicável. Registre contribuições humanas, instituições, provas e autorizações somente quando houver evidência. Verifique separadamente eventuais recursos de terceiros. |
 
 A resolução publicada é própria e segue a [política de resolução e revisão editorial](question-review.md). Quando a consulta ou o uso de material de terceiros exigir autorização ou atribuição, registre a base e os créditos conforme o uso aplicável.
 

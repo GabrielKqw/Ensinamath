@@ -8,7 +8,7 @@
 - IDs estáveis usam inglês em `snake_case`. Rótulos usam português brasileiro. IDs de subassuntos são únicos no catálogo inteiro.
 - Uma versão pode usar subassuntos distintos do mesmo assunto. O conjunto de secundárias exclui duplicatas e a classificação principal.
 - Estatísticas do MVP usam somente a classificação principal. As secundárias servem à organização editorial e a possíveis usos futuros.
-- O revisor humano confirma a classificação temática na aprovação editorial, conforme a [política de revisão](question-review.md#revisão-humana-e-aprovação). Uma sugestão de ingestão pode integrar um rascunho quando o armazenamento estiver permitido, conforme a [política de procedência e autorização](question-provenance.md#triagem-e-aprovação).
+- O editor confirma a classificação temática na aprovação editorial, conforme a [política de revisão](question-review.md#validação-matemática-e-aprovação). Uma sugestão de ingestão pode integrar um rascunho quando o armazenamento estiver permitido, conforme a [política de procedência e autorização](question-provenance.md#triagem-e-aprovação).
 - O vocabulário evolui por revisão editorial e migrações versionadas. Preservar os IDs históricos e os rótulos das versões aprovadas. Uma categoria desativada continua consultável para referências históricas e fica indisponível para novas classificações.
 - A transição de versões legadas é excepcional. Atribuir apenas o novo vínculo temático por meio de mapeamento humano aprovado e preservar conteúdo, evidências, identidade e rótulos.
 

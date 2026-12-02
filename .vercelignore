@@ -1,1 +1,10 @@
 /.ingestion/
+/1000 matematica.pdf
+/Ebook foco na questão.pdf
+.env*
+/AGENTS.md
+/AGENTS.override.md
+/.agents/
+/.codex/
+/.impeccable/
+/.weave/

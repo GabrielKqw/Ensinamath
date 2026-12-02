@@ -176,6 +176,34 @@ export function localDocker() {
   return { docker, env, context: dockerContext, listeners, imageId };
 }
 
+function verifyPersistentResources(docker, id) {
+  const [network] = JSON.parse(docker(["network", "inspect", expected.network]));
+  const [volume] = JSON.parse(docker(["volume", "inspect", expected.volume]));
+  const engineDefaults = { "com.docker.network.enable_ipv4": "true", "com.docker.network.enable_ipv6": "false" };
+  requireLocal(network?.Name === expected.network && network.Driver === "bridge" &&
+    network.Labels?.[projectLabel] === expected.project && network.Labels["com.docker.compose.network"] === "database" &&
+    Object.keys(network.Containers ?? {}).every((member) => member === id) &&
+    Object.entries(network.Options ?? {}).every(([key, value]) => engineDefaults[key] === value) &&
+    volume?.Name === expected.volume && volume.Driver === "local" && volume.Labels?.[projectLabel] === expected.project &&
+    volume.Labels["com.docker.compose.volume"] === "data" && !Object.keys(volume.Options ?? {}).length,
+  "A rede ou o volume persistente não pertence ao projeto local.");
+}
+
+export function inspectPersistentDatabase(root) {
+  const { docker, imageId, listeners } = localDocker();
+  const [container] = JSON.parse(docker(["container", "inspect", expected.container]));
+  validateContainer(container, root, container.Id, imageId());
+  requireLocal(container.State.Running && container.State.Health?.Status === "healthy", "PostgreSQL local indisponível.");
+  verifyPersistentResources(docker, container.Id);
+  verifyWindowsListeners(listeners(expected.port), true);
+  const users = docker(["container", "ls", "-aq", "--no-trunc", "--filter", `volume=${expected.volume}`]);
+  requireLocal(users === container.Id, "O volume persistente tem outro contêiner associado.");
+  const control = docker(["exec", container.Id, "pg_controldata", expected.dataPath]);
+  const cluster = /^Database system identifier:\s*(\d+)\s*$/m.exec(control)?.[1];
+  requireLocal(cluster, "A identidade física do PostgreSQL local não pôde ser confirmada.");
+  return { cluster, container: container.Id, volume: expected.volume };
+}
+
 async function main() {
   const action = validateArgs(process.argv.slice(2));
   const root = realpathSync(resolve(import.meta.dirname, ".."));
@@ -208,24 +236,12 @@ async function main() {
     "--env-file", envFile, "--file", "-", ...args], source);
   validateEffectiveConfig(JSON.parse(compose("config", "--format", "json")), password);
   const pinnedImageId = imageId();
-  const verifyResources = (id) => {
-    const [network] = JSON.parse(docker(["network", "inspect", expected.network]));
-    const [volume] = JSON.parse(docker(["volume", "inspect", expected.volume]));
-    const engineDefaults = { "com.docker.network.enable_ipv4": "true", "com.docker.network.enable_ipv6": "false" };
-    requireLocal(network?.Name === expected.network && network.Driver === "bridge" &&
-      network.Labels?.[projectLabel] === expected.project && network.Labels["com.docker.compose.network"] === "database" &&
-      Object.keys(network.Containers ?? {}).every((member) => member === id) &&
-      Object.entries(network.Options ?? {}).every(([key, value]) => engineDefaults[key] === value) &&
-      volume?.Name === expected.volume && volume.Driver === "local" && volume.Labels?.[projectLabel] === expected.project &&
-      volume.Labels["com.docker.compose.volume"] === "data" && !Object.keys(volume.Options ?? {}).length,
-    "A rede ou o volume persistente não pertence ao projeto local.");
-  };
   const ready = async (id) => {
     await wait(400);
     const deadline = Date.now() + 60000;
     let snapshot = inspect(id);
     validateContainer(snapshot, root, id, pinnedImageId);
-    verifyResources(id);
+    verifyPersistentResources(docker, id);
     verifyWindowsListeners(listeners(expected.port), true);
     while (snapshot.State.Running && snapshot.State.Health?.Status === "starting" && Date.now() < deadline) {
       await wait(500);
@@ -255,7 +271,7 @@ async function main() {
       return find();
     },
     start: (id) => {
-      verifyResources(id);
+      verifyPersistentResources(docker, id);
       // Pin the inspected container instead of resolving the service name again.
       docker(["container", "start", id]);
     },

@@ -8,6 +8,9 @@ import { verifyTap } from "../scripts/db-integration/sql.mjs";
 test("rejects arbitrary destination arguments and inherited database settings", () => {
   assert.throws(() => validateIntegrationArgs(["--remote=postgres://host/database"]));
   assert.throws(() => validateIntegrationArgs(["--fail-after-provision", "54322"]));
+  assert.throws(() => validateIntegrationArgs(["--ingestion-rehearsal", "../external"]));
+  assert.throws(() => validateIntegrationArgs(["--ingestion-rehearsal", "batch", "54322"]));
+  assert.deepEqual(validateIntegrationArgs(["--ingestion-rehearsal", "batch"]), { batchId: "batch" });
   const run = createRun();
   assert.throws(() => integrationConnections(run, {
     DATABASE_READ_URL: run.urls.read, DATABASE_GRADING_URL: run.urls.grading,

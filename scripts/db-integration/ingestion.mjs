@@ -141,6 +141,12 @@ export async function testIngestion(admin, destination, editorDestination, route
         [{ ...malformed, version: 2 }, invalid],
         [{ ...malformed, unexpected: true }, invalid],
         [{ ...malformed, mathReview: {} }, invalid],
+        [{ ...malformed, mathReview: { evidence: "ficha", methods: [] } }, invalid],
+        [{ ...malformed, mathReview: { evidence: "ficha", methods: ["computational", "computational"] } }, invalid],
+        [{ ...malformed, mathReview: { evidence: "ficha", methods: ["unknown"] } }, invalid],
+        [{ ...malformed, mathReview: { evidence: "ficha", methods: ["human"] } }, invalid],
+        [{ ...malformed, mathReview: { ...evidence, methods: ["ai_assisted"] } }, invalid],
+        [{ ...malformed, mathReview: { evidence: " ", methods: ["ai_assisted"] } }, invalid],
         [{ ...malformed, source: { kind: "authorial" } }, invalid],
         [{ ...malformed, source: { kind: "authorial", ...evidence } }, invalid],
         [{ ...malformed, alternatives: [malformed.alternatives[0]] }, invalid],
@@ -160,6 +166,34 @@ export async function testIngestion(admin, destination, editorDestination, route
         await first.query("ROLLBACK");
       }
       assert.ok(await absent(malformed));
+    });
+
+    await check("métodos sem revisão humana são rastreáveis e a decisão de aprovação continua restrita", async () => {
+      const automated = { evidence: "ficha-tecnica", methods: ["ai_assisted", "computational"] };
+      const reviewed = { ...fixture("revisao-sem-humano"), mathReview: automated };
+      const initial = await importDraft(first, reviewed);
+      assert.deepEqual((await admin.query(`
+        SELECT status, math_review_methods, math_review_evidence, math_reviewer_ref, math_reviewed_at
+        FROM question_catalog.question_versions WHERE id = $1`, [initial.version_id])).rows, [{
+        status: "draft", math_review_methods: automated.methods, math_review_evidence: automated.evidence,
+        math_reviewer_ref: null, math_reviewed_at: null,
+      }]);
+      await assert.rejects(importDraft(first, { ...reviewed, mathReview: { ...automated, methods: ["ai_assisted"] } }), conflict);
+      await assert.rejects(first.query("SELECT question_editorial.approve_version($1)", [initial.version_id]), { code: "42501" });
+      await editor.query("SELECT question_editorial.approve_version($1)", [initial.version_id]);
+      assert.equal(await status(initial.version_id), "approved");
+      assert.deepEqual(await importDraft(second, reviewed), { ...initial, result: "reused" });
+      await assert.rejects(admin.query(`
+        UPDATE question_catalog.question_versions SET math_review_methods = ARRAY['computational']
+        WHERE id = $1`, [initial.version_id]), { message: "version_frozen" });
+
+      const legacy = await importDraft(first, fixture("sem-evidencia"));
+      await admin.query(`
+        UPDATE question_catalog.question_versions SET math_review_evidence = NULL,
+          math_reviewer_ref = NULL, math_reviewed_at = NULL WHERE id = $1`, [legacy.version_id]);
+      await assert.rejects(editor.query("SELECT question_editorial.approve_version($1)", [legacy.version_id]),
+        { code: "23514", constraint: "question_versions_math_review_check" });
+      assert.equal(await status(legacy.version_id), "draft");
     });
 
     await check("rollback integral de questão, versão, fonte, alternativas, gabarito, apoio e figuras", async () => {
@@ -285,6 +319,66 @@ export async function testIngestion(admin, destination, editorDestination, route
     });
 
     if (route === "instalação limpa") {
+      await check("rota autorizada reprova divergências e recupera rollback, perda de resposta e conflito", async () => {
+        const { openAuthorizedImporter } = await import("../ingestion/database.mts");
+        const { runAuthorizedIngestion } = await import("../ingestion/persistent.mts");
+        const cluster = await scalar(admin, "SELECT system_identifier::text AS value FROM pg_catalog.pg_control_system()");
+        const target = { host: "127.0.0.1", port: 54323, database: destination.database, cluster, role: "ensinamath_ingest" };
+        const connect = (target) => openAuthorizedImporter(target, destination.password);
+        for (const change of [{ host: "127.0.0.2" }, { port: 54322 }, { database: "postgres" },
+          { database: target.database + "_rehearsal" }, { cluster: String(BigInt(cluster) + 1n) }, { role: "ensinamath_editor" }]) {
+          await assert.rejects(connect({ ...target, ...change }), { code: "invalid_destination" });
+        }
+        await admin.query("GRANT UPDATE (status) ON question_catalog.question_versions TO ensinamath_ingest");
+        try {
+          await assert.rejects(connect(target), { code: "invalid_destination" });
+        } finally {
+          await admin.query("REVOKE UPDATE (status) ON question_catalog.question_versions FROM ensinamath_ingest");
+        }
+        const batchId = "fixture-autorizada";
+        const folder = join(workspace, ".ingestion", batchId);
+        const items = join(folder, "items");
+        await mkdir(items, { recursive: true });
+        const item = reviewedFixture("rota-autorizada");
+        const hash = (value) => createHash("sha256").update(value).digest("hex");
+        const authorize = async (packageItem) => {
+          const body = JSON.stringify(packageItem);
+          const manifest = JSON.stringify({ version: 1, batch: batchId, items: [{ id: "one", packageSha256: hash(body) }] });
+          const authorization = JSON.stringify({ version: 1, batchId, manifestSha256: hash(manifest), count: 1, target });
+          await writeFile(join(items, "one.json"), body);
+          await writeFile(join(folder, "manifesto-pacotes.json"), manifest);
+          await writeFile(join(folder, "autorizacao-persistente.json"), authorization);
+          return { workspace, batchId, authorizationSha256: hash(authorization), connect };
+        };
+        const args = await authorize(item);
+        const run = async (wrap) => {
+          const [receipt] = await runAuthorizedIngestion({ ...args, connect: async (target) => {
+            const session = await connect(target);
+            return { ...session, importDraft: wrap(session.importDraft) };
+          } });
+          return receipt;
+        };
+        const rolledBack = await run((apply) => (payload, ...rest) =>
+          apply({ ...payload, solution: [{ kind: "table", headers: ["A", "B"], rows: [["1"]] }] }, ...rest));
+        assert.equal(rolledBack.error, "database_error");
+        assert(await absent(item.occurrence));
+        let committed;
+        const interrupted = await run((apply) => async (...params) => {
+          committed = await apply(...params);
+          throw new Error("resposta perdida depois do COMMIT");
+        });
+        assert.equal(interrupted.error, "database_error");
+        assert.equal(committed.result, "inserted");
+        const [reused] = await runAuthorizedIngestion(args);
+        assert.equal(reused.result, "reused");
+        assert.equal(reused.versionId, committed.versionId);
+        assert.equal(await status(reused.versionId), "draft");
+        const changed = await authorize({ ...item, solution: block("Outra resolução") });
+        const [collision] = await runAuthorizedIngestion(changed);
+        assert.equal(collision.error, "import_conflict");
+        assert.deepEqual(JSON.parse(await readFile(join(folder, "receipts-persistentes", "one.json"), "utf8")), collision);
+      });
+
       await check("PDF sintético passa pela revisão e chega ao banco exclusivamente como rascunho", async () => {
         const { openLocalImporter } = await import("../ingestion/database.mts");
         const { runBatch } = await import("../ingestion/batch.mts");

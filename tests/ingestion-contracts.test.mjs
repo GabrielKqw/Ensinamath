@@ -89,6 +89,33 @@ test("invalid alternatives, LaTeX, table shape and image references fail closed"
   ]) reject(parseReviewedItem, { ...item, statement: [block] });
 });
 
+test("math review records the methods used and requires human identity only for human review", () => {
+  const item = reviewedFixture();
+  const automated = { evidence: "ficha-tecnica", methods: ["ai_assisted", "computational"] };
+  for (const mathReview of [
+    automated,
+    { ...automated, methods: ["computational"] },
+    { ...automated, methods: ["ai_assisted"] },
+    { ...item.mathReview, methods: ["human"] },
+    { ...item.mathReview, methods: ["human", "computational"] },
+  ]) {
+    const payload = toImportPayload(parseReviewedItem({ ...item, mathReview }));
+    assert.deepEqual(payload.mathReview.methods, mathReview.methods);
+    assert.equal(Object.hasOwn(payload.mathReview, "reviewer"), mathReview.methods.includes("human"));
+    assert.equal(Object.hasOwn(payload.mathReview, "reviewedAt"), mathReview.methods.includes("human"));
+  }
+  for (const mathReview of [
+    { ...automated, methods: [] },
+    { ...automated, methods: ["ai_assisted", "ai_assisted"] },
+    { ...automated, methods: ["other"] },
+    { ...automated, methods: ["human"] },
+    { ...automated, evidence: " " },
+    { ...automated, reviewer: item.mathReview.reviewer },
+    { ...automated, reviewedAt: item.mathReview.reviewedAt },
+    { ...item.mathReview, methods: ["human"], reviewedAt: "2026-02-30T10:00:00Z" },
+  ]) reject(parseReviewedItem, { ...item, mathReview });
+});
+
 test("resources use canonical local paths and enforce their presentation scope", () => {
   const item = reviewedFixture();
   const id = "44444444-4444-4444-4444-444444444444";

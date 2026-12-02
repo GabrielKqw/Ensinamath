@@ -22,9 +22,9 @@ As entregas seguem a [especificação de produto](specification.md). Os itens li
 - Políticas de segurança concluídas na tarefa 4.4, com a [auditoria integrada 4.4B.3 aprovada](../architecture/question-bank.md#auditoria-integrada-de-segurança-44b3).
 - Camada de acesso a dados concluída na tarefa 4.5, com a [auditoria integrada 4.5E aprovada](../architecture/question-bank.md#contratos-para-a-integração-45).
 - Políticas editoriais consolidadas na 4.6F, incluindo procedência, taxonomia, dificuldade, duplicidade e revisão. [Guia editorial](../editorial/README.md)
-- Pipeline de importação com revisão, verificação de procedência e autorização e piloto de 30 questões na 4.7. [Preparação do piloto](../editorial/README.md#preparação-da-47-e-piloto-de-30-questões)
-- Calendário oficial pela data de Brasília, com composição completa e preferência por diversidade temática diária e equilíbrio ao longo das datas.
-- Integração do calendário e do banco com o desafio.
+- **4.7 concluída.** O acervo inicial tem 300 questões autorais aprovadas no catálogo local, com 100 por dificuldade. As 111 candidatas elegíveis excedentes ficam em reserva para expansão. [Encerramento da ingestão autoral](../development/ingestion.md#encerramento-da-47)
+- **4.8 · Calendário oficial.** Planejar a distribuição das questões por data de Brasília, com composição completa e equilíbrio temático. Considerar raízes canônicas, pares de equivalência matemática e a separação de 100 dias.
+- **4.9 · Integração com o desafio.** Vincular o calendário e o banco ao fluxo diário. Disponibilizar os recursos visuais autorizados por meio controlado, com os créditos devidos e proteção dos caminhos privados e das credenciais.
 - Revisão integrada.
 
 ## Sprint 05 — Experiência e desempenho
