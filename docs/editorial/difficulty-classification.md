@@ -40,10 +40,10 @@ Os exemplos são autorais. As notas aparecem na ordem D1, D2, D3, D4 e D5.
 
 ## Processo de classificação
 
-1. A IA resolve e classifica todas as questões. Registre na ficha editorial a resolução, o gabarito obtido, as notas justificadas por dimensão, a pontuação e o nível resultante.
+1. A IA resolve e classifica as questões que chegam a essa etapa com base verificada para o tratamento do conteúdo. Registre na ficha editorial a resolução, o gabarito obtido, as notas justificadas por dimensão, a pontuação e o nível resultante.
 2. Consulte o gabarito oficial e as estatísticas por item quando disponíveis. Use parâmetros da Teoria de Resposta ao Item (TRI), especialmente o parâmetro B, e taxas de acerto como evidências complementares. Registre a fonte, a escala e a população de referência conforme os dados publicados. Interprete B na escala de proficiência da calibração original e a taxa de acerto no grupo avaliado. Evite comparações diretas entre escalas ou populações sem base para fazê-las. Registre lacunas sem inventar gabaritos, parâmetros ou taxas.
 3. Permita exceções fundamentadas à rubrica. Preserve o nível obtido pela pontuação e registre o nível adotado, a evidência e o motivo da exceção. Uma divergência entre o nível da rubrica e uma estatística merece análise do contexto antes de justificar uma exceção.
-4. Encaminhe para revisão humana questões com divergências matemáticas não resolvidas, ambiguidades ou outros problemas materiais. A publicação fica pendente até a resolução do problema. Procedência ou autorização de uso incerta bloqueia a publicação. A revisão humana da classificação por amostragem é opcional. A autorização de publicação permanece sob responsabilidade do editor e segue o [fluxo de aprovação editorial](../architecture/question-bank.md#imutabilidade-editorial).
+4. Encaminhe para revisão humana questões com divergências matemáticas não resolvidas, ambiguidades ou outros problemas materiais. A aprovação fica pendente até a resolução do problema. A revisão humana da classificação por amostragem é opcional. O editor confirma a elegibilidade segundo a [política de procedência e autorização](question-provenance.md#triagem-e-aprovação) antes da aprovação da versão.
 
 ## Calibração e versionamento
 
