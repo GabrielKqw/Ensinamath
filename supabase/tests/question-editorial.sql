@@ -32,7 +32,7 @@ SELECT throws_ok($$UPDATE question_catalog.question_versions SET status = 'draft
 
 SELECT throws_ok($$INSERT INTO question_catalog.question_versions SELECT md5('direct')::uuid, question_id, 2, difficulty, subject, subtopic,
   statement, content_format, supporting_text_id, 'approved', now(), math_reviewer_ref,
-  math_reviewed_at, math_review_evidence, NULL, NULL FROM question_catalog.question_versions WHERE id = md5('version-1')::uuid$$,
+  math_reviewed_at, math_review_evidence, NULL, NULL, primary_subtopic_id FROM question_catalog.question_versions WHERE id = md5('version-1')::uuid$$,
   '23514', 'version_starts_as_draft', 'bloqueia inserção direta de versão aprovada');
 
 SELECT throws_ok($$INSERT INTO challenge_admin.daily_challenges (id, challenge_date, status, published_at)
@@ -151,7 +151,7 @@ SELECT throws_ok($$UPDATE question_editorial.question_sources SET permission_sta
 
 SELECT lives_ok($$INSERT INTO question_catalog.question_versions
   SELECT md5('version-11')::uuid, question_id, 2, difficulty, subject, subtopic, statement, content_format,
-  supporting_text_id, 'draft', now(), math_reviewer_ref, math_reviewed_at, math_review_evidence, NULL, NULL
+  supporting_text_id, 'draft', now(), math_reviewer_ref, math_reviewed_at, math_review_evidence, NULL, NULL, primary_subtopic_id
   FROM question_catalog.question_versions WHERE id = md5('version-1')::uuid$$, 'cria nova revisão preservando a versão histórica');
 
 SELECT throws_ok($$UPDATE question_catalog.question_alternatives SET version_id = md5('version-11')::uuid WHERE version_id = md5('version-1')::uuid AND position = 2$$,

@@ -1,6 +1,6 @@
 BEGIN;
 SET LOCAL search_path = tap, pg_catalog, pg_temp;
-SELECT plan(159);
+SELECT plan(171);
 
 SELECT has_table('question_catalog', 'questions', 'existe questions');
 SELECT has_table('question_catalog', 'question_versions', 'existe question_versions');
@@ -12,13 +12,16 @@ SELECT has_table('question_editorial', 'content_assets', 'existe content_assets'
 SELECT has_table('question_editorial', 'question_duplicate_candidates', 'existe question_duplicate_candidates');
 SELECT has_table('challenge_admin', 'daily_challenges', 'existe daily_challenges');
 SELECT has_table('challenge_admin', 'daily_challenge_items', 'existe daily_challenge_items');
+SELECT has_table('question_catalog', 'subjects', 'existe subjects');
+SELECT has_table('question_catalog', 'subtopics', 'existe subtopics');
+SELECT has_table('question_editorial', 'question_version_secondary_topics', 'existe question_version_secondary_topics');
 
 CREATE TEMP TABLE expected_question_tables (schema_name text, table_name text, columns text, pk text);
 INSERT INTO pg_temp.expected_question_tables VALUES
   ('question_catalog', 'questions',
     'id:text canonical_question_id:text? ingest_key:text? created_at:timestamptz', 'id'),
   ('question_catalog', 'question_versions',
-    'id:uuid question_id:text version_no:integer difficulty:text subject:text subtopic:text statement:jsonb content_format:smallint supporting_text_id:uuid? status:text created_at:timestamptz math_reviewer_ref:text? math_reviewed_at:timestamptz? math_review_evidence:text? withdrawn_at:timestamptz? withdrawal_reason:text?', 'id'),
+    'id:uuid question_id:text version_no:integer difficulty:text subject:text subtopic:text statement:jsonb content_format:smallint supporting_text_id:uuid? status:text created_at:timestamptz math_reviewer_ref:text? math_reviewed_at:timestamptz? math_review_evidence:text? withdrawn_at:timestamptz? withdrawal_reason:text? primary_subtopic_id:text', 'id'),
   ('question_catalog', 'question_alternatives',
     'version_id:uuid id:text position:smallint content:jsonb', 'version_id,id'),
   ('question_grading', 'question_answers',
@@ -34,7 +37,10 @@ INSERT INTO pg_temp.expected_question_tables VALUES
   ('challenge_admin', 'daily_challenges',
     'id:uuid challenge_date:date status:text created_at:timestamptz published_at:timestamptz? withdrawn_at:timestamptz? withdrawal_reason:text?', 'id'),
   ('challenge_admin', 'daily_challenge_items',
-    'id:uuid challenge_id:uuid version_id:uuid question_id:text difficulty:text', 'id');
+    'id:uuid challenge_id:uuid version_id:uuid question_id:text difficulty:text', 'id'),
+  ('question_catalog', 'subjects', 'id:text label:text deactivated_at:timestamptz?', 'id'),
+  ('question_catalog', 'subtopics', 'id:text subject_id:text label:text deactivated_at:timestamptz?', 'id'),
+  ('question_editorial', 'question_version_secondary_topics', 'version_id:uuid subtopic_id:text position:smallint', 'version_id,subtopic_id');
 
 SELECT is((
   SELECT string_agg(a.attname || ':' ||
@@ -56,7 +62,7 @@ SELECT is((
   JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
   WHERE c.relkind IN ('r', 'p')
     AND n.nspname IN (SELECT schema_name FROM pg_temp.expected_question_tables)
-), 10, 'os quatro schemas contêm exatamente as dez tabelas');
+), 13, 'os quatro schemas contêm exatamente treze tabelas');
 
 SELECT ok(NOT EXISTS (
   SELECT 1 FROM pg_catalog.pg_namespace AS n
@@ -75,7 +81,11 @@ SELECT ok(NOT EXISTS (
 
 SELECT is_empty(format('SELECT 1 FROM %I.%I LIMIT 1', e.schema_name, e.table_name),
   'migração não insere dados em ' || e.table_name)
-FROM pg_temp.expected_question_tables AS e ORDER BY e.table_name;
+FROM pg_temp.expected_question_tables AS e WHERE e.table_name NOT IN ('subjects', 'subtopics') ORDER BY e.table_name;
+SELECT is((SELECT count(*)::integer FROM question_catalog.subjects WHERE deactivated_at IS NULL),
+  17, 'migração carrega os assuntos ativos');
+SELECT is((SELECT count(*)::integer FROM question_catalog.subtopics WHERE deactivated_at IS NULL),
+  111, 'migração carrega os subassuntos ativos');
 
 CREATE FUNCTION pg_temp.rejects(command text, expected_state text, expected_object text, description text)
 RETURNS text LANGUAGE plpgsql AS $$
@@ -111,14 +121,14 @@ SELECT lives_ok($$
     VALUES ('00000000-0000-0000-0000-000000000001', 'presentation', 'local', 'figura.png', 'image/png',
       1, 1, decode(repeat('ab', 32), 'hex'), 'Interna', 'permitted', 'Ficha');
   INSERT INTO question_catalog.question_versions
-    (id, question_id, version_no, difficulty, subject, subtopic, statement, content_format, status, created_at)
+    (id, question_id, version_no, difficulty, subject, subtopic, statement, content_format, status, created_at, primary_subtopic_id)
     VALUES
-      ('00000000-0000-0000-0000-000000000001', 'Z', 1, 'easy', 'Tema', 'Subtema',
-        '[{"kind":"text","text":"Primeiro"},{"kind":"math","latex":"2"}]', 1, 'draft', now()),
+      ('00000000-0000-0000-0000-000000000001', 'Z', 1, 'easy', 'Geometria plana', 'Áreas e perímetros',
+        '[{"kind":"text","text":"Primeiro"},{"kind":"math","latex":"2"}]', 1, 'draft', now(), 'areas_and_perimeters'),
       ('00000000-0000-0000-0000-000000000002', 'Z', 2, 'medium', 'Tema', 'Subtema',
-        '[{"kind":"text","text":"Revisão"}]', 1, 'draft', now()),
+        '[{"kind":"text","text":"Revisão"}]', 1, 'draft', now(), 'areas_and_perimeters'),
       ('00000000-0000-0000-0000-000000000003', 'a', 1, 'easy', 'Tema', 'Subtema',
-        '[{"kind":"text","text":"Enunciado"}]', 1, 'draft', now());
+        '[{"kind":"text","text":"Enunciado"}]', 1, 'draft', now(), 'areas_and_perimeters');
   UPDATE question_catalog.question_versions SET supporting_text_id = '00000000-0000-0000-0000-000000000001'
     WHERE id = '00000000-0000-0000-0000-000000000001';
   INSERT INTO question_catalog.question_alternatives (version_id, id, position, content) VALUES
@@ -167,6 +177,7 @@ FROM (VALUES
 SELECT is((SELECT pg_get_expr(i.indpred, i.indrelid) FROM pg_catalog.pg_index AS i
   WHERE i.indexrelid = 'question_editorial.question_duplicate_candidates_pending_idx'::regclass),
   '(status = ''pending''::text)', 'índice parcial restrito às triagens pendentes');
+
 
 SELECT pg_temp.rejects($$UPDATE question_catalog.questions SET id = E' \t' WHERE id = 'b'$$,
   '23514', 'questions_id_check', 'rejeita ID de questão em branco');
@@ -242,8 +253,8 @@ SELECT pg_temp.rejects($$DELETE FROM question_editorial.supporting_texts WHERE i
   '23503', 'question_versions_supporting_text_id_fkey', 'protege o apoio referenciado pela versão');
 
 SELECT pg_temp.rejects($$INSERT INTO question_catalog.questions (id) VALUES ('dependencia');
-  INSERT INTO question_catalog.question_versions (id, question_id, version_no, difficulty, subject, subtopic, statement, content_format, status)
-  VALUES ('00000000-0000-0000-0000-000000000009', 'dependencia', 1, 'hard', 'Tema', 'Subtema', '[{}]', 1, 'draft');
+  INSERT INTO question_catalog.question_versions (id, question_id, version_no, difficulty, subject, subtopic, statement, content_format, status, primary_subtopic_id)
+  VALUES ('00000000-0000-0000-0000-000000000009', 'dependencia', 1, 'hard', 'Tema', 'Subtema', '[{}]', 1, 'draft', 'areas_and_perimeters');
   DELETE FROM question_catalog.questions WHERE id = 'dependencia'$$,
   '23503', 'question_versions_question_id_fkey', 'protege a questão referenciada pela versão');
 

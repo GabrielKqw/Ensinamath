@@ -8,11 +8,6 @@ import { editorialEntries, questionBankData, questionBankDefinitions, questionBa
 
 const migrationsPath = join(import.meta.dirname, "../../supabase/migrations");
 const suitesPath = join(import.meta.dirname, "../../supabase/tests");
-// Definitions created or replaced by migrations applied after the operational access migration.
-const postOperationalChanges = new Set([
-  "index:question_duplicate_candidates_pending_idx",
-  "routine:question_editorial.validate_content(jsonb,boolean)",
-]);
 
 export function verifyTap(output, planned) {
   const lines = output.split(/\r?\n/);
@@ -51,20 +46,39 @@ export async function testMigrationsAndTap({ run, admin, workdir, cli, assertTar
   const history = async (client = admin) => (await client.query("SELECT to_regclass('supabase_migrations.schema_migrations') AS ledger"))
     .rows[0].ledger ? (await historyRows(client)).map(({ version, name }) => `${version}_${name}.sql`) : [];
   const definitive = readdirSync(migrationsPath).filter((file) => file.endsWith(".sql")).sort();
-  requireLocal(definitive.length > 0 && definitive.every((file) => /^\d{14}_[a-z0-9_]+\.sql$/.test(file)),
+  requireLocal(definitive.length === 12 && definitive.every((file) => /^\d{14}_[a-z0-9_]+\.sql$/.test(file)),
     "Os arquivos de migração definitivos estão ausentes ou têm nomes inválidos.");
   const legacy = definitive.slice(0, 5);
   const ownership = definitive[5];
   const operational = definitive[6];
+  const taxonomy = "20261201120200_question_taxonomy_structure.sql";
+  const activation = "20261201120300_activate_question_taxonomy.sql";
   requireLocal(ownership?.endsWith("_question_bank_ownership.sql"), "Migração de ownership ausente.");
   requireLocal(operational?.endsWith("_question_bank_operational_access.sql"), "Migração operacional ausente.");
+  requireLocal(definitive[10] === taxonomy, "Migração estrutural da taxonomia ausente.");
+  requireLocal(definitive[11] === activation, "Migração de ativação da taxonomia ausente.");
+  const vocabulary = JSON.parse(readFileSync(join(import.meta.dirname, "../../docs/editorial/mathematical-taxonomy-v1.0.json"), "utf8"));
+  const seed = readFileSync(join(migrationsPath, activation), "utf8").match(/DO \$seed_taxonomy\$[\s\S]+?\$seed_taxonomy\$;/)?.[0];
+  requireLocal(seed, "Bloco versionado de carga ausente.");
+  const map = readFileSync(join(import.meta.dirname, "taxonomy-legacy-map.sql"), "utf8");
+  const backfill = readFileSync(join(import.meta.dirname, "../../supabase/maintenance/taxonomy-legacy-backfill.sql"), "utf8");
+  const byId = (left, right) => Buffer.compare(Buffer.from(left.id), Buffer.from(right.id));
+  const verifyVocabulary = async (client) => {
+    const subjects = vocabulary.map(({ id, label }) => ({ id, label, deactivated_at: null })).sort(byId);
+    const subtopics = vocabulary.flatMap((subject) => subject.subtopics.map(({ id, label }) =>
+      ({ id, label, subject_id: subject.id, deactivated_at: null }))).sort(byId);
+    assert.equal(subjects.length, 17);
+    assert.equal(subtopics.length, 111);
+    assert.deepEqual((await client.query('SELECT * FROM question_catalog.subjects ORDER BY id COLLATE "C"')).rows, subjects);
+    assert.deepEqual((await client.query('SELECT * FROM question_catalog.subtopics ORDER BY id COLLATE "C"')).rows, subtopics);
+  };
   const migrator = logins[0];
   const restrictedRemote = (database) =>
     `--remote=postgresql://${migrator.user}:${migrator.password}@${migrator.host}:${migrator.port}/${database}`;
   const restricted = restrictedRemote(migrator.database);
-  const applyOperational = async (client) => {
+  const applyOperational = async (client, files = definitive.slice(6)) => {
     const destination = restrictedRemote(client.database);
-    for (const file of definitive.slice(6)) {
+    for (const file of files) {
       const previous = await historyRows(client);
       copy(file);
       const plan = await target(["db", "push", "--skip-vault", "--dry-run"], "dry-run operacional restrito", destination);
@@ -117,8 +131,8 @@ export async function testMigrationsAndTap({ run, admin, workdir, cli, assertTar
     `);
     const before = await questionBankData(upgrade);
     const definitions = await questionBankDefinitions(upgrade);
-    requireLocal(before.length === 10 && before.some(([, entries]) => entries.length > 0),
-      "Os dados sintéticos legados não foram preparados.");
+    assert.equal(before.length, 10);
+    assert.equal(before.reduce((count, [, records]) => count + records.length, 0), 80);
     copy(ownership);
     const plan = await target(["db", "push", "--skip-vault", "--dry-run"], "dry-run da atualização", upgradeRemote);
     requireLocal(plan.includes(ownership) && legacy.every((file) => !plan.includes(file)),
@@ -129,9 +143,28 @@ export async function testMigrationsAndTap({ run, admin, workdir, cli, assertTar
     assert.deepEqual(await questionBankData(upgrade), before);
     assert.deepEqual(await questionBankDefinitions(upgrade), definitions);
     const closedInventory = await questionBankInventory(upgrade);
-    await applyOperational(upgrade);
-    unlinkSync(join(path, operational));
+    await applyOperational(upgrade, definitive.slice(6, 8));
     assert.deepEqual(await questionBankData(upgrade), before);
+    const operationalDefinitions = await questionBankDefinitions(upgrade);
+    const unchangedDefinitions = operationalDefinitions.filter(({ relation, name }) => relation !== "challenge_access" &&
+      name !== "question_editorial.check_duplicate_confirmation()").map((definition) =>
+      editorialEntries.some((signature) => signature.replaceAll(", ", ",") === definition.name)
+        ? { ...definition, definition: definition.definition.replace(/\s+SECURITY DEFINER\b/, "") }
+        : definition);
+    const expectedDefinitions = definitions.filter(({ name }) => name !== "question_editorial.check_duplicate_confirmation()");
+    const changedDefinition = expectedDefinitions.find((entry, index) =>
+      JSON.stringify(entry) !== JSON.stringify(unchangedDefinitions[index]));
+    requireLocal(!changedDefinition && unchangedDefinitions.length === expectedDefinitions.length,
+      `Definição anterior divergiu: ${changedDefinition?.name ?? "quantidade"}.`);
+    await applyOperational(upgrade, definitive.slice(8, 10));
+    assert.deepEqual(await questionBankData(upgrade), before);
+    const contentDefinitions = await questionBankDefinitions(upgrade);
+    const changedByContentMigrations = ({ kind, name }) =>
+      (kind === "index" && name === "question_duplicate_candidates_pending_idx") ||
+      (kind === "routine" && name === "question_editorial.validate_content(jsonb,boolean)");
+    assert.deepEqual(contentDefinitions.filter((definition) => !changedByContentMigrations(definition)),
+      operationalDefinitions.filter((definition) => !changedByContentMigrations(definition)));
+    assert.equal(contentDefinitions.filter(changedByContentMigrations).length, 2);
     // The legacy approved version stays intact, but the aligned validator blocks scheduling it.
     await upgrade.query("BEGIN");
     try {
@@ -142,19 +175,111 @@ export async function testMigrationsAndTap({ run, admin, workdir, cli, assertTar
     } finally {
       await upgrade.query("ROLLBACK");
     }
+    const retainedHistory = await historyRows(upgrade);
+    await applyOperational(upgrade, [taxonomy]);
+    assert.deepEqual((await historyRows(upgrade)).slice(0, -1), retainedHistory);
     upgradedDefinitions = await questionBankDefinitions(upgrade);
-    const unchangedDefinitions = upgradedDefinitions.filter(({ kind, relation, name }) => relation !== "challenge_access" &&
-      name !== "question_editorial.check_duplicate_confirmation()" &&
-      !postOperationalChanges.has(`${kind}:${name}`)).map((definition) =>
-      editorialEntries.some((signature) => signature.replaceAll(", ", ",") === definition.name)
-        ? { ...definition, definition: definition.definition.replace(/\s+SECURITY DEFINER\b/, "") }
-        : definition);
-    const expectedDefinitions = definitions.filter(({ kind, name }) => name !== "question_editorial.check_duplicate_confirmation()" &&
-      !postOperationalChanges.has(`${kind}:${name}`));
-    const changedDefinition = expectedDefinitions.find((entry, index) =>
-      JSON.stringify(entry) !== JSON.stringify(unchangedDefinitions[index]));
-    requireLocal(!changedDefinition && unchangedDefinitions.length === expectedDefinitions.length,
-      `Definição anterior divergiu: ${changedDefinition?.name ?? "quantidade"}.`);
+    const definitionKey = ({ kind, relation, name }) => JSON.stringify([kind, relation, name]);
+    const existingKeys = new Set(contentDefinitions.map(definitionKey));
+    assert.deepEqual(upgradedDefinitions.filter((definition) => existingKeys.has(definitionKey(definition))), contentDefinitions);
+    const beforeActivation = await questionBankData(upgrade);
+    const structuralDefinitions = upgradedDefinitions;
+    const beforeActivationHistory = await historyRows(upgrade);
+    const versionGuards = async () => (await upgrade.query(`SELECT tgname, tgenabled FROM pg_catalog.pg_trigger
+      WHERE tgrelid = 'question_catalog.question_versions'::regclass ORDER BY tgname`)).rows;
+    const expectedGuards = await versionGuards();
+    assert.ok(expectedGuards.some(({ tgname, tgenabled }) => tgname === "zz_version_guard" && tgenabled === "O"));
+    const checkMaintenanceState = async () => {
+      assert.deepEqual(await versionGuards(), expectedGuards);
+      assert.equal((await upgrade.query("SELECT to_regclass('pg_temp.legacy_taxonomy_map') AS map")).rows[0].map, null);
+      assert.deepEqual(await historyRows(upgrade), beforeActivationHistory);
+    };
+    copy(activation);
+    await assertTarget();
+    const unmapped = cli(["db", "push", "--skip-vault", restrictedRemote(upgrade.database)]);
+    const failure = (unmapped.stderr + unmapped.stdout).match(/ERROR: [^\r\n]*\(SQLSTATE [0-9A-Z]{5}\)/)?.[0];
+    requireLocal(unmapped.status > 0 && /taxonomy_legacy_mapping_required/.test(unmapped.stdout + unmapped.stderr),
+      `Resultado inesperado ao ativar sem mapa (saída ${unmapped.status ?? "indisponível"}${failure ? `, ${failure}` : ""}).`);
+    assert.deepEqual(await historyRows(upgrade), beforeActivationHistory);
+    assert.deepEqual(await questionBankData(upgrade), beforeActivation);
+    const beginMaintenance = (adjustMap = "") => upgrade.query(`BEGIN ISOLATION LEVEL READ COMMITTED;
+      ${map}\n${adjustMap}
+      GRANT SELECT ON pg_temp.legacy_taxonomy_map TO ensinamath_owner;
+      SET LOCAL ROLE ensinamath_owner;
+      ${seed}`);
+    const maintain = async (adjustMap = "", afterBackfill = "") => {
+      await beginMaintenance(adjustMap);
+      await upgrade.query(backfill);
+      if (afterBackfill) await upgrade.query(afterBackfill);
+      await upgrade.query("COMMIT");
+    };
+    for (const [adjustment, rejection, afterBackfill] of [
+      ["DELETE FROM pg_temp.legacy_taxonomy_map WHERE version_id = md5('version-9')::uuid;", { message: "taxonomy_legacy_mapping_mismatch" }],
+      ["INSERT INTO pg_temp.legacy_taxonomy_map VALUES (md5('version-unknown')::uuid, 'Tema', 'Subtema', 'triangles');", { message: "taxonomy_legacy_mapping_mismatch" }],
+      ["INSERT INTO pg_temp.legacy_taxonomy_map SELECT * FROM pg_temp.legacy_taxonomy_map LIMIT 1;", { code: "23505" }],
+      [`ALTER TABLE pg_temp.legacy_taxonomy_map DROP CONSTRAINT legacy_taxonomy_map_pkey;
+        INSERT INTO pg_temp.legacy_taxonomy_map VALUES (md5('version-9')::uuid, 'Tema', 'Subtema', 'triangles');`,
+        { code: "23514", message: "taxonomy_legacy_duplicate_version" }],
+      ["UPDATE pg_temp.legacy_taxonomy_map SET expected_subtopic = 'Rótulo incorreto' WHERE version_id = md5('version-9')::uuid;", { message: "taxonomy_legacy_mapping_mismatch" }],
+      ["UPDATE pg_temp.legacy_taxonomy_map SET subtopic_id = 'test_unknown' WHERE version_id = md5('version-9')::uuid;", { code: "23503" }],
+      ["", { code: "22012" }, "SELECT 1 / 0;"],
+    ]) {
+      await assert.rejects(maintain(adjustment, afterBackfill), rejection);
+      await upgrade.query("ROLLBACK");
+      assert.deepEqual(await questionBankData(upgrade), beforeActivation);
+      assert.deepEqual(await questionBankDefinitions(upgrade), structuralDefinitions);
+      await checkMaintenanceState();
+    }
+    await beginMaintenance("DELETE FROM pg_temp.legacy_taxonomy_map WHERE version_id = md5('version-9')::uuid;");
+    try {
+      await upgrade.query(`UPDATE question_catalog.question_versions SET primary_subtopic_id = 'triangles'
+        WHERE id = md5('version-9')::uuid;
+        SELECT question_editorial.withdraw_version(md5('version-8')::uuid, 'Retirada de teste')`);
+      const sample = async () => (await upgrade.query(`SELECT to_jsonb(v) AS version
+        FROM question_catalog.question_versions v WHERE question_id IN ('editorial-8', 'editorial-9')
+        ORDER BY question_id`)).rows.map(({ version }) => version);
+      const [withdrawn, alreadyClassified] = await sample();
+      assert.equal(withdrawn.status, "withdrawn");
+      assert.equal(withdrawn.primary_subtopic_id, null);
+      assert.equal(alreadyClassified.primary_subtopic_id, "triangles");
+      await upgrade.query(backfill);
+      assert.deepEqual(await sample(), [{ ...withdrawn, primary_subtopic_id: "areas_and_perimeters" }, alreadyClassified]);
+    } finally {
+      await upgrade.query("ROLLBACK");
+    }
+    assert.deepEqual(await questionBankData(upgrade), beforeActivation);
+    await checkMaintenanceState();
+    await maintain();
+    await checkMaintenanceState();
+    const mapped = await questionBankData(upgrade);
+    await assert.rejects(maintain("UPDATE pg_temp.legacy_taxonomy_map SET subtopic_id = 'triangles';"),
+      { message: "taxonomy_legacy_mapping_mismatch" });
+    await upgrade.query("ROLLBACK");
+    assert.deepEqual(await questionBankData(upgrade), mapped);
+    await checkMaintenanceState();
+    await applyOperational(upgrade, [activation]);
+    assert.deepEqual(await history(upgrade), definitive);
+    await verifyVocabulary(upgrade);
+    upgradedDefinitions = await questionBankDefinitions(upgrade);
+    const taxonomyGuard = ({ name }) => name === "question_editorial.guard_primary_taxonomy()";
+    assert.deepEqual(upgradedDefinitions.filter((definition) => !taxonomyGuard(definition)),
+      structuralDefinitions.filter((definition) => !taxonomyGuard(definition)));
+    const dataWithTaxonomy = new Map(await questionBankData(upgrade));
+    for (const [table, records] of before) {
+      const updated = dataWithTaxonomy.get(table);
+      if (table === "question_catalog.question_versions") {
+        assert.deepEqual(updated.map(({ row }) => {
+          const { primary_subtopic_id, ...legacyVersion } = JSON.parse(row);
+          assert.equal(primary_subtopic_id, "areas_and_perimeters");
+          return legacyVersion;
+        }), records.map(({ row }) => JSON.parse(row)));
+      } else {
+        assert.deepEqual(updated, records);
+      }
+      dataWithTaxonomy.delete(table);
+    }
+    assert.deepEqual(dataWithTaxonomy.get("question_editorial.question_version_secondary_topics"), []);
+    console.log("Taxonomia: catálogo idêntico ao JSON, seis mapas rejeitados, falha após preenchimento revertida, reclassificação recusada e dez versões preenchidas.");
     upgradedInventory = await questionBankInventory(upgrade);
     assert.deepEqual(upgradedInventory.defaults, closedInventory.defaults);
     assert.deepEqual(upgradedInventory.memberships, closedInventory.memberships);
@@ -164,7 +289,16 @@ export async function testMigrationsAndTap({ run, admin, workdir, cli, assertTar
     await testQuestionBankPrivileges(upgrade, destinations, upgradedInventory, "atualização");
     await upgrade.query("BEGIN; SET LOCAL ROLE ensinamath_owner");
     try {
-      await upgrade.query("SELECT question_editorial.approve_version(md5('version-1')::uuid)");
+      await assert.rejects(upgrade.query(`UPDATE question_catalog.question_versions SET primary_subtopic_id = 'triangles'
+        WHERE id = md5('version-4')::uuid`), { message: "version_frozen" });
+    } finally {
+      await upgrade.query("ROLLBACK");
+    }
+    await upgrade.query("BEGIN; SET LOCAL ROLE ensinamath_owner");
+    try {
+      await upgrade.query(`UPDATE question_catalog.question_versions SET subject = 'Geometria plana', subtopic = 'Áreas e perímetros'
+        WHERE id = md5('version-1')::uuid;
+        SELECT question_editorial.approve_version(md5('version-1')::uuid)`);
       assert.equal((await upgrade.query("SELECT status FROM question_catalog.question_versions WHERE id = md5('version-1')::uuid"))
         .rows[0].status, "approved");
     } finally {
@@ -204,6 +338,7 @@ export async function testMigrationsAndTap({ run, admin, workdir, cli, assertTar
   await target(["db", "push", "--skip-vault"], "db push das seis migrações iniciais");
   assert.deepEqual(await history(), [...legacy, ownership]);
   await applyOperational(admin);
+  await verifyVocabulary(admin);
   writeFileSync(join(path, fixture), fixtureSource, { flag: "wx" });
   await target(["db", "push", "--skip-vault"], "db push da migração sintética de driver");
   const historyMatches = async () => (await history()).join() === files.join();
@@ -323,10 +458,12 @@ export async function testMigrationsAndTap({ run, admin, workdir, cli, assertTar
   const editorialFixtures = "BEGIN;\n" + readFileSync(join(import.meta.dirname, "editorial-fixtures.sql"), "utf8");
   for (const [label, sql, count] of [
     ["infraestrutura", suite, 12],
-    ["schema do banco de questões", readFileSync(join(suitesPath, "question-bank.sql"), "utf8"), 159],
+    ["schema do banco de questões", readFileSync(join(suitesPath, "question-bank.sql"), "utf8"), 171],
     ["integridade editorial", editorialFixtures +
       readFileSync(join(suitesPath, "question-editorial.sql"), "utf8"), 105],
     ["auditoria editorial", editorialFixtures + readFileSync(join(suitesPath, "question-audit.sql"), "utf8"), 43],
+    ["taxonomia", editorialFixtures + readFileSync(join(import.meta.dirname, "taxonomy-fixtures.sql"), "utf8") +
+      readFileSync(join(suitesPath, "question-taxonomy.sql"), "utf8"), 41],
   ]) {
     await assertTarget();
     const { status, output } = psql(sql);

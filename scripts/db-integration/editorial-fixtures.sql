@@ -19,14 +19,27 @@ VALUES (md5('support')::uuid,
   jsonb_build_array(jsonb_build_object('kind', 'image', 'assetId', md5('asset-1')::uuid, 'alt', 'Diagrama')),
   1, 'Interna', 'permitted', 'Ficha', 'Revisor', now());
 
+-- The upgrade seeds the pre-taxonomy row type and preserves its legacy labels.
+WITH taxonomy AS (
+  SELECT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_attribute WHERE attrelid = 'question_catalog.question_versions'::regclass
+      AND attname = 'primary_subtopic_id' AND attnotnull
+  ) AS active
+)
 INSERT INTO question_catalog.question_versions
-  (id, question_id, version_no, difficulty, subject, subtopic, statement, content_format, supporting_text_id,
-   status, math_reviewer_ref, math_reviewed_at, math_review_evidence)
-SELECT md5('version-' || n)::uuid, 'editorial-' || n, 1,
-  (ARRAY['easy', 'medium', 'hard'])[1 + (n - 1) % 3], 'Tema', 'Subtema',
-  '[{"kind":"text","text":"Enunciado"}]', 1, CASE WHEN n IN (1, 4) THEN md5('support')::uuid END,
-  'draft', 'Revisor', now(), 'Ficha'
-FROM generate_series(1, 9) AS n;
+SELECT version.*
+FROM generate_series(1, 9) AS n CROSS JOIN taxonomy
+CROSS JOIN LATERAL jsonb_populate_record(NULL::question_catalog.question_versions, jsonb_build_object(
+  'id', md5('version-' || n)::uuid, 'question_id', 'editorial-' || n, 'version_no', 1,
+  'difficulty', (ARRAY['easy', 'medium', 'hard'])[1 + (n - 1) % 3],
+  'subject', CASE WHEN active THEN 'Geometria plana' ELSE 'Tema' END,
+  'subtopic', CASE WHEN active THEN 'Áreas e perímetros' ELSE 'Subtema' END,
+  'primary_subtopic_id', CASE WHEN active THEN 'areas_and_perimeters' END,
+  'statement', '[{"kind":"text","text":"Enunciado"}]'::jsonb, 'content_format', 1,
+  'supporting_text_id', CASE WHEN n IN (1, 4) THEN md5('support')::uuid END,
+  'status', 'draft', 'created_at', now(),
+  'math_reviewer_ref', 'Revisor', 'math_reviewed_at', now(), 'math_review_evidence', 'Ficha'
+)) AS version;
 
 INSERT INTO question_catalog.question_alternatives (version_id, id, position, content)
 SELECT v.id, 'option-' || pos, pos, '[{"kind":"text","text":"Alternativa"}]'
