@@ -29,13 +29,14 @@ export async function testMigrationsAndTap({ run, admin, workdir, cli, assertTar
   const invoke = (args, label) => {
     const result = cli(args);
     requireLocal(result.status === 0, `Supabase CLI falhou em ${label} (saída ${result.status ?? "indisponível"}).`);
-    return result.stdout + result.stderr;
+    return result;
   };
-  requireLocal(invoke(["--version"], "versão").trim() === "3.4.0", "Use a Supabase CLI local 3.4.0.");
+  requireLocal(invoke(["--version"], "versão").stdout.trim() === "3.4.0", "Use a Supabase CLI local 3.4.0.");
   const remote = `--remote=${run.urls.admin}`;
   const target = async (args, label, destination = remote) => {
     await assertTarget();
-    return invoke([...args, destination], label);
+    const { stdout, stderr } = invoke([...args, destination], label);
+    return stdout + stderr;
   };
   const path = join(workdir, "supabase", "migrations");
   const makeMigration = (name, sql) => {
