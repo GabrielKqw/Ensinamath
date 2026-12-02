@@ -437,6 +437,11 @@ validar o conteúdo submetido. O SQL não identifica uma resposta escrita
 por engano no enunciado ou em outro campo público.
 [Migração de projeção](../../supabase/migrations/20261130150700_question_bank_table_projection.sql) · [Regressão pgTAP](../../supabase/tests/question-audit.sql).
 
+A [validação editorial de tabelas](../../supabase/migrations/20261201120100_question_bank_table_validation.sql)
+usa as mesmas regras da projeção para cabeçalhos, largura e células de texto.
+Versões legadas aprovadas continuam intactas, mas uma tabela inválida bloqueia
+um novo agendamento.
+
 Em teste com os logins reais, uma triagem pendente pode tornar a leitura
 indisponível enquanto outro item do mesmo desafio segue elegível para
 correção. A retirada confirmada do desafio bloqueia ambas as operações
@@ -488,7 +493,7 @@ do contêiner e valida o schema definitivo e o sintético. Os testes de driver
 usam papéis e dados sintéticos para exercitar leitura e correção. Uma suíte
 separada conecta os quatro logins definitivos e confirma o fechamento do
 produto na instalação limpa e na atualização com dados.
-Consulte o [fluxo de integração no README](../../README.md#testes).
+Consulte o [guia de testes de integração](../development/testing.md#integração-postgresql).
 
 Permanecem em aberto o vocabulário temático inicial e seus identificadores estáveis, os critérios de evidência por fonte, a retenção dos registros e o desenho operacional dos papéis, do armazenamento privado e da proteção contra abuso. A edição do calendário precisa confirmar a oferta de raízes elegíveis por dificuldade e o horizonte de agendamento.
 
