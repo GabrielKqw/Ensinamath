@@ -32,6 +32,7 @@ export type DailyChallengeAttribution = { author?: string; sourceName?: string }
 export interface DailyChallengeItem {
   itemId: string;
   difficulty: QuestionDifficulty;
+  subjectId?: string;
   subject: string;
   subtopic: string;
   statement: readonly DailyChallengeBlock[];

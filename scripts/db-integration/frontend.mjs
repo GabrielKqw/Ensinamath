@@ -64,6 +64,13 @@ async function startFrontend(root, [reader, grader], hashes) {
 export async function rehearseFrontend({ admin, logins: [editorConfig, readerConfig, graderConfig], snapshot, root }) {
   const { tables } = JSON.parse(readFileSync(snapshot, "utf8"));
   const inventory = await restoreCalendarCatalog(admin, tables);
+  const permissions = await query(admin, `SELECT
+    has_column_privilege('ensinamath_read_exec', 'question_catalog.subtopics', 'subject_id', 'SELECT')
+    AND NOT has_column_privilege('ensinamath_read', 'question_catalog.subtopics', 'subject_id', 'SELECT')
+    AND NOT has_column_privilege('ensinamath_grading_exec', 'question_catalog.subtopics', 'subject_id', 'SELECT')
+    AND NOT has_schema_privilege('ensinamath_read_exec', 'challenge_access', 'CREATE')
+    AND NOT has_function_privilege('anon', 'challenge_access.read_today()', 'EXECUTE') AS value`);
+  assert.equal(permissions, true, "A projeção curricular precisa manter os limites dos papéis.");
   const assets = tables["question_editorial.content_assets"].filter(({ permission_status }) => permission_status === "permitted");
   // Keep this real rehearsal anchored to the E101 image and real table and formula examples.
   const figureId = process.env.E2E_E101_ASSET_ID;
@@ -84,7 +91,7 @@ export async function rehearseFrontend({ admin, logins: [editorConfig, readerCon
   }));
   const today = await query(admin, "SELECT challenge_admin.logical_date()::text AS value");
   const plan = planCalendar({ ...inventory, versions: candidates }, today, 1);
-  const statements = JSON.stringify(plan[0].versions.flatMap((version) => blocks.get(version)));
+  const versionSubjects = new Map(tables["question_catalog.question_versions"].map(({ id, subject }) => [id, subject]));
   const editor = await connectQuestionBankLogin(admin, editorConfig);
   let frontend;
   try {
@@ -93,19 +100,26 @@ export async function rehearseFrontend({ admin, logins: [editorConfig, readerCon
     const { reservations: [reservation] } = await query(editor, "SELECT challenge_admin.reserve_plan($1) AS value", [requested]);
     const hashes = Object.fromEntries(assets.map(({ id, sha256 }) => [id, sha256.slice(2)]));
     frontend = await startFrontend(root, [readerConfig, graderConfig], hashes);
-    const publish = async () => {
-      await editor.query("SELECT challenge_admin.publish_challenge($1)", [reservation.id]);
-      const { rows } = await admin.query(`SELECT id, version_id FROM challenge_admin.daily_challenge_items WHERE challenge_id = $1`, [reservation.id]);
-      return plan[0].versions.map((version) => {
-        const itemId = rows.find(({ version_id }) => version_id === version).id;
+    const publishedItems = async (challengeId, versions, checkMarkers = false) => {
+      await editor.query("SELECT challenge_admin.publish_challenge($1)", [challengeId]);
+      const { rows } = await admin.query(`SELECT i.id, i.version_id, topic.subject_id
+        FROM challenge_admin.daily_challenge_items i
+        JOIN question_catalog.question_versions v ON v.id = i.version_id
+        JOIN question_catalog.subtopics topic ON topic.id = v.primary_subtopic_id
+        WHERE i.challenge_id = $1`, [challengeId]);
+      const statements = JSON.stringify(versions.flatMap((version) => blocks.get(version)));
+      return versions.map((version) => {
+        const { id: itemId, subject_id: subjectId } = rows.find(({ version_id }) => version_id === version);
         const answer = answers.get(version);
         const marker = answer.solution.flatMap(({ text }) => text?.match(/[\p{L}\p{M} ]{28,}/gu) ?? [])
           .map((text) => text.trim()).find((text) => text.length >= 20 && !statements.includes(text));
-        assert.ok(marker, "A solução precisa de um trecho exclusivo para conferir o payload inicial.");
+        if (checkMarkers) assert.ok(marker, "A solução precisa de um trecho exclusivo para conferir o payload inicial.");
         const position = alternatives.find(({ version_id, id }) => version_id === version && id === answer.correct_alternative_id).position;
-        return { itemId, correctId: answer.correct_alternative_id, correctLabel: "ABCDE"[position - 1], marker };
+        return { itemId, correctId: answer.correct_alternative_id, correctLabel: "ABCDE"[position - 1],
+          subject: versionSubjects.get(version), subjectId, marker };
       });
     };
+    const publish = () => publishedItems(reservation.id, plan[0].versions, true);
     const withoutGradingConnection = async (check) => {
       await admin.query("ALTER ROLE ensinamath_grading NOLOGIN");
       try {
@@ -120,6 +134,13 @@ export async function rehearseFrontend({ admin, logins: [editorConfig, readerCon
       await admin.query(`CREATE OR REPLACE FUNCTION challenge_admin.logical_date_at(at_time timestamptz) RETURNS date
         LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$ SELECT (at_time AT TIME ZONE 'America/Sao_Paulo')::date + 1 $$`);
       try { await check(); } finally { await admin.query(original); }
+    };
+    const publishFollowing = async () => {
+      const date = new Date(Date.parse(today) + 86_400_000).toISOString().slice(0, 10);
+      const inventory = await query(editor, "SELECT challenge_admin.calendar_inventory() AS value");
+      const plan = planCalendar(inventory, date, 1);
+      const { reservations: [reservation] } = await query(editor, "SELECT challenge_admin.reserve_plan($1) AS value", [JSON.stringify(plan)]);
+      return { date, items: await publishedItems(reservation.id, plan[0].versions) };
     };
     const invalidReading = async (check) => {
       const original = await query(admin, "SELECT pg_get_functiondef('challenge_access.read_today()'::regprocedure) AS value");
@@ -137,7 +158,7 @@ export async function rehearseFrontend({ admin, logins: [editorConfig, readerCon
       assert.equal(code, 0, "A suíte da lousa falhou.");
     };
     await testDailyChallenge({ base: frontend.base, date: today, figure, publish, withdraw, withoutGradingConnection,
-      nextDay, invalidReading, verifyWhiteboard });
+      nextDay, publishFollowing, invalidReading, verifyWhiteboard });
   } finally {
     await Promise.all([frontend?.close(), editor.end()]);
   }

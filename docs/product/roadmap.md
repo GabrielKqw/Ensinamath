@@ -31,12 +31,11 @@ As entregas seguem a [especificação de produto](specification.md). Os itens li
 
 ## Sprint 05 — Experiência e desempenho
 
-- Persistência local das respostas.
-- Histórico de participação e sequência diária com base nos desafios concluídos.
-- Persistência local dos rascunhos do desafio vigente, com descarte na renovação diária e avaliação de IndexedDB.
-- Cronômetro opcional, com definição da persistência e da validade das medições.
-- Página dedicada de estatísticas educacionais completas, com amostras visíveis e associação histórica do desempenho à dificuldade e aos assuntos.
-- Revisão integrada.
+**Concluída.** O desafio preserva o progresso, as resoluções, a sequência diária, os rascunhos do dia e o cronômetro opcional no navegador.
+
+- Estatísticas com totais, desafios com três acertos, evolução diária, desempenho e amostras por dificuldade e assunto, sugestões de revisão e agregados de tempo voluntário.
+- Revisão integrada em PostgreSQL descartável com dois desafios reais, recuperação de progresso, concorrência entre abas, contraste, teclado e lousa em desktop e mobile. [Guia de testes](../development/testing.md#testes-no-navegador)
+- Projeção do ID curricular validada no ambiente descartável. A nova migração fica para aplicação no ambiente definitivo antes da ativação oficial da Sprint 07.
 
 ## Sprint 06 — Autenticação e sincronização
 

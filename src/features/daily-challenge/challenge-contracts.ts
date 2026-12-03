@@ -173,9 +173,11 @@ function parseSupport(value: unknown): DailyChallengeItem["support"] {
 
 function parseItem(value: unknown, difficulty: QuestionDifficulty): DailyChallengeItem {
   const item = objectValue(value);
-  requireKeys(item, ["itemId", "difficulty", "subject", "subtopic", "statement", "attribution", "alternatives", "support"]);
-  const { itemId } = item;
+  requireKeys(item, ["itemId", "difficulty", "subjectId", "subject", "subtopic", "statement", "attribution", "alternatives", "support"]);
+  const { itemId, subjectId } = item;
   requireShape(isUuid(itemId) && item.difficulty === difficulty);
+  requireShape(!Object.hasOwn(item, "subjectId") ||
+    (typeof subjectId === "string" && /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/.test(subjectId)));
   const rawAlternatives = arrayValue(item.alternatives);
   requireShape(rawAlternatives.length >= 2 && rawAlternatives.length <= 5);
   const alternatives = rawAlternatives.map((value) => {
@@ -188,6 +190,7 @@ function parseItem(value: unknown, difficulty: QuestionDifficulty): DailyChallen
   requireShape(new Set(alternatives.map(({ id }) => id)).size === alternatives.length);
   return {
     itemId, difficulty,
+    ...(typeof subjectId === "string" ? { subjectId } : {}),
     subject: nonBlankText(item.subject), subtopic: nonBlankText(item.subtopic),
     statement: parseContent(item.statement), attribution: parseAttribution(item.attribution),
     alternatives, support: parseSupport(item.support),

@@ -8,9 +8,9 @@ As seções abaixo registram decisões de produto aprovadas e indicam as escolha
 
 ## Estado atual
 
-O frontend usa as três questões do desafio publicado para a data oficial em Brasília, com navegação livre entre dificuldades e correção no servidor. Cada questão confirmada fica bloqueada na interface enquanto dura a sessão do desafio. O resultado e a resolução ficam disponíveis nessa sessão. A lousa responsiva conserva o rascunho por questão ao alternar dificuldades. Respostas e desenhos ficam em memória e são descartados ao trocar de desafio, recarregar por completo ou sair do layout do desafio.
+O frontend usa as três questões do desafio publicado para a data oficial em Brasília, com navegação livre entre dificuldades e correção no servidor. As respostas corrigidas, as resoluções e os rascunhos do desafio vigente podem ser retomados no mesmo navegador. O progresso diário e a página de Estatísticas acompanham as respostas corrigidas. Cada questão também oferece um cronômetro opcional.
 
-A interface já oferece azul como cor principal, temas claro, escuro e sistema e uma barra lateral com entradas inativas para Estatísticas e Como jogar. O calendário oficial, a persistência do progresso, a página de estatísticas e as contas são entregas planejadas.
+A interface oferece temas claro, escuro e sistema e uma barra lateral com acesso ao Desafio diário e às Estatísticas. A ativação oficial do calendário e as contas opcionais seguem planejadas.
 
 ## 01 — Desafios anteriores
 
@@ -22,11 +22,13 @@ As três dificuldades ficam disponíveis desde o início. O acesso a cada quest�
 
 ## 03 — Sequência diária
 
-O desafio é concluído quando o estudante confirma as respostas das três questões, independentemente dos acertos. A sequência conta dias consecutivos de conclusão pela data oficial de Brasília e representa participação. O produto não usa mecanismos punitivos de engajamento.
+O desafio é concluído quando o servidor corrige as três questões, independentemente dos acertos. A sequência conta uma conclusão por data oficial de Brasília. A sequência atual pode terminar hoje ou ontem, enquanto o dia de hoje está em curso. Uma data passada sem conclusão interrompe a sequência, inclusive quando o desafio esteve indisponível. O recorde é a maior sequência de datas consecutivas no histórico local.
 
 ## 04 — Tentativas
 
-No fluxo normal, cada questão admite uma tentativa confirmada. A confirmação registra o resultado e libera a resolução para consulta. Hoje a interface aplica a trava enquanto o estado da aba existe. A persistência local das respostas está prevista na Sprint 05. Atualmente não há garantia técnica de uma tentativa por pessoa anônima entre abas, sessões ou dispositivos.
+No fluxo normal, cada questão admite uma tentativa confirmada. A confirmação registra o resultado e libera a resolução para consulta. O bloqueio e a contagem usam um registro versionado por data oficial, desafio e item. Abas do mesmo navegador compartilham os registros. Com Web Locks, a primeira correção válida gravada para o item prevalece. Em ambientes sem essa API, gravações simultâneas do mesmo item ainda podem disputar a chave, que conta uma única vez.
+
+Quando a cota impede salvar as figuras da resolução, a gravação prioriza a resposta e o conteúdo textual e matemático. Se a escrita ainda falhar, a interface avisa e conserva a correção em memória na aba. O histórico é pessoal, pode ser apagado ou alterado no navegador e não comprova desempenho perante terceiros.
 
 ## 05 — Dificuldades
 
@@ -38,7 +40,7 @@ O padrão é uma resolução didática passo a passo. Questões simples recebem 
 
 ## 07 — Persistência dos rascunhos
 
-Os rascunhos do desafio vigente devem ser preservados localmente ao fechar ou recarregar a página. Os rascunhos anteriores devem ser descartados na renovação diária. A Sprint 05 vai avaliar IndexedDB considerando o tamanho dos históricos da lousa. A sincronização de desenhos em nuvem fica fora do MVP.
+Os rascunhos do desafio vigente usam `localStorage` e preservam ferramentas, desenho e histórico de desfazer/refazer por item. Ao editar a mesma lousa em duas abas, prevalece a última gravação. Rascunhos de datas anteriores são descartados quando o frontend reconhece o novo dia. A sincronização de desenhos em nuvem fica fora do MVP.
 
 ## 08 — Estatísticas educacionais
 
@@ -55,13 +57,15 @@ O MVP inclui uma página dedicada de estatísticas. A página inicial continua c
 
 Exibir o tamanho das amostras e evitar conclusões pedagógicas fortes a partir de poucos registros, inclusive nas indicações de revisão. Usar classificações temáticas consistentes e preservar a associação histórica do resultado ao conteúdo correspondente, inclusive após revisões do acervo.
 
+Os indicadores derivam das respostas corrigidas, inclusive em desafios parciais. A evolução apresenta acertos e amostra por data oficial. O desempenho por assunto usa o ID estável da classificação principal, com o rótulo registrado na versão da questão. A [migração da projeção curricular](../../supabase/migrations/20261202120700_challenge_subject_projection.sql) entrega esse ID na leitura do desafio. Respostas antigas sem assunto continuam nos demais indicadores. A sugestão de revisão exige pelo menos três respostas no assunto e taxa inferior a 60%, com o tamanho da amostra ao lado da taxa.
+
 ## 09 — Compartilhamento
 
 Botões de compartilhamento, cartões e imagens de resultados ficam fora do MVP. Qualquer funcionalidade equivalente depende de aprovação futura.
 
 ## 10 — Cronômetro
 
-O cronômetro é opcional, desativado por padrão e ativado manualmente pelo estudante. Deve permitir iniciar, pausar, retomar e reiniciar. Pausa ao trocar de questão ou sair da aba e encerra na confirmação da resposta. Só medições voluntárias entram nas estatísticas de tempo. Não há limite de tempo nem penalizações. A persistência e os critérios de validade das medições serão definidos na Sprint 05.
+O cronômetro é opcional e começa desligado para cada questão. É possível iniciar, pausar, retomar e zerar. A medição usa um relógio monotônico enquanto a questão está em exibição e a página está visível. Ao confirmar, o cronômetro pausa durante a correção e guarda o tempo medido se o servidor aceitar a resposta. O total e as médias incluem apenas questões corrigidas com medição válida. Não há limite de tempo nem penalizações.
 
 ## 11 — Distribuição temática
 

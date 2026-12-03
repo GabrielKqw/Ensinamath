@@ -11,9 +11,36 @@ const confirm = (page) => page.getByRole("button", { name: "Confirmar resposta",
 const radios = (page) => page.getByRole("radio");
 const details = (page) => page.locator("main details");
 const isAction = (request) => request.method() === "POST" && Boolean(request.headers()["next-action"]);
+const metric = (page, label) => page.getByText(label, { exact: true }).locator("..").locator("dd");
+const section = (page, name) => page.getByRole("region", { name, exact: true });
+
+async function assertContrast(locator) {
+  const ratio = await locator.evaluate((element) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    const layers = [];
+    for (let node = element; node; node = node.parentElement) layers.unshift(getComputedStyle(node).backgroundColor);
+    const paint = (color) => {
+      context.fillStyle = color;
+      context.fillRect(0, 0, 1, 1);
+    };
+    const luminance = () => [...context.getImageData(0, 0, 1, 1).data].slice(0, 3).reduce((sum, channel, index) => {
+      const c = channel / 255;
+      return sum + [0.2126, 0.7152, 0.0722][index] * (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    }, 0);
+    paint("white");
+    layers.forEach(paint);
+    const background = luminance();
+    paint(getComputedStyle(element).color);
+    const foreground = luminance();
+    return (Math.max(background, foreground) + 0.05) / (Math.min(background, foreground) + 0.05);
+  });
+  assert.ok(ratio >= 4.5, `Contraste do texto abaixo de 4,5:1 (${ratio.toFixed(2)}).`);
+}
 
 export async function testDailyChallenge({ base, date, figure, publish, withdraw, withoutGradingConnection, nextDay,
-  invalidReading, verifyWhiteboard }) {
+  publishFollowing, invalidReading, verifyWhiteboard }) {
   const { chromium } = await import(process.env.PLAYWRIGHT_MODULE
     ? pathToFileURL(resolve(process.env.PLAYWRIGHT_MODULE)).href
     : "playwright");
@@ -51,12 +78,43 @@ export async function testDailyChallenge({ base, date, figure, publish, withdraw
     }
     assert.fail("A alternativa esperada não aparece na questão.");
   };
+  const progress = (page, count) => page.getByText(count === 3 ? "Desafio concluído · 3 de 3 questões" :
+    `${count} de 3 questões concluídas`, { exact: true }).waitFor();
+  const openStats = async (page, width) => {
+    if (width < 500) await page.getByRole("button", { name: "Abrir menu" }).click();
+    await page.getByRole("link", { name: "Estatísticas", exact: true }).click();
+    await page.getByRole("heading", { name: "Estatísticas" }).waitFor();
+  };
+  const stats = async (page, width, items) => {
+    await openStats(page, width);
+    assert.equal(await metric(page, "Taxa de acertos").textContent(), "66,7%");
+    assert.equal(await metric(page, "Questões respondidas").textContent(), "3");
+    assert.equal(await metric(page, "Sequência atual (dias)").textContent(), "1");
+    assert.equal(await metric(page, "Desafios com três acertos").textContent(), "0");
+    const subjects = section(page, "Por assunto");
+    for (const subject of new Set(items.map((item) => item.subject))) {
+      const relevant = items.filter((item) => item.subject === subject);
+      const correct = relevant.filter((item) => item !== items[1]).length;
+      assert.match(await subjects.getByText(subject, { exact: true }).locator("..").locator("dd").textContent(),
+        new RegExp(`^${correct} de ${relevant.length} · `));
+    }
+    const dayRow = section(page, "Evolução e histórico").getByRole("row").filter({ hasText: "Concluído" });
+    await dayRow.getByText("2 de 3 · 66,7%", { exact: true }).waitFor();
+    await section(page, "Tempo de resolução").getByText("Nenhuma questão corrigida com tempo registrado.").waitFor();
+    await assertContrast(page.getByText("Seu progresso neste navegador."));
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+    await page.screenshot({ path: join(evidence, `${width}-statistics.png`), fullPage: true });
+  };
 
   try {
     const desktop = await newPage(1440);
     currentPage = desktop;
     await assertPublic(await desktop.goto(base));
     await status(desktop).getByText(unavailable, { exact: true }).waitFor();
+    await desktop.screenshot({ path: join(evidence, "unavailable.png") });
+    await openStats(desktop, 1440);
+    await desktop.getByRole("link", { name: "Ver desafio diário" }).waitFor();
+    await desktop.screenshot({ path: join(evidence, "empty-statistics.png"), fullPage: true });
     step = "publicação do desafio de teste";
     const items = await publish();
     privateMarkers = items.map(({ marker }) => marker);
@@ -67,6 +125,13 @@ export async function testDailyChallenge({ base, date, figure, publish, withdraw
       const errors = [];
       page.on("pageerror", (error) => errors.push(error.name));
       await assertPublic(await page.goto(base));
+      await progress(page, 0);
+      const timer = page.getByRole("group", { name: "Cronômetro da questão" });
+      await timer.getByRole("button", { name: "Iniciar cronômetro" }).waitFor();
+      await page.keyboard.press("Tab");
+      assert.equal(await page.getByRole("link", { name: "Pular para o conteúdo" }).evaluate((link) =>
+        link === document.activeElement && link.matches(":focus-visible")), true);
+      await page.screenshot({ path: join(evidence, `${width}-open.png`) });
       assert.equal(await page.locator("time").getAttribute("datetime"), date);
       const navigation = page.getByRole("navigation", { name: "Dificuldade do desafio" });
       await navigation.getByRole("link").last().waitFor();
@@ -102,7 +167,15 @@ export async function testDailyChallenge({ base, date, figure, publish, withdraw
             assert.equal((await page.request.get(base + path)).status(), 404);
           }
         }
-        if (difficulty === "medium") assert.ok(await page.getByRole("table").first().isVisible());
+        if (difficulty === "medium") {
+          const table = page.getByRole("region", { name: "Tabela de dados" }).first();
+          await table.getByRole("table").waitFor();
+          assert.ok(await table.evaluate((element) => element.scrollWidth === element.clientWidth));
+          await table.focus();
+          await page.keyboard.press("Tab");
+          await page.keyboard.press("Shift+Tab");
+          assert.ok(await table.evaluate((element) => element.matches(":focus-visible")));
+        }
         if (difficulty === "hard") assert.ok(await page.locator("article math").count() > 0);
         step = `${width}px, ${label}, correção`;
         const correct = difficulty !== "medium";
@@ -135,25 +208,211 @@ export async function testDailyChallenge({ base, date, figure, publish, withdraw
           await page.unroute("**/*", pauseAction);
         }
         await status(page).getByText(correct ? "Você acertou!" : "Você errou.", { exact: true }).waitFor();
+        await progress(page, index + 1);
+        const description = await link.getAttribute("aria-describedby");
+        assert.equal(await page.locator(`[id="${description}"]`).textContent(), correct ? "Resposta correta" : "Resposta incorreta");
+        await assertContrast(page.getByText(correct ? "Alternativa correta" : "Sua resposta incorreta", { exact: true }));
         assert.ok(await selected.isDisabled());
         const summary = details(page).locator("summary");
         await summary.press("Enter");
         assert.ok(await details(page).getByText(/Alternativa correta: [A-E]/).isVisible());
-        assert.ok((await details(page).textContent()).includes(item.marker), "O trecho esperado da resolução não apareceu.");
+        await details(page).getByText(item.marker, { exact: false }).first().waitFor();
         await page.evaluate(() => window.scrollTo(0, 0));
         await page.screenshot({ path: join(evidence, `${width}-${difficulty}.png`), fullPage: true });
       }
       await page.goBack();
       await navigation.getByRole("link", { name: "Média", exact: true }).and(page.locator('[aria-current="page"]')).waitFor();
+      await assertPublic(await page.reload());
+      await progress(page, 3);
+      await status(page).getByText("Você errou.", { exact: true }).waitFor();
+      await details(page).locator("summary").press("Enter");
+      await details(page).getByText(items[1].marker, { exact: false }).first().waitFor();
+      await stats(page, width, items);
+      if (width === 360) {
+        await page.emulateMedia({ colorScheme: "dark" });
+        await page.locator("html.dark").waitFor();
+        await assertContrast(page.getByText("Seu progresso neste navegador."));
+        await page.setViewportSize({ width: 320, height: 850 });
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+        await page.screenshot({ path: join(evidence, "320-statistics-dark.png"), fullPage: true });
+        await page.evaluate(() => {
+          const key = Object.keys(localStorage).find((key) => key.startsWith("ensinamath:answer:"));
+          const legacy = JSON.parse(localStorage.getItem(key));
+          delete legacy.value.subject;
+          localStorage.setItem(key, JSON.stringify(legacy));
+        });
+        await page.reload();
+        await section(page, "Por assunto").getByText("Respostas sem assunto registrado: 1.").waitFor();
+        assert.equal(await metric(page, "Taxa de acertos").textContent(), "66,7%");
+      }
       assert.deepEqual(errors, []);
       console.log(`Desafio real no navegador ${width}px: três dificuldades, E101, tabela, fórmula, correção e resolução.`);
       if (page !== desktop) await page.close();
     }
 
     currentPage = desktop;
+    step = "cronômetro, concorrência entre abas e recuperação local";
+    const progressContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const firstTab = await progressContext.newPage();
+    const secondTab = await progressContext.newPage();
+    try {
+      currentPage = firstTab;
+      const controlClock = () => {
+        window.timerTestNow = 0;
+        Object.defineProperty(performance, "now", { value: () => window.timerTestNow });
+      };
+      await Promise.all([firstTab.addInitScript(controlClock), secondTab.addInitScript(controlClock)]);
+      await secondTab.goto(`${base}/?difficulty=medium`);
+      await firstTab.bringToFront();
+      await firstTab.goto(base);
+      const timer = firstTab.getByRole("group", { name: "Cronômetro da questão" });
+      const advanceTimer = (ms, page = firstTab) => page.evaluate((amount) => { window.timerTestNow += amount; }, ms);
+      await timer.getByRole("button", { name: "Iniciar cronômetro" }).click();
+      await advanceTimer(2_000);
+      await timer.getByText("Tempo 0:02").waitFor();
+      const visibility = (state, page = firstTab) => page.evaluate((value) => {
+        Object.defineProperty(document, "visibilityState", { configurable: true, value });
+        document.dispatchEvent(new Event("visibilitychange"));
+      }, state);
+      await visibility("hidden");
+      await advanceTimer(4_000);
+      await timer.getByText("Tempo 0:02").waitFor();
+      await visibility("visible");
+      await advanceTimer(1_000);
+      await timer.getByText("Tempo 0:03").waitFor();
+      await firstTab.getByRole("link", { name: "Difícil", exact: true }).click();
+      await timer.getByRole("button", { name: "Iniciar cronômetro" }).waitFor();
+      await advanceTimer(3_000);
+      await firstTab.getByRole("link", { name: "Fácil", exact: true }).click();
+      await timer.getByText("Tempo 0:03").waitFor();
+
+      await visibility("hidden");
+      await secondTab.getByRole("link", { name: "Fácil", exact: true }).click();
+      await visibility("visible", secondTab);
+      await secondTab.getByText("Tempo 0:03").waitFor();
+      await advanceTimer(2_000, secondTab);
+      await secondTab.getByText("Tempo 0:05").waitFor();
+      await secondTab.getByRole("button", { name: "Pausar cronômetro" }).click();
+      await secondTab.getByRole("link", { name: "Média", exact: true }).click();
+      await visibility("visible");
+      await timer.getByRole("button", { name: "Retomar cronômetro" }).waitFor();
+      await timer.getByText("Tempo 0:05").waitFor();
+      await firstTab.reload();
+      await timer.getByRole("button", { name: "Retomar cronômetro" }).waitFor();
+      await timer.getByText("Tempo 0:05").waitFor();
+      await timer.getByRole("button", { name: "Retomar cronômetro" }).click();
+      await advanceTimer(1_000);
+      await timer.getByText("Tempo 0:06").waitFor();
+
+      const rival = await progressContext.newPage();
+      const rivalGraded = Promise.withResolvers();
+      const allowRival = Promise.withResolvers();
+      await rival.goto(`${base}/?difficulty=medium`);
+      await choose(rival, items[1], true);
+      await rival.route("**/*", async (route) => {
+        if (!isAction(route.request())) return route.continue();
+        const response = await route.fetch();
+        rivalGraded.resolve();
+        await allowRival.promise;
+        await route.fulfill({ response });
+      });
+      const rivalFinished = rival.waitForResponse((response) => isAction(response.request()));
+      await confirm(rival).click();
+      await rivalGraded.promise;
+      await Promise.all([choose(firstTab, items[0], true), choose(secondTab, items[1], false)]);
+      const allowTimedGrade = Promise.withResolvers();
+      const holdGrade = async (route) => {
+        if (isAction(route.request())) await allowTimedGrade.promise;
+        await route.continue();
+      };
+      await firstTab.route("**/*", holdGrade);
+      const timedReply = firstTab.waitForResponse((response) => isAction(response.request()));
+      await Promise.all([confirm(firstTab).click(), confirm(secondTab).click()]);
+      try {
+        await status(firstTab).getByText("Corrigindo resposta…", { exact: true }).waitFor();
+        assert.ok(await timer.getByRole("button", { name: "Pausar cronômetro" }).isDisabled());
+        await advanceTimer(12_000);
+      } finally {
+        allowTimedGrade.resolve();
+        await (await timedReply).finished();
+        await firstTab.unroute("**/*", holdGrade);
+      }
+      await Promise.all([progress(firstTab, 2), progress(secondTab, 2)]);
+      allowRival.resolve();
+      await (await rivalFinished).finished();
+      await status(rival).getByText("Você errou.", { exact: true }).waitFor();
+      await rival.close();
+      await advanceTimer(5_000);
+      await timer.getByText("Tempo 0:06").waitFor();
+      assert.equal(await timer.getByRole("button").count(), 0);
+      await secondTab.getByRole("link", { name: "Difícil", exact: true }).click();
+      await choose(secondTab, items[2], true);
+      await confirm(secondTab).click();
+      await Promise.all([progress(firstTab, 3), progress(secondTab, 3)]);
+      await firstTab.close();
+      const reopened = await progressContext.newPage();
+      await reopened.goto(base);
+      await progress(reopened, 3);
+      await reopened.getByText("Tempo 0:06").waitFor();
+      await reopened.getByText("Você acertou!", { exact: true }).waitFor();
+      const savedCount = await reopened.evaluate(() => Object.keys(localStorage).filter((key) =>
+        key.startsWith("ensinamath:answer:")).length);
+      assert.equal(savedCount, 3);
+      const shape = await reopened.evaluate(() => Object.keys(localStorage).filter((key) =>
+        key.startsWith("ensinamath:answer:")).map((key) => {
+        const { version, value } = JSON.parse(localStorage.getItem(key));
+        return [version, Object.keys(value).sort(), Object.keys(value.subject).sort(), Object.keys(value.result).sort()];
+      }));
+      for (const record of shape) assert.deepEqual(record, [1,
+        ["alternativeId", "challengeId", "date", "difficulty", "elapsedMs", "itemId", "result", "subject"],
+        ["id", "label"], ["correct", "correctAlternativeId", "images", "solution"]]);
+      const classifications = await reopened.evaluate(() => Object.keys(localStorage).filter((key) =>
+        key.startsWith("ensinamath:answer:")).map((key) => {
+        const { value } = JSON.parse(localStorage.getItem(key));
+        return [value.itemId, value.subject];
+      }));
+      const savedSubjects = new Map(classifications);
+      for (const { itemId, subject, subjectId } of items) assert.deepEqual(savedSubjects.get(itemId), { id: subjectId, label: subject });
+      await openStats(reopened, 1440);
+      assert.equal(await metric(reopened, "Taxa de acertos").textContent(), "66,7%");
+      const time = section(reopened, "Tempo de resolução");
+      assert.equal(await metric(time, "Total registrado").textContent(), "6 s");
+      assert.equal(await metric(time, "Média geral").textContent(), "6 s · 1 medição");
+      assert.equal(await metric(time, "Fácil").textContent(), "6 s · 1 medição");
+      assert.equal(await metric(time, "Média").textContent(), "Sem medições");
+      await reopened.screenshot({ path: join(evidence, "1440-timed-statistics.png"), fullPage: true });
+    } catch (error) {
+      await firstTab.screenshot({ path: join(evidence, "timer-failure.png"), fullPage: true }).catch(() => {});
+      throw error;
+    } finally {
+      await progressContext.close();
+      currentPage = desktop;
+    }
+
+    step = "armazenamento corrompido e bloqueado";
+    const blocked = await newPage(360);
+    await blocked.addInitScript(() => {
+      localStorage.setItem("ensinamath:answer:corrupted", "{");
+      localStorage.setItem("ensinamath:answer:future", '{"version":99}');
+      Storage.prototype.setItem = () => { throw new DOMException("Indisponível", "QuotaExceededError"); };
+    });
+    try {
+      await blocked.goto(base);
+      await progress(blocked, 0);
+      await choose(blocked, items[0], true);
+      await confirm(blocked).click();
+      await progress(blocked, 1);
+      await blocked.getByText(/O navegador não conseguiu salvar/).waitFor();
+      await blocked.reload();
+      await progress(blocked, 0);
+    } finally {
+      await blocked.close();
+    }
+
     step = "identificadores inválidos";
+    await desktop.evaluate(() => localStorage.clear());
     await desktop.goto(base);
-    await choose(desktop, items[0], true);
+    await choose(desktop, items[0], false);
     const override = async (argumentsSent, message) => {
       const intercept = async (route) => isAction(route.request())
         ? route.continue({ postData: JSON.stringify(argumentsSent) }) : route.continue();
@@ -167,9 +426,10 @@ export async function testDailyChallenge({ base, date, figure, publish, withdraw
       }
     };
     await override(["invalid-item", "A"], /Não foi possível validar/);
+    await override([items[0].itemId, items[0].correctId], /A correção está temporariamente indisponível/);
     await override([items[0].itemId, "unknown-option"], /não está mais disponível/);
     await desktop.getByRole("button", { name: "Atualizar desafio" }).click();
-    await choose(desktop, items[0], false);
+    await choose(desktop, items[0], true);
     step = "falha de conexão de correção";
     await withoutGradingConnection(async () => {
       await confirm(desktop).click();
@@ -219,6 +479,8 @@ export async function testDailyChallenge({ base, date, figure, publish, withdraw
         await status(late).getByText(unavailable, { exact: true }).waitFor();
         release.resolve();
         await (await lateReply).finished();
+        assert.equal(await late.evaluate(() => Object.keys(localStorage).filter((key) =>
+          key.startsWith("ensinamath:answer:")).length), 0);
       });
     } finally {
       release.resolve();
@@ -233,6 +495,44 @@ export async function testDailyChallenge({ base, date, figure, publish, withdraw
     await radios(late).first().waitFor();
     assert.equal(await late.locator("input:checked").count(), 0);
     assert.equal(await details(late).count(), 0);
+    step = "troca para outro desafio real";
+    await late.getByRole("button", { name: "Iniciar cronômetro" }).click();
+    await late.getByRole("button", { name: "Abrir rascunho" }).click();
+    await late.getByRole("button", { name: "Vermelho" }).click();
+    await late.getByRole("button", { name: "Voltar à questão" }).click();
+    assert.equal(await late.evaluate(() => Object.keys(localStorage).filter((key) =>
+      key.startsWith("ensinamath:draft:")).length), 1);
+    await choose(late, items[0], true);
+    await confirm(late).click();
+    await progress(late, 1);
+    const following = await publishFollowing();
+    await nextDay(async () => {
+      await late.clock.fastForward(61_000);
+      await late.locator(`time[datetime="${following.date}"]`).waitFor();
+      await progress(late, 0);
+      assert.ok(await confirm(late).isDisabled());
+      assert.equal(await late.locator("input:checked").count(), 0);
+      assert.equal(await details(late).count(), 0);
+      await late.waitForFunction(() => !Object.keys(localStorage).some((key) =>
+        key.startsWith("ensinamath:timer:") || key.startsWith("ensinamath:draft:")));
+      assert.equal(await late.evaluate(() => Object.keys(localStorage).filter((key) =>
+        key.startsWith("ensinamath:answer:")).length), 1);
+      for (const [index, [, label]] of difficulties.entries()) {
+        await late.getByRole("link", { name: label, exact: true }).click();
+        await choose(late, following.items[index], true);
+        await confirm(late).click();
+        await progress(late, index + 1);
+      }
+      await openStats(late, 360);
+      assert.equal(await metric(late, "Desafios com três acertos").textContent(), "1");
+      assert.equal(await metric(late, "Questões respondidas").textContent(), "4");
+      const evolution = section(late, "Evolução e histórico");
+      await evolution.getByRole("row").filter({ hasText: "Parcial" }).getByText("1 de 1 · 100%").waitFor();
+      await evolution.getByRole("row").filter({ hasText: "Concluído" }).getByText("3 de 3 · 100%").waitFor();
+      await late.reload();
+      assert.equal(await metric(late, "Desafios com três acertos").textContent(), "1");
+      await late.screenshot({ path: join(evidence, "360-two-days-statistics.png"), fullPage: true });
+    });
     await late.close();
     await active.close();
     await history.close();

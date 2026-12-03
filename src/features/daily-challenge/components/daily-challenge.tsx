@@ -4,6 +4,7 @@ import { ChallengeQuestion } from "./challenge-question";
 import { DailyChallengeWorkspace } from "./daily-challenge-workspace";
 import { DifficultyNavigation } from "./difficulty-navigation";
 import { QuestionConfirmation } from "./question-confirmation";
+import { DailyProgress, CurrentQuestionTimer } from "./daily-progress";
 
 const officialDateFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeZone: "UTC" });
 
@@ -28,10 +29,12 @@ export function DailyChallenge({ date, question }: { date: string; question: Dai
         <ChallengeIntro>
           <p>Três questões. Um novo desafio a cada dia.</p>
           <time dateTime={date} className="text-sm">{officialDateFormat.format(new Date(date))}</time>
+          <DailyProgress />
         </ChallengeIntro>
       )}
       navigation={<DifficultyNavigation active={question.difficulty} />}
     >
+      <CurrentQuestionTimer key={question.itemId} questionId={question.itemId} />
       <ChallengeQuestion question={question} />
 
       <QuestionConfirmation

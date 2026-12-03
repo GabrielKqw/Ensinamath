@@ -1,4 +1,3 @@
-import "server-only";
 import "katex/dist/katex.min.css";
 import "./math.css";
 import { renderMath } from "./render-math";

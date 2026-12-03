@@ -2,18 +2,24 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
+import type { LocalChallenge } from "../student-progress";
 import { DailyScratchpadProvider } from "./daily-scratchpad-provider";
 import { QuestionSelectionProvider } from "./question-selection-provider";
 
-export function DailyChallengeSession({ challengeId, children }: { challengeId: string | null | undefined; children: ReactNode }) {
-  const [lastKnownId, setLastKnownId] = useState(challengeId);
+export function DailyChallengeSession({ challenge, officialDate, children }: {
+  challenge: LocalChallenge | null | undefined;
+  officialDate?: string;
+  children: ReactNode;
+}) {
+  const [lastKnown, setLastKnown] = useState(challenge ?? null);
   // A temporary read failure leaves the last confirmed scope intact.
-  const scope = challengeId === undefined ? lastKnownId : challengeId;
-  if (scope !== lastKnownId) setLastKnownId(scope);
+  const scope = challenge === undefined ? lastKnown : challenge;
+  if (scope !== lastKnown) setLastKnown(scope);
 
+  if (!scope) return <DailyScratchpadProvider key={officialDate} date={officialDate}>{children}</DailyScratchpadProvider>;
   return (
-    <QuestionSelectionProvider key={scope}>
-      <DailyScratchpadProvider>{children}</DailyScratchpadProvider>
+    <QuestionSelectionProvider challenge={scope} key={scope.date + ":" + scope.challengeId}>
+      <DailyScratchpadProvider date={scope.date} challengeId={scope.challengeId}>{children}</DailyScratchpadProvider>
     </QuestionSelectionProvider>
   );
 }

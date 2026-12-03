@@ -1,8 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import { getAlternativeLabel } from "../question-selection";
 import { useQuestionSelection } from "./question-selection-provider";
+
+const Resolution = dynamic(() => import("@/components/content/content-blocks").then(({ ContentBlocks }) => ContentBlocks));
 
 const failureMessages = {
   validation: "Não foi possível validar a resposta. Confira a alternativa e tente novamente.",
@@ -17,13 +20,13 @@ export function QuestionConfirmation({
   questionId: string;
   alternativeIds: readonly string[];
 }) {
-  const { responses, confirm } = useQuestionSelection();
+  const { responses, confirm, ready: restored } = useQuestionSelection();
   const router = useRouter();
   const response = responses.get(questionId);
   const submitting = response?.status === "submitting";
   const graded = response?.status === "graded";
   const unavailable = response?.status === "failed" && response.reason === "unavailable";
-  const ready = response !== undefined &&
+  const ready = restored && response !== undefined &&
     !submitting && !graded && !unavailable && alternativeIds.includes(response.alternativeId);
 
   let message = "";
@@ -43,7 +46,7 @@ export function QuestionConfirmation({
       <button
         type="button"
         disabled={!ready && !unavailable}
-        onClick={() => unavailable ? router.refresh() : void confirm(questionId, alternativeIds)}
+        onClick={() => unavailable ? router.refresh() : void confirm(questionId)}
         className="min-h-11 min-w-44 cursor-pointer rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground enabled:hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
       >
         {submitting ? "Enviando…" : graded ? "Resposta confirmada" : unavailable ? "Atualizar desafio" : "Confirmar resposta"}
@@ -58,7 +61,7 @@ export function QuestionConfirmation({
           </summary>
           <div className="mt-2 space-y-4">
             <h3 className="sr-only">Resolução comentada</h3>
-            {response.result.resolution}
+            <Resolution blocks={response.result.solution} images={response.result.images} />
             <p className="text-sm font-semibold">
               Alternativa correta: {getAlternativeLabel(alternativeIds.indexOf(response.result.correctAlternativeId))}.
             </p>

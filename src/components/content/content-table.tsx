@@ -14,11 +14,11 @@ export function ContentTable({ headers, rows }: Omit<TableBlock, "kind">) {
       tabIndex={0}
       className="max-w-full overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2"
     >
-      <table className="w-max min-w-full border-collapse text-left text-sm tabular-nums">
+      <table className="w-full border-collapse text-left text-sm tabular-nums">
         <thead className="bg-muted">
           <tr>
             {headers.map((header, index) => (
-              <th key={index} scope="col" className="border-b px-3 py-2 font-medium">
+              <th key={index} scope="col" className="min-w-16 border-b px-2 py-2 font-medium sm:px-3">
                 <MathText text={header} />
               </th>
             ))}
@@ -35,7 +35,7 @@ export function ContentTable({ headers, rows }: Omit<TableBlock, "kind">) {
             rows.map((row, rowIndex) => (
               <tr key={rowIndex} className="border-b">
                 {row.map((cell, cellIndex) => (
-                  <td key={cellIndex} className="px-3 py-2">
+                  <td key={cellIndex} className="px-2 py-2 sm:px-3">
                     <MathText text={cell} />
                   </td>
                 ))}

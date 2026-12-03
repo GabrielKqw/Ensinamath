@@ -49,7 +49,7 @@ export async function testMigrationsAndTap({ run, admin, workdir, cli, assertTar
   const history = async (client = admin) => (await client.query("SELECT to_regclass('supabase_migrations.schema_migrations') AS ledger"))
     .rows[0].ledger ? (await historyRows(client)).map(({ version, name }) => `${version}_${name}.sql`) : [];
   const definitive = readdirSync(migrationsPath).filter((file) => file.endsWith(".sql")).sort();
-  requireLocal(definitive.length === 15 && definitive.every((file) => /^\d{14}_[a-z0-9_]+\.sql$/.test(file)),
+  requireLocal(definitive.length === 16 && definitive.every((file) => /^\d{14}_[a-z0-9_]+\.sql$/.test(file)),
     "Os arquivos de migração definitivos estão ausentes ou têm nomes inválidos.");
   const legacy = definitive.slice(0, 5);
   const ownership = definitive[5];
@@ -66,6 +66,8 @@ export async function testMigrationsAndTap({ run, admin, workdir, cli, assertTar
   requireLocal(definitive[13] === mathReview, "Migração dos métodos de revisão matemática ausente.");
   const calendar = "20261202120600_daily_calendar_planning.sql";
   requireLocal(definitive[14] === calendar, "Migração do calendário ausente.");
+  const subjectProjection = "20261202120700_challenge_subject_projection.sql";
+  requireLocal(definitive[15] === subjectProjection, "Migração da projeção de assunto ausente.");
   const vocabulary = JSON.parse(readFileSync(join(import.meta.dirname, "../../docs/editorial/mathematical-taxonomy-v1.0.json"), "utf8"));
   const seed = readFileSync(join(migrationsPath, activation), "utf8").match(/DO \$seed_taxonomy\$[\s\S]+?\$seed_taxonomy\$;/)?.[0];
   requireLocal(seed, "Bloco versionado de carga ausente.");
@@ -322,7 +324,7 @@ export async function testMigrationsAndTap({ run, admin, workdir, cli, assertTar
     assert.deepEqual(upgradedDefinitions.filter((definition) => !mathReviewChange(definition)),
       beforeMathReview.filter((definition) => !mathReviewChange(definition)));
     const beforeCalendar = await questionBankData(upgrade);
-    await applyOperational(upgrade, [calendar]);
+    await applyOperational(upgrade, [calendar, subjectProjection]);
     assert.deepEqual(await history(upgrade), definitive);
     assert.deepEqual(await questionBankData(upgrade), beforeCalendar);
     upgradedDefinitions = await questionBankDefinitions(upgrade);

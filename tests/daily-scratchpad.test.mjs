@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createDailyScratchpad, getScratchpadPresentation, updateDailyScratchpad } from "../src/features/daily-challenge/daily-scratchpad.ts";
+import { createDailyScratchpad, getScratchpadPresentation, restoreScratchpad, updateDailyScratchpad } from "../src/features/daily-challenge/daily-scratchpad.ts";
 
 const stroke = {
   id: "stroke-1",
@@ -22,6 +22,16 @@ test("selects the modal at narrow widths and retains an open desktop panel acros
 const settings = { tool: "eraser", color: "green", weight: "thick" };
 const apply = (state, opening, action) => updateDailyScratchpad(state, { opening, ...action });
 const history = (state, opening, action) => apply(state, opening, { type: "history", action });
+
+test("restores saved tool settings and a redo operation, and rejects malformed draft data", () => {
+  const saved = { settings, history: { cursor: 0, operations: [{ type: "draw", strokes: [stroke] }] } };
+  const opening = { questionId: "current-item" };
+  const draft = apply(createDailyScratchpad(), opening, { type: "open", saved: restoreScratchpad(saved) }).drafts.get(opening.questionId);
+  assert.deepEqual(draft.history, saved.history);
+  assert.deepEqual(draft.settings, settings);
+  assert.equal(restoreScratchpad({ ...saved, history: { ...saved.history, cursor: 8 } }), undefined);
+  assert.equal(restoreScratchpad({ ...saved, settings: { ...settings, color: "unknown" } }), undefined);
+});
 
 test("creates drafts on demand and reopens with the same logical size, tools and redo branch", () => {
   const initial = createDailyScratchpad();

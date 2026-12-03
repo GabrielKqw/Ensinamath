@@ -82,6 +82,14 @@ test("accepts omitted projected optionals, null support, support URLs and tables
   assert.deepEqual(parseGradeItemPayload(answer), ok(answer));
 });
 
+test("preserva o ID curricular mesmo quando o rótulo histórico é diferente", () => {
+  const input = reading();
+  Object.assign(input.items[0], { subjectId: "functions", subject: "Rótulo histórico" });
+  assert.deepEqual(parseReadTodayPayload(input), ok(input));
+  input.items[0].subjectId = "Rótulo histórico";
+  assert.deepEqual(parseReadTodayPayload(input), invalidPayload);
+});
+
 test("distinguishes SQL null from a malformed payload", () => {
   for (const parse of [parseReadTodayPayload, parseGradeItemPayload]) {
     assert.deepEqual(parse(null), { status: "unavailable" });

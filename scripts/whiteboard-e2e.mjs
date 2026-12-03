@@ -179,7 +179,11 @@ async function desktop(page) {
   await page.reload();
   await closed(page);
   await open(page, "desktop");
-  await blank(page);
+  assert.deepEqual(await raster(page), hard);
+  await button(page, "Desfazer").click();
+  assert.equal((await raster(page)).ink, 0);
+  await button(page, "Refazer").click();
+  assert.deepEqual(await raster(page), hard);
 }
 
 async function responsive(page) {

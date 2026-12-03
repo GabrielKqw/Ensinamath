@@ -1,18 +1,20 @@
-import type { ConfirmationFailure, ConfirmedAnswer } from "./confirm-answer";
+import type { ConfirmationFailure } from "./confirm-answer";
+import type { SavedGrade } from "./student-progress";
 
 type QuestionResponse = { alternativeId: string } & (
   | { status: "selected" | "submitting" }
   | { status: "failed"; reason: ConfirmationFailure }
-  | { status: "graded"; result: ConfirmedAnswer }
+  | { status: "graded"; result: SavedGrade }
 );
 
 export type QuestionResponses = ReadonlyMap<string, QuestionResponse>;
 
 type ResponseEvent =
+  | { type: "clear" }
   | { type: "select"; alternativeId: string }
   | { type: "submit" }
   | { type: "failed"; reason: ConfirmationFailure }
-  | { type: "graded"; result: ConfirmedAnswer };
+  | { type: "graded"; result: SavedGrade };
 
 export function updateQuestionResponse(
   responses: QuestionResponses,
@@ -23,6 +25,12 @@ export function updateQuestionResponse(
   let next: QuestionResponse;
 
   switch (event.type) {
+    case "clear": {
+      if (!current) return responses;
+      const next = new Map(responses);
+      next.delete(questionId);
+      return next;
+    }
     case "select":
       if (current?.status === "submitting" || current?.status === "graded") return responses;
       next = { status: "selected", alternativeId: event.alternativeId };

@@ -1,12 +1,15 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { ChartNoAxesColumn, CalendarDays, CircleHelp, Pi } from "lucide-react";
 import type { ReactNode } from "react";
 import { AppChrome } from "./app-chrome";
 import { AppearanceSettings } from "./appearance-settings";
 
-const upcoming = [
-  { label: "Estatísticas", Icon: ChartNoAxesColumn },
-  { label: "Como jogar", Icon: CircleHelp },
+const destinations = [
+  { href: "/", label: "Desafio diário", Icon: CalendarDays },
+  { href: "/estatisticas", label: "Estatísticas", Icon: ChartNoAxesColumn },
 ];
 
 const rowClass =
@@ -26,38 +29,32 @@ function Brand() {
 }
 
 function Navigation() {
+  const pathname = usePathname();
   return (
     <>
       <nav aria-label="Navegação principal" className="px-3 pt-5">
         <ul className="space-y-1">
-          <li>
-            <Link
-              href="/"
-              prefetch={false}
-              aria-current="page"
-              title="Desafio diário"
-              className={rowClass + " bg-accent font-medium text-accent-foreground hover:bg-accent/80"}
-            >
-              <CalendarDays size={18} className="shrink-0" aria-hidden="true" />
-              <span className="group-data-[collapsed=true]/sidebar:sr-only">Desafio diário</span>
-            </Link>
-          </li>
-          {upcoming.map(({ label, Icon }) => (
-            <li key={label}>
-              <span
-                role="link"
-                aria-disabled="true"
-                title={label + " · Em breve"}
-                className={rowClass + " text-muted-foreground"}
+          {destinations.map(({ href, label, Icon }) => (
+            <li key={href}>
+              <Link
+                href={href}
+                prefetch={false}
+                aria-current={pathname === href ? "page" : undefined}
+                title={label}
+                className={rowClass + " text-muted-foreground hover:bg-accent/80 aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-accent-foreground"}
               >
                 <Icon size={18} className="shrink-0" aria-hidden="true" />
                 <span className="group-data-[collapsed=true]/sidebar:sr-only">{label}</span>
-                <span className="ml-auto text-xs group-data-[collapsed=true]/sidebar:sr-only">
-                  Em breve
-                </span>
-              </span>
+              </Link>
             </li>
           ))}
+          <li>
+            <span role="link" aria-disabled="true" title="Como jogar · Em breve" className={rowClass + " text-muted-foreground"}>
+              <CircleHelp size={18} className="shrink-0" aria-hidden="true" />
+              <span className="group-data-[collapsed=true]/sidebar:sr-only">Como jogar</span>
+              <span className="ml-auto text-xs group-data-[collapsed=true]/sidebar:sr-only">Em breve</span>
+            </span>
+          </li>
         </ul>
       </nav>
       <div className="mt-auto border-t p-3">

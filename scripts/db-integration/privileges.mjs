@@ -84,7 +84,7 @@ for (const helper of [
 
 for (const [table, editorial, updates, runtime, reading, grading] of [
   ["question_catalog.questions", "id canonical_question_id", "canonical_question_id", "id canonical_question_id"],
-  ["question_catalog.question_versions", "*", "status withdrawn_at withdrawal_reason", "id status supporting_text_id", "statement subject subtopic"],
+  ["question_catalog.question_versions", "*", "status withdrawn_at withdrawal_reason", "id status supporting_text_id", "statement subject subtopic primary_subtopic_id"],
   ["question_catalog.question_alternatives", "version_id position content", "", "version_id id", "position content"],
   ["question_grading.question_answers", "version_id solution", "", "", "", "version_id correct_alternative_id solution"],
   ["question_editorial.question_sources", "version_id permission_status permission_evidence provenance_reviewer_ref provenance_reviewed_at",
@@ -97,7 +97,7 @@ for (const [table, editorial, updates, runtime, reading, grading] of [
   ["challenge_admin.daily_challenges", "id challenge_date status published_at", "status published_at withdrawn_at withdrawal_reason challenge_date", "id challenge_date status"],
   ["challenge_admin.daily_challenge_items", "*", "", "id challenge_id version_id question_id difficulty"],
   ["question_catalog.subjects", "id label deactivated_at"],
-  ["question_catalog.subtopics", "id subject_id label deactivated_at"],
+  ["question_catalog.subtopics", "id subject_id label deactivated_at", "", "", "id subject_id"],
   ["question_editorial.question_version_secondary_topics", "version_id subtopic_id"],
 ]) {
   expect(table, "SELECT", "editor");

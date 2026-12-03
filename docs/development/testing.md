@@ -62,3 +62,8 @@ fora do projeto, indique em `PLAYWRIGHT_MODULE` o caminho absoluto para
 do Edge ou Chromium se precisar substituir o navegador provisionado.
 `E2E_BASE_URL` sobrescreve o endereço padrão `http://127.0.0.1:3000/`.
 Os artefatos da execução ficam no diretório temporário informado no terminal.
+
+O ensaio também verifica respostas e resoluções após recarregar, concorrência
+entre abas, dois desafios reais em datas distintas, ID curricular, estatísticas,
+cronômetro, falha de gravação e persistência dos rascunhos. As capturas privadas
+cobrem desktop, mobile e Estatísticas em 320 px no tema escuro.
