@@ -1,9 +1,10 @@
 # Ambiente de desenvolvimento
 
 O [README](../../README.md#rodar-localmente) mostra os comandos para instalar as
-dependências e iniciar a interface. A origem das questões do protótipo é
-[`sample-questions.ts`](../../src/features/daily-challenge/sample-questions.ts).
-A integração com o PostgreSQL tem um [guia próprio](database.md).
+dependências e iniciar a interface. Configure as credenciais restritas do
+[PostgreSQL local](database.md#configuração-privada) para usar o catálogo real.
+Para navegar pelas três questões sem publicar no catálogo persistente, use o
+[ensaio descartável](calendar.md#ensaio-de-integração-na-etapa-49).
 
 ## Conferir a interface
 
@@ -16,10 +17,12 @@ histórico por questão ao trocar de dificuldade. Os controles aceitam teclado.
 Para desenhar, use mouse, toque ou caneta digital. No modal, **Voltar à questão**
 ou **Escape** fecha a lousa.
 
-Respostas e rascunhos ficam na memória da aba enquanto o layout do desafio
-está montado. Recarregar a página por completo ou sair do layout descarta
-esse estado. A confirmação bloqueia a questão na aba durante a sessão. O servidor valida
-cada envio, sem limitar tentativas entre abas ou após recarregar.
+Respostas e rascunhos ficam na memória da aba durante a sessão do desafio.
+Recarregar a página por completo, sair do layout ou confirmar que o desafio
+mudou descarta esse estado. A confirmação bloqueia a questão na aba durante a sessão. O servidor valida
+cada envio usando a data oficial. Uma questão que deixou de estar disponível
+oferece **Atualizar desafio**. Tentativas entre abas ou após recarregar seguem
+acessíveis a estudantes anônimos.
 Consulte o [estado atual do produto](../product/specification.md#estado-atual)
 para ver o que ainda depende de persistência.
 

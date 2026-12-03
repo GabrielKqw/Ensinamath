@@ -64,6 +64,22 @@ test("rejects ambiguous URL syntax, connection overrides and TLS parameters", ()
     { code: "configuration", message: /^DATABASE_READ_URL: / });
 });
 
+test("only the explicit disposable calendar endpoint is allowed during a rehearsal", () => {
+  const token = "1234567890abcdef12345678";
+  const endpoint = `127.0.0.1:54323/integration_${token}_calendar`;
+  const rehearsal = {
+    DATABASE_LOCAL_TEST_ID: token,
+    DATABASE_READ_URL: readUrl.replace(target, endpoint),
+    DATABASE_GRADING_URL: gradingUrl.replace(target, endpoint),
+  };
+  assert.equal(readDatabaseConfig(rehearsal).read.database, `integration_${token}_calendar`);
+  assert.equal(readDatabaseConfig(rehearsal).grading.port, 54323);
+  for (const override of [undefined, "../postgres", token.replace("1", "0")]) {
+    assert.throws(() => readDatabaseConfig({ ...rehearsal, DATABASE_LOCAL_TEST_ID: override }), { code: "configuration" });
+  }
+  assert.throws(() => readDatabaseConfig({ ...rehearsal, DATABASE_GRADING_URL: gradingUrl }), { code: "configuration" });
+});
+
 test("rejects shared credentials, reserved identities and administrative fallback", () => {
   for (const user of ["postgres", "supabase_admin", "%73upabase_admin", "pg_monitor", "service_role", "root", "EnsinaMath_Read", "unprovisioned", "ensinamath_grading", "ensinamath_editor_exec"]) {
     assert.throws(() => readDatabaseConfig({ ...valid, DATABASE_READ_URL: readUrl.replace("ensinamath_read", user) }),

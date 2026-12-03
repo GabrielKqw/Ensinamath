@@ -27,9 +27,9 @@ const checkInterrupted = () => requireLocal(!stop.signal.aborted, "Execução in
 let stage = "pré-validação";
 try {
   const options = validateIntegrationArgs(process.argv.slice(2));
-  if (options.calendarSnapshot) {
-    options.calendarSnapshot = realpathSync(options.calendarSnapshot);
-    const fromRoot = relative(root, options.calendarSnapshot);
+  for (const key of ["calendarSnapshot", "frontendSnapshot"].filter((key) => options[key])) {
+    options[key] = realpathSync(options[key]);
+    const fromRoot = relative(root, options[key]);
     requireLocal(fromRoot.startsWith(".." + sep) || isAbsolute(fromRoot), "O arquivo de ensaio deve ficar fora do projeto.");
   }
   for (const key of Object.keys(process.env)) {
@@ -47,9 +47,9 @@ try {
   process.exitCode = 1;
 }
 
-async function runIntegration({ failAfterProvision, batchId, calendarSnapshot }) {
+async function runIntegration({ failAfterProvision, batchId, calendarSnapshot, frontendSnapshot }) {
   const { docker, env, listeners, imageId } = localDocker();
-  const run = createRun();
+  const run = createRun({ frontend: Boolean(frontendSnapshot) });
   const config = integrationConnections(run, run.urls);
   const pinnedImage = imageId();
   const verifyPort = (running) => verifyWindowsListeners(listeners(run.port), running, run);
@@ -218,6 +218,16 @@ async function runIntegration({ failAfterProvision, batchId, calendarSnapshot })
       cwd: workdir, env: { ...env, DO_NOT_TRACK: "1", SUPABASE_TELEMETRY_DISABLED: "1", ...extraEnv },
       encoding: "utf8", timeout: 35_000, windowsHide: true,
     });
+    if (frontendSnapshot) {
+      stage = "migrações do ensaio do frontend";
+      const { installFrontendDatabase, rehearseFrontend } = await import("./frontend.mjs");
+      const { user, password, host, port, database } = logins[0];
+      const migratorUrl = `postgresql://${user}:${encodeURIComponent(password)}@${host}:${port}/${database}`;
+      await installFrontendDatabase({ cli, assertTarget, root, workdir, adminUrl: run.urls.admin, migratorUrl });
+      stage = "ensaio do frontend com PostgreSQL";
+      await rehearseFrontend({ admin, logins: logins.slice(1, 4), snapshot: frontendSnapshot, root });
+      return;
+    }
     await testMigrationsAndTap({ run, admin, workdir, cli, assertTarget, docker, id, logins, openUpgrade });
     stage = "driver, privilégios e transações";
     await assertTarget();

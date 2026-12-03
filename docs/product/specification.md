@@ -8,7 +8,7 @@ As seções abaixo registram decisões de produto aprovadas e indicam as escolha
 
 ## Estado atual
 
-O protótipo usa três questões autorais fixas, com navegação livre entre dificuldades e correção no servidor. Cada questão confirmada fica bloqueada na interface enquanto o estado da aba existe. O resultado e a resolução ficam disponíveis nessa sessão. A lousa responsiva conserva o rascunho por questão ao alternar dificuldades. Respostas e desenhos ficam em memória e são descartados ao recarregar por completo ou sair do layout do desafio.
+O frontend usa as três questões do desafio publicado para a data oficial em Brasília, com navegação livre entre dificuldades e correção no servidor. Cada questão confirmada fica bloqueada na interface enquanto dura a sessão do desafio. O resultado e a resolução ficam disponíveis nessa sessão. A lousa responsiva conserva o rascunho por questão ao alternar dificuldades. Respostas e desenhos ficam em memória e são descartados ao trocar de desafio, recarregar por completo ou sair do layout do desafio.
 
 A interface já oferece azul como cor principal, temas claro, escuro e sistema e uma barra lateral com entradas inativas para Estatísticas e Como jogar. O calendário oficial, a persistência do progresso, a página de estatísticas e as contas são entregas planejadas.
 

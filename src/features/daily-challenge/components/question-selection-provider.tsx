@@ -35,9 +35,11 @@ export function QuestionSelectionProvider({ children }: { children: ReactNode })
 
     try {
       const result = await confirmAnswer(questionId, alternativeId);
-      dispatch(questionId, result.ok
-        ? { type: "graded", result }
-        : { type: "failed", reason: "validation" });
+      if (result.ok && alternativeIds.includes(result.correctAlternativeId)) {
+        dispatch(questionId, { type: "graded", result });
+      } else {
+        dispatch(questionId, { type: "failed", reason: result.ok ? "connection" : result.reason });
+      }
     } catch {
       dispatch(questionId, { type: "failed", reason: "connection" });
     }

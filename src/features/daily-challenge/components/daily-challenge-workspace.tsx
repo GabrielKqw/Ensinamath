@@ -56,17 +56,18 @@ export function DailyChallengeWorkspace({ questionId, intro, navigation, childre
   }, [desktopOpen, open]);
 
   useLayoutEffect(() => {
-    if (!opening) return;
+    if (!opening) {
+      if (state.opening) dispatch({ type: "close", opening: state.opening });
+      return;
+    }
     const closeOnNavigation = () => {
       restoreFocus.current = true;
       dispatch({ type: "close", opening });
     };
     window.addEventListener("popstate", closeOnNavigation);
-    return () => {
-      window.removeEventListener("popstate", closeOnNavigation);
-      dispatch({ type: "close", opening });
-    };
-  }, [dispatch, opening]);
+    // Refreshing the same question can hide the workspace briefly while retaining its draft.
+    return () => window.removeEventListener("popstate", closeOnNavigation);
+  }, [dispatch, opening, state.opening]);
 
   useLayoutEffect(() => {
     if (lastFocusInPanel.current && document.activeElement === document.body) {

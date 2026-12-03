@@ -8,7 +8,7 @@ export function ContentImageFrame({
   image,
   alt,
 }: {
-  image: ReturnType<typeof resolveContentImage>;
+  image: Awaited<ReturnType<typeof resolveContentImage>>;
   alt: string;
 }) {
   const [failed, setFailed] = useState(false);
@@ -19,7 +19,7 @@ export function ContentImageFrame({
       style={image ? { width: image.width, aspectRatio: image.width / image.height } : undefined}
     >
       {image && !failed ? (
-        <Image {...image} alt={alt} className="block h-auto w-full" onError={() => setFailed(true)} />
+        <Image {...image} unoptimized alt={alt} className="block h-auto w-full" onError={() => setFailed(true)} />
       ) : (
         <p className="px-2 text-sm wrap-anywhere text-muted-foreground">
           Imagem indisponível. {alt}

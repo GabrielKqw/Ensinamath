@@ -1,6 +1,6 @@
 import { ContentRenderer } from "@/components/content/content-renderer";
 import { splitMathText } from "@/components/math/split-math-text";
-import type { QuestionAlternative } from "../question";
+import type { DailyChallengeItem } from "../challenge-models";
 import { getAlternativeLabel } from "../question-selection";
 import { QuestionAlternativeOption } from "./question-alternative-option";
 
@@ -9,7 +9,7 @@ export function QuestionAlternatives({
   alternatives,
 }: {
   questionId: string;
-  alternatives: readonly QuestionAlternative[];
+  alternatives: DailyChallengeItem["alternatives"];
 }) {
   return (
     <fieldset className="mt-6 min-w-0">
@@ -25,9 +25,7 @@ export function QuestionAlternatives({
             label={getAlternativeLabel(index)}
             fullRow={alternative.content.every(
               (block) =>
-                block.kind === "image" ||
-                (block.kind === "text" &&
-                  splitMathText(block.text).every((part) => part.kind === "text")),
+                block.kind === "text" && splitMathText(block.text).every((part) => part.kind === "text"),
             )}
           >
             <ContentRenderer blocks={alternative.content} />

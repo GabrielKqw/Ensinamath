@@ -48,13 +48,13 @@ terminal para inspecionar somente os recursos daquela execução.
 
 ## Testes no navegador
 
-Faça o [build e inicie o servidor local](local-setup.md#build-local).
-Em outro terminal, execute:
-
-```bash
-node scripts/daily-challenge-e2e.mjs
-node scripts/whiteboard-e2e.mjs
-```
+O [ensaio do frontend](calendar.md#ensaio-de-integração-na-etapa-49) inicia o
+Next.js conectado ao banco descartável, publica um desafio real e executa
+os roteiros de desafio diário e lousa. Para rodar somente a lousa contra um
+frontend que já tenha um desafio de teste publicado, use
+`node scripts/whiteboard-e2e.mjs` com `E2E_EASY_CORRECT` e
+`E2E_MEDIUM_INCORRECT` preenchidos com as letras de uma opção correta na
+fácil e de uma opção incorreta na média.
 
 Os roteiros usam uma instalação existente de Playwright. Se ela estiver
 fora do projeto, indique em `PLAYWRIGHT_MODULE` o caminho absoluto para

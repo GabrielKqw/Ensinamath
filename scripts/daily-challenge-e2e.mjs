@@ -1,223 +1,264 @@
 import assert from "node:assert/strict";
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE
-  ? pathToFileURL(resolve(process.env.PLAYWRIGHT_MODULE)).href
-  : "playwright");
-const base = new URL(process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000/");
-const evidence = await mkdtemp(join(tmpdir(), "ensinamath-e2e-"));
-const questions = {
-  easy: ["Fácil", "Geometria plana", "C", "Você acertou!", "Multiplique os lados do terreno", "rectangle-cutout-c"],
-  medium: ["Média", "Progressão aritmética", "D", "Você errou.", "Cada fileira do segundo grupo", "theater-rows-d"],
-  hard: ["Difícil", "Funções quadráticas", "B", "Você acertou!", "equivale a exigir duas", "quadratic-root-parameter-b"],
-};
-const bodyText = async (response) => (await response.body()).toString("utf8");
-const isAction = (request) => request.method() === "POST" && Boolean(request.headers()["next-action"]);
-const button = (page) => page.getByRole("button", { name: "Confirmar resposta", exact: true });
+const difficulties = [["easy", "Fácil"], ["medium", "Média"], ["hard", "Difícil"]];
 const status = (page) => page.getByRole("main").getByRole("status");
+const confirm = (page) => page.getByRole("button", { name: "Confirmar resposta", exact: true });
+const radios = (page) => page.getByRole("radio");
 const details = (page) => page.locator("main details");
-const radio = (page, letter) => page.getByRole("radio", { name: new RegExp("^Alternativa " + letter + " ") });
-const questionUrl = (difficulty) => new URL("?difficulty=" + difficulty, base).href;
+const isAction = (request) => request.method() === "POST" && Boolean(request.headers()["next-action"]);
 
-function assertPublic(body) {
-  assert.ok(!body.includes("correctAlternativeId"));
-  for (const [, , , , marker] of Object.values(questions)) assert.ok(!body.includes(marker));
-}
+export async function testDailyChallenge({ base, date, figure, publish, withdraw, withoutGradingConnection, nextDay,
+  invalidReading, verifyWhiteboard }) {
+  const { chromium } = await import(process.env.PLAYWRIGHT_MODULE
+    ? pathToFileURL(resolve(process.env.PLAYWRIGHT_MODULE)).href
+    : "playwright");
+  const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_BROWSER });
+  const evidence = await mkdtemp(join(tmpdir(), "ensinamath-frontend-e2e-"));
+  const figureLocator = (page) => page.locator(`figure[data-asset-id="${figure.id}"]`);
+  const unavailable = "Não há um desafio disponível para hoje.";
+  const temporary = "O desafio está temporariamente indisponível. Tente novamente em instantes.";
+  let step = "abertura sem publicação";
+  let currentPage;
+  let privateMarkers = [];
+  const assertPublic = async (response) => {
+    assert.ok(response.headers()["cache-control"]?.includes("no-store"), "Resposta diária precisa ser no-store.");
+    const body = await response.text();
+    for (const marker of ["correctAlternativeId", "fixture_internal_marker", "DATABASE_READ_URL", "DATABASE_GRADING_URL",
+      "question_editorial.", "postgresql://", ".ingestion/", "objectKey", "provenance_reviewer_ref"]) {
+      assert.ok(!body.includes(marker), `Marcador interno encontrado na apresentação: ${marker}`);
+    }
+    assert.ok(privateMarkers.every((marker) => !body.includes(marker)), "Uma solução apareceu no payload de apresentação.");
+    return body;
+  };
+  const newPage = async (width) => {
+    const page = await browser.newPage({ viewport: { width, height: 900 }, hasTouch: width < 500 });
+    page.setDefaultTimeout(8_000);
+    return page;
+  };
+  const choose = async (page, item, correct) => {
+    const options = radios(page).and(page.locator(`input[name="${item.itemId}"]`));
+    await options.first().waitFor();
+    for (const radio of await options.all()) {
+      if (((await radio.getAttribute("value")) === item.correctId) === correct) {
+        await radio.check();
+        return radio;
+      }
+    }
+    assert.fail("A alternativa esperada não aparece na questão.");
+  };
 
-async function show(page, difficulty) {
-  const [label, subject] = questions[difficulty];
-  await page.getByRole("heading", { name: subject, exact: true }).waitFor();
-  assert.equal(await page.getByRole("link", { name: label, exact: true }).getAttribute("aria-current"), "page");
-}
-
-async function navigate(page, difficulty) {
-  await page.getByRole("link", { name: questions[difficulty][0], exact: true }).click();
-  await page.waitForURL(questionUrl(difficulty));
-  await show(page, difficulty);
-}
-
-async function confirm(page, difficulty) {
-  assert.equal(await details(page).count(), 0);
-  const reply = page.waitForResponse((response) => isAction(response.request()));
-  await button(page).press("Enter");
-  const response = await reply;
-  const body = await bodyText(response);
-  const argumentsSent = JSON.parse(response.request().postData());
-  assert.equal(argumentsSent.length, 2);
-  assert.ok(argumentsSent.every((argument) => typeof argument === "string"));
-  assert.match(body, /<math\b/);
-  const [, , , , marker, correctId] = questions[difficulty];
-  assert.ok(body.includes(marker));
-  assert.ok(body.includes('"correctAlternativeId":"' + correctId + '"'));
-  assert.equal((body.match(/"correctAlternativeId":/g) ?? []).length, 1);
-  for (const [, , , , other] of Object.values(questions)) {
-    if (other !== marker) assert.ok(!body.includes(other));
-  }
-}
-
-async function openResolution(page, difficulty) {
-  const [, , correct, message, marker] = questions[difficulty];
-  await status(page).getByText(message, { exact: true }).waitFor();
-  assert.ok(await radio(page, correct).isDisabled());
-  assert.equal(await page.locator('main input[type="radio"]:not(:disabled)').count(), 0);
-  const summary = details(page).locator("summary");
-  assert.equal(await details(page).getAttribute("open"), null);
-  await summary.press("Enter");
-  await details(page).getByText(marker, { exact: false }).first().waitFor();
-  assert.ok(await summary.evaluate((element) => element === document.activeElement && element.matches(":focus-visible")));
-  assert.ok(await details(page).getByText("Alternativa correta: " + correct + ".", { exact: true }).isVisible());
-  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), page.viewportSize().width);
-  return summary;
-}
-
-async function integrated(page, width, theme) {
-  assertPublic(await bodyText(await page.goto(base.href)));
-  await show(page, "easy");
-  await page.waitForFunction((value) => document.documentElement.classList.contains(value), theme);
-  assert.ok(await button(page).isDisabled());
-  assert.equal(await details(page).count(), 0);
-  const shellControl = page.getByRole("button", { name: width === 360 ? "Abrir menu" : "Recolher barra lateral" });
-  assert.ok(await shellControl.isVisible());
-  await page.keyboard.press("Tab");
-  await page.keyboard.press("Enter");
-  assert.equal(await page.evaluate(() => document.activeElement.id), "main-content");
-  await shellControl.press("Enter");
-  if (width === 360) {
-    const menu = page.getByRole("dialog", { name: "Menu de navegação" });
-    await menu.waitFor();
-    await page.keyboard.press("Escape");
-    await menu.waitFor({ state: "hidden" });
-  } else {
-    await page.getByRole("button", { name: "Expandir barra lateral" }).press("Enter");
-  }
-  await navigate(page, "easy");
-  await radio(page, "B").press("Space");
-  await page.keyboard.press("ArrowDown");
-  assert.ok(await radio(page, "C").isChecked());
-  assert.ok(await radio(page, "C").evaluate((element) => element.matches(":focus-visible")));
-  await confirm(page, "easy");
-  const summary = await openResolution(page, "easy");
-  await summary.press("Space");
-  assert.equal(await details(page).getAttribute("open"), null);
-  await navigate(page, "medium");
-  assert.ok(await button(page).isDisabled());
-  await radio(page, "A").check();
-  await confirm(page, "medium");
-  await openResolution(page, "medium");
-  assert.ok(await page.getByText("Sua resposta incorreta", { exact: true }).isVisible());
-  if (width === 360 && theme === "dark") {
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await page.screenshot({ path: join(evidence, "360px-dark-incorrect.png"), fullPage: true });
-  }
-  await navigate(page, "hard");
-  assert.ok(await button(page).isDisabled());
-  await radio(page, "B").check();
-  await confirm(page, "hard");
-  await openResolution(page, "hard");
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await page.screenshot({ path: join(evidence, width + "px-" + theme + ".png"), fullPage: true });
-  await page.goBack();
-  await show(page, "medium");
-  await openResolution(page, "medium");
-  await page.goBack();
-  await show(page, "easy");
-  await openResolution(page, "easy");
-  await page.goForward();
-  await show(page, "medium");
-  await page.goForward();
-  await show(page, "hard");
-  await openResolution(page, "hard");
-  assertPublic(await bodyText(await page.reload()));
-  await show(page, "hard");
-  assert.equal(await details(page).count(), 0);
-  assert.equal(await page.locator("main input:checked").count(), 0);
-  assert.ok(await button(page).isDisabled());
-  for (const difficulty of Object.keys(questions)) {
-    assertPublic(await bodyText(await page.request.get(questionUrl(difficulty))));
-    const reply = await page.request.get(questionUrl(difficulty) + "&_rsc=sprint-review", { headers: { RSC: "1" } });
-    assert.match(reply.headers()["content-type"], /text\/x-component/);
-    assertPublic(await bodyText(reply));
-  }
-}
-
-async function recoveryAndRace(page) {
-  const started = Promise.withResolvers();
-  const delayed = Promise.withResolvers();
-  let attempts = 0;
-  await page.route("**/*", async (route) => {
-    if (!isAction(route.request())) return route.continue();
-    attempts++;
-    if (attempts === 1) return route.fulfill({ status: 200, contentType: "text/plain", body: "Invalid transport response" });
-    if (attempts === 2) return route.continue({ postData: JSON.stringify(["rectangle-cutout", "theater-rows-a"]) });
-    started.resolve();
-    await delayed.promise;
-    return route.continue();
-  });
   try {
-    await page.goto(base.href);
-    await radio(page, "C").check();
-    await button(page).click();
-    await status(page).getByText("Não foi possível enviar a resposta. Tente novamente.", { exact: true }).waitFor();
-    assert.equal(await details(page).count(), 0);
-    assert.ok(await radio(page, "C").isChecked());
-    const invalidReply = page.waitForResponse((response) => isAction(response.request()));
-    await button(page).click();
-    const invalidBody = await bodyText(await invalidReply);
-    assertPublic(invalidBody);
-    assert.ok(invalidBody.includes('"ok":false'));
-    await status(page).getByText("Não foi possível validar a resposta. Tente novamente.", { exact: true }).waitFor();
-    assert.equal(await details(page).count(), 0);
-    assert.ok(await radio(page, "C").isChecked());
-    const request = page.waitForRequest(isAction);
-    await button(page).evaluate((element) => { element.click(); element.click(); });
-    await request;
-    await started.promise;
-    await status(page).getByText("Corrigindo resposta…", { exact: true }).waitFor();
-    await navigate(page, "medium");
-    await radio(page, "A").check();
-    delayed.resolve();
-    await navigate(page, "easy");
-    await openResolution(page, "easy");
-    await navigate(page, "medium");
-    assert.ok(await radio(page, "A").isChecked());
-    assert.ok(await button(page).isEnabled());
-    assert.equal(await details(page).count(), 0);
-    assert.equal(attempts, 3);
-  } finally {
-    delayed.resolve();
-  }
-}
+    const desktop = await newPage(1440);
+    currentPage = desktop;
+    await assertPublic(await desktop.goto(base));
+    await status(desktop).getByText(unavailable, { exact: true }).waitFor();
+    step = "publicação do desafio de teste";
+    const items = await publish();
+    privateMarkers = items.map(({ marker }) => marker);
+    for (const page of [desktop, await newPage(360)]) {
+      currentPage = page;
+      const width = page.viewportSize().width;
+      step = `${width}px, abertura do desafio publicado`;
+      const errors = [];
+      page.on("pageerror", (error) => errors.push(error.name));
+      await assertPublic(await page.goto(base));
+      assert.equal(await page.locator("time").getAttribute("datetime"), date);
+      const navigation = page.getByRole("navigation", { name: "Dificuldade do desafio" });
+      await navigation.getByRole("link").last().waitFor();
+      assert.deepEqual(await navigation.getByRole("link").allTextContents(), difficulties.map(([, label]) => label));
+      for (const [index, [difficulty, label]] of difficulties.entries()) {
+        step = `${width}px, ${label}, apresentação`;
+        const item = items[index];
+        const link = navigation.getByRole("link", { name: label, exact: true });
+        await link.click();
+        await page.waitForURL(`**/?difficulty=${difficulty}`);
+        await page.waitForFunction((expected) => document.querySelector(`main input[name="${expected}"]`), item.itemId);
+        assert.equal(await link.getAttribute("aria-current"), "page");
+        const url = `${base}/?difficulty=${difficulty}`;
+        await assertPublic(await page.request.get(url));
+        const flight = await page.request.get(`${url}&_rsc=frontend-rehearsal`, { headers: { RSC: "1" } });
+        assert.match(flight.headers()["content-type"], /text\/x-component/);
+        await assertPublic(flight);
+        assert.equal(await details(page).count(), 0);
+        assert.ok(await confirm(page).isDisabled());
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+        if (difficulty === "easy") {
+          const image = figureLocator(page).getByRole("img");
+          await image.waitFor();
+          await image.evaluate((element) => element.decode());
+          assert.ok(await image.getAttribute("alt"));
+          assert.deepEqual(await image.evaluate((element) => [element.naturalWidth, element.naturalHeight]), [figure.width, figure.height]);
+          const src = await image.getAttribute("src");
+          assert.match(src, /^data:image\/png;base64,/);
+          assert.equal(createHash("sha256").update(Buffer.from(src.split(",")[1], "base64")).digest("hex"), figure.sha256.slice(2));
+          assert.ok((await figureLocator(page).locator("figcaption").textContent()).includes(figure.source_label));
+          for (const path of [`/content/${figure.id}.png`, `/assets/${figure.id}`, `/api/assets/${figure.id}`,
+            `/.ingestion/assets/${figure.id}.png`, `/assets/%2e%2e%2f.ingestion%2fassets%2f${figure.id}.png`]) {
+            assert.equal((await page.request.get(base + path)).status(), 404);
+          }
+        }
+        if (difficulty === "medium") assert.ok(await page.getByRole("table").first().isVisible());
+        if (difficulty === "hard") assert.ok(await page.locator("article math").count() > 0);
+        step = `${width}px, ${label}, correção`;
+        const correct = difficulty !== "medium";
+        const selected = await choose(page, item, correct);
+        const selectedId = await selected.getAttribute("value");
+        let attempts = 0;
+        const gate = Promise.withResolvers();
+        const pauseAction = async (route) => {
+          if (isAction(route.request())) {
+            attempts++;
+            await gate.promise;
+          }
+          await route.continue();
+        };
+        await page.route("**/*", pauseAction);
+        try {
+          const reply = page.waitForResponse((response) => isAction(response.request()));
+          await confirm(page).evaluate((button) => { button.click(); button.click(); });
+          await status(page).getByText("Corrigindo resposta…", { exact: true }).waitFor();
+          assert.ok(await page.getByRole("button", { name: "Enviando…" }).isDisabled());
+          gate.resolve();
+          const response = await reply;
+          assert.ok(response.headers()["cache-control"]?.includes("no-store"));
+          assert.deepEqual(JSON.parse(response.request().postData()), [item.itemId, selectedId]);
+          const actionBody = await response.text();
+          assert.ok(actionBody.includes("correctAlternativeId") && actionBody.includes(item.correctId));
+          assert.equal(attempts, 1);
+        } finally {
+          gate.resolve();
+          await page.unroute("**/*", pauseAction);
+        }
+        await status(page).getByText(correct ? "Você acertou!" : "Você errou.", { exact: true }).waitFor();
+        assert.ok(await selected.isDisabled());
+        const summary = details(page).locator("summary");
+        await summary.press("Enter");
+        assert.ok(await details(page).getByText(/Alternativa correta: [A-E]/).isVisible());
+        assert.ok((await details(page).textContent()).includes(item.marker), "O trecho esperado da resolução não apareceu.");
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.screenshot({ path: join(evidence, `${width}-${difficulty}.png`), fullPage: true });
+      }
+      await page.goBack();
+      await navigation.getByRole("link", { name: "Média", exact: true }).and(page.locator('[aria-current="page"]')).waitFor();
+      assert.deepEqual(errors, []);
+      console.log(`Desafio real no navegador ${width}px: três dificuldades, E101, tabela, fórmula, correção e resolução.`);
+      if (page !== desktop) await page.close();
+    }
 
-const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_BROWSER });
-const results = [];
-async function scenario(name, width, theme, run) {
-  const page = await browser.newPage({ viewport: { width, height: 900 }, colorScheme: theme, hasTouch: width === 360 });
-  page.setDefaultTimeout(7000);
-  const errors = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  page.on("console", (message) => {
-    if (["warning", "error"].includes(message.type())) errors.push(message.text());
-  });
-  try {
-    await run(page, width, theme);
-    assert.deepEqual(errors, []);
-    results.push({ name, width, theme, status: "passed" });
-    console.log(name, width, theme, "PASS");
+    currentPage = desktop;
+    step = "identificadores inválidos";
+    await desktop.goto(base);
+    await choose(desktop, items[0], true);
+    const override = async (argumentsSent, message) => {
+      const intercept = async (route) => isAction(route.request())
+        ? route.continue({ postData: JSON.stringify(argumentsSent) }) : route.continue();
+      await desktop.route("**/*", intercept);
+      try {
+        await confirm(desktop).click();
+        await status(desktop).getByText(message).waitFor();
+        assert.equal(await details(desktop).count(), 0);
+      } finally {
+        await desktop.unroute("**/*", intercept);
+      }
+    };
+    await override(["invalid-item", "A"], /Não foi possível validar/);
+    await override([items[0].itemId, "unknown-option"], /não está mais disponível/);
+    await desktop.getByRole("button", { name: "Atualizar desafio" }).click();
+    await choose(desktop, items[0], false);
+    step = "falha de conexão de correção";
+    await withoutGradingConnection(async () => {
+      await confirm(desktop).click();
+      await status(desktop).getByText(/A correção está temporariamente indisponível/).waitFor();
+      assert.equal(await details(desktop).count(), 0);
+    });
+    step = "virada da data oficial";
+    const history = await newPage(360);
+    await history.goto(`${base}/?difficulty=easy`);
+    await history.getByRole("link", { name: "Média", exact: true }).click();
+    await history.waitForURL("**/?difficulty=medium");
+    const active = await newPage(360);
+    await active.clock.install();
+    await active.goto(base);
+    await active.locator("time").waitFor();
+    await choose(active, items[0], true);
+    const late = await newPage(360);
+    await late.clock.install();
+    await late.goto(base);
+    await choose(late, items[0], true);
+    const graded = Promise.withResolvers();
+    const release = Promise.withResolvers();
+    await late.route("**/*", async (route) => {
+      if (!isAction(route.request())) return route.continue();
+      const fetched = route.fetch({ timeout: 8_000 });
+      graded.resolve(fetched.then((response) => response.text()));
+      const response = await fetched;
+      await release.promise;
+      await route.fulfill({ response });
+    });
+    const lateReply = late.waitForResponse((response) => isAction(response.request()));
+    await confirm(late).click();
+    try {
+      assert.match(await graded.promise, /correctAlternativeId/);
+      await nextDay(async () => {
+        await confirm(desktop).click();
+        await status(desktop).getByText(/não está mais disponível/).waitFor();
+        const html = await assertPublic(await desktop.request.get(base));
+        assert.ok(html.includes(unavailable) && !html.includes(figure.id));
+        await desktop.getByRole("button", { name: "Atualizar desafio" }).click();
+        await status(desktop).getByText(unavailable, { exact: true }).waitFor();
+        await active.clock.fastForward(61_000);
+        await status(active).getByText(unavailable, { exact: true }).waitFor();
+        await history.goBack();
+        await status(history).getByText(unavailable, { exact: true }).waitFor();
+        await late.getByRole("link", { name: "Média", exact: true }).click();
+        await status(late).getByText(unavailable, { exact: true }).waitFor();
+        release.resolve();
+        await (await lateReply).finished();
+      });
+    } finally {
+      release.resolve();
+    }
+    await active.clock.fastForward(61_000);
+    await active.locator("time").waitFor();
+    assert.equal(await active.locator("input:checked").count(), 0);
+    await late.clock.fastForward(61_000);
+    await late.locator("time").waitFor();
+    await late.getByRole("link", { name: "Fácil", exact: true }).click();
+    await late.waitForURL("**/?difficulty=easy");
+    await radios(late).first().waitFor();
+    assert.equal(await late.locator("input:checked").count(), 0);
+    assert.equal(await details(late).count(), 0);
+    await late.close();
+    await active.close();
+    await history.close();
+    step = "retorno inválido de leitura";
+    await invalidReading(async () => {
+      await assertPublic(await desktop.reload());
+      await status(desktop).getByText(temporary, { exact: true }).waitFor();
+    });
+    step = "lousa";
+    await verifyWhiteboard(items);
+    step = "retirada de questão";
+    await desktop.reload();
+    await choose(desktop, items[0], true);
+    await withdraw();
+    await confirm(desktop).click();
+    await status(desktop).getByText(/não está mais disponível/).waitFor();
+    const withdrawn = await assertPublic(await desktop.request.get(base));
+    assert.ok(withdrawn.includes(unavailable) && !withdrawn.includes(figure.id));
+    console.log(`Falhas, virada, retirada e respostas públicas verificadas. Capturas privadas em ${evidence}`);
+  } catch (error) {
+    await currentPage?.screenshot({ path: join(evidence, "failure.png"), fullPage: true }).catch(() => {});
+    console.error(`Falha no navegador em ${step}. Capturas parciais em ${evidence}`);
+    const origin = error.stack?.split("\n").find((line) => /at .*daily-challenge-e2e\.mjs:\d+/.test(line));
+    if (origin) console.error(origin.trim());
+    throw error;
   } finally {
-    await page.close();
+    await browser.close();
   }
-}
-
-try {
-  for (const width of [360, 768, 1440]) {
-    for (const theme of ["light", "dark"]) await scenario("integrated", width, theme, integrated);
-  }
-  await scenario("recovery and race", 360, "light", recoveryAndRace);
-  await writeFile(join(evidence, "playwright.json"), JSON.stringify(results, null, 2));
-  console.log(evidence);
-} finally {
-  await browser.close();
 }

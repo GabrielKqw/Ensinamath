@@ -138,8 +138,7 @@ async function assertPublicUnavailable(admin, reader, grader, challengeId) {
   }
 }
 
-async function rehearseRealCalendar(admin, editor, reader, grader, path) {
-  const { tables, plan } = JSON.parse(readFileSync(path, "utf8"));
+export async function restoreCalendarCatalog(admin, tables) {
   // Restore the catalog through its normal draft and approval guards in the disposable database.
   const versionsTable = "question_catalog.question_versions";
   await admin.query("BEGIN");
@@ -160,12 +159,18 @@ async function rehearseRealCalendar(admin, editor, reader, grader, path) {
     assert.equal(inventory.versions.length, 300);
     assert.ok(inventory.versions.every(({ issue }) => issue === null));
     assert.equal(new Set(inventory.versions.map(({ root }) => root)).size, 300);
-    assert.deepEqual(planCalendar(inventory, "2090-01-01", 100), plan);
     await admin.query("COMMIT");
+    return inventory;
   } catch (error) {
     await admin.query("ROLLBACK");
     throw error;
   }
+}
+
+async function rehearseRealCalendar(admin, editor, reader, grader, path) {
+  const { tables, plan } = JSON.parse(readFileSync(path, "utf8"));
+  const inventory = await restoreCalendarCatalog(admin, tables);
+  assert.deepEqual(planCalendar(inventory, "2090-01-01", 100), plan);
   const requested = JSON.stringify(plan);
   assert.deepEqual(await query(editor, inspect, [requested]), { issues: [], reservations: [] });
   const report = await query(editor, reserve, [requested]);

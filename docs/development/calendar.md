@@ -36,6 +36,30 @@ O planejador busca uma atribuição de raízes únicas por dificuldade e data. Q
 
 ## Ensaio de integração na etapa 4.9
 
-O plano privado registra as posições ordinais de 1 a 100, com as versões na ordem fácil, média e difícil. Para o ensaio, restaure o catálogo e os recursos autorizados em ambiente descartável e associe a posição 1 à data oficial lida nesse ambiente. Some um dia civil por posição. Reserve o plano e publique apenas as datas que o ensaio precisa exercitar.
+Prepare uma cópia autorizada do catálogo em JSON fora do repositório, com o
+objeto `tables` usado pelo [ensaio do calendário](../../scripts/db-integration/calendar.mjs).
+As chaves são os nomes qualificados das tabelas da restauração e os valores
+são arrays de linhas completas, incluindo as tabelas sem registros como `[]`.
+Se a origem for o PostgreSQL persistente, confira o cluster e exporte em
+sessão somente leitura. O JSON inclui gabaritos e metadados editoriais. Guarde-o
+em armazenamento privado, junto da cópia autorizada da figura de E101.
 
-Reaproveite a verificação de destino descartável da suíte PostgreSQL. A conexão de teste do frontend deve usar o destino autenticado do ensaio, na porta 54323, e as credenciais efêmeras dos papéis de leitura e correção. O fluxo atual de runtime aponta para o persistente na porta 54322. Na integração, exercite pelo navegador a indisponibilidade antes da publicação, a apresentação das três dificuldades após publicar, a correção de uma resposta e os recursos visuais autorizados. Remova o ambiente ao terminar. A materialização oficial fica para a Sprint 07.
+Indique em `DAILY_CHALLENGE_ASSET_DIR` o caminho absoluto do diretório privado
+que contém o PNG de E101, nomeado pelo UUID do recurso. O executor extrai o hash
+esperado da cópia do catálogo. Se a cópia incluir outras figuras PNG de
+apresentação, informe também o UUID de E101 em `E2E_E101_ASSET_ID`.
+Use os comandos abaixo com [Playwright configurado](testing.md#testes-no-navegador).
+
+```bash
+npm run build
+npm run test:db -- --frontend-rehearsal <copia-privada.json>
+```
+
+O executor restaura a cópia no cluster autenticado em `127.0.0.1:54323`. O
+planejador monta um dia na data oficial lida nesse cluster, com uma questão
+por dificuldade e exemplos de figura, tabela e fórmula. O papel editorial
+reserva e publica só esse desafio. O Next.js recebe os logins efêmeros de
+leitura e correção. O teste verifica indisponibilidade, correção, retirada,
+virada simulada, figura e lousa. O executor encerra o frontend e remove o
+ambiente descartável ao terminar. As capturas contêm questões e resoluções e
+devem permanecer privadas. A materialização oficial fica para a Sprint 07.

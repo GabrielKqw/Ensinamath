@@ -31,7 +31,7 @@ function requireShape(condition: unknown): asserts condition {
   if (!condition) throw invalidPayload;
 }
 
-function isUuid(value: unknown): value is string {
+export function isUuid(value: unknown): value is string {
   return typeof value === "string" && value.length === 36 && uuidPattern.test(value);
 }
 

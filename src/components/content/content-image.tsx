@@ -1,19 +1,20 @@
 import { MathText } from "@/components/math/math-text";
-import type { ImageBlock } from "@/features/daily-challenge/question";
+import type { DailyChallengeImageReference } from "@/features/daily-challenge/challenge-models";
+import { ContentSource } from "./content-source";
 import { resolveContentImage } from "./content-image-assets";
 import { ContentImageFrame } from "./content-image-frame";
 
-export function ContentImage({ src, alt, caption }: Omit<ImageBlock, "kind">) {
-  const image = resolveContentImage(src);
+export async function ContentImage({ block }: { block: DailyChallengeImageReference }) {
+  const { assetId, alt, caption, resource } = block;
+  const image = await resolveContentImage(block);
 
   return (
-    <figure className="min-w-0">
-      <ContentImageFrame key={image?.src} image={image} alt={alt} />
-      {caption && (
-        <figcaption className="mt-2 text-center text-sm text-muted-foreground">
-          <MathText text={caption} />
-        </figcaption>
-      )}
+    <figure data-asset-id={assetId} className="min-w-0">
+      <ContentImageFrame key={assetId + Boolean(image)} image={image} alt={alt} />
+      <figcaption className="mt-2 text-center text-sm text-muted-foreground">
+        {caption && <span className="block"><MathText text={caption} /></span>}
+        <ContentSource label={resource.sourceLabel} url={resource.sourceUrl} />
+      </figcaption>
     </figure>
   );
 }

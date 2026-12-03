@@ -2,18 +2,21 @@
 
 import type { ReactElement } from "react";
 import { ContentRenderer } from "@/components/content/content-renderer";
-import { gradeAnswer, type GradedAnswer } from "./answer-grading";
-import { sampleQuestions } from "./sample-questions";
+import { gradeItem } from "./challenge-access";
+import type { DailyItemGrade } from "./challenge-models";
 
-export type ConfirmedAnswer = GradedAnswer & { resolution: ReactElement };
+export type ConfirmedAnswer = Omit<DailyItemGrade, "solution"> & { ok: true; resolution: ReactElement };
+export type ConfirmationFailure = "connection" | "validation" | "unavailable";
 
 export async function confirmAnswer(
   questionId: unknown,
   alternativeId: unknown,
-): Promise<ConfirmedAnswer | { ok: false }> {
-  const result = gradeAnswer(sampleQuestions, questionId, alternativeId);
-  if (!result.ok) return result;
+): Promise<ConfirmedAnswer | { ok: false; reason: ConfirmationFailure }> {
+  const result = await gradeItem(questionId, alternativeId);
+  if (result.status === "invalid_input") return { ok: false, reason: "validation" };
+  if (result.status === "unavailable") return { ok: false, reason: "unavailable" };
+  if (result.status !== "ok") return { ok: false, reason: "connection" };
 
-  const { solution, ...grade } = result;
-  return { ...grade, resolution: <ContentRenderer blocks={solution} /> };
+  const { solution, ...grade } = result.value;
+  return { ok: true, ...grade, resolution: <ContentRenderer blocks={solution} /> };
 }

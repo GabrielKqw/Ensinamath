@@ -73,7 +73,7 @@ O inventário abaixo vem do repositório. O mapeamento das questões em memória
 | Unitários de contrato e acesso da DAL | Matemática / Álgebra | **Sem correspondência no nível correto.** `algebra` é um assunto, e o texto não identifica um subassunto. Manter essas strings nas fixtures de payload, pois o contrato público continua aceitando rótulos legados. |
 | Casos negativos e Playwright | `Outro` / `Subtema`, strings em branco, ausências e títulos das questões em memória | Mutações negativas e asserções visuais. Preservar os testes. Apenas os três pares autorais acima entram na avaliação de mapeamento. |
 
-[Amostras autorais](../../src/features/daily-challenge/sample-questions.ts) · [Fixtures editoriais](../../scripts/db-integration/editorial-fixtures.sql) · [Testes de schema](../../supabase/tests/question-bank.sql) · [Testes da DAL](../../tests/challenge-contracts.test.mjs)
+Os três exemplos autorais em memória registram o mapeamento histórico do protótipo. [Fixtures editoriais](../../scripts/db-integration/editorial-fixtures.sql) · [Testes de schema](../../supabase/tests/question-bank.sql) · [Testes da DAL](../../tests/challenge-contracts.test.mjs)
 
 ### Transição excepcional
 

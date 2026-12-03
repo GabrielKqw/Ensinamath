@@ -2,6 +2,10 @@
 /1000 matematica.pdf
 /Ebook foco na questão.pdf
 .env*
+*.pem
+/.supabase/
+/supabase/.temp/
+/supabase/.branches/
 /AGENTS.md
 /AGENTS.override.md
 /.agents/

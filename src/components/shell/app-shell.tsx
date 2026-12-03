@@ -33,6 +33,7 @@ function Navigation() {
           <li>
             <Link
               href="/"
+              prefetch={false}
               aria-current="page"
               title="Desafio diário"
               className={rowClass + " bg-accent font-medium text-accent-foreground hover:bg-accent/80"}

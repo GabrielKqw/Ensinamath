@@ -11,7 +11,11 @@ test("rejects arbitrary destination arguments and inherited database settings", 
   assert.throws(() => validateIntegrationArgs(["--ingestion-rehearsal", "../external"]));
   assert.throws(() => validateIntegrationArgs(["--ingestion-rehearsal", "batch", "54322"]));
   assert.deepEqual(validateIntegrationArgs(["--ingestion-rehearsal", "batch"]), { batchId: "batch" });
+  assert.deepEqual(validateIntegrationArgs(["--frontend-rehearsal", "private.json"]), { frontendSnapshot: "private.json" });
+  assert.throws(() => validateIntegrationArgs(["--frontend-rehearsal", "private.json", "54322"]));
   const run = createRun();
+  const frontend = createRun({ frontend: true });
+  assert.equal(integrationConnections(frontend, frontend.urls).read.database, `integration_${frontend.token}_calendar`);
   assert.throws(() => integrationConnections(run, {
     DATABASE_READ_URL: run.urls.read, DATABASE_GRADING_URL: run.urls.grading,
     PGHOST: "127.0.0.1", PGPORT: "54323",

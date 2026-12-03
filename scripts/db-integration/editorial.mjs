@@ -291,14 +291,17 @@ export async function testEditorialConcurrency({ admin, connect, connectEditor, 
     });
 
     await check("retirada editorial espera publicação e invalida o desafio recém-confirmado", async () => {
-      await admin.query(schedule(120, 7, 5, 6));
+      // Publish outside the 100-day window of earlier fixtures, including day 60's elapsed withdrawal.
+      await admin.query(`INSERT INTO ${challenges} (id, challenge_date, status)
+        SELECT ${day(270)}, challenge_date + 100, 'draft' FROM ${challenges} WHERE id = ${day(170)};
+        ${schedule(270, 7, 5, 6)}`);
       await race({
         editors: true,
-        before: publish(120),
+        before: publish(270),
         competing: `SELECT question_editorial.withdraw_version(${version(5)}, 'Retirada concorrente')`,
-        observe: async (client) => assert.equal(await scalar(client, challengeStatus(120)), "draft"),
+        observe: async (client) => assert.equal(await scalar(client, challengeStatus(270)), "draft"),
       });
-      assert.equal(await scalar(admin, challengeStatus(120)), "withdrawn");
+      assert.equal(await scalar(admin, challengeStatus(270)), "withdrawn");
       assert.equal(await scalar(admin, versionStatus(5)), "withdrawn");
     });
 

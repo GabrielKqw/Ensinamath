@@ -10,6 +10,7 @@ export function DifficultyNavigation({ active }: { active: QuestionDifficulty })
           <li key={value}>
             <Link
               href={{ pathname: "/", query: { difficulty: value } }}
+              prefetch={false}
               scroll={false}
               aria-current={value === active ? "page" : undefined}
               className="inline-flex min-h-11 min-w-11 items-center justify-center border-b-2 border-transparent px-3 text-sm font-medium text-muted-foreground hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:font-semibold aria-[current=page]:text-primary"

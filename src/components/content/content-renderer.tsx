@@ -2,11 +2,11 @@ import "server-only";
 import { Fragment, type ReactElement } from "react";
 import { MathExpression } from "@/components/math/math-expression";
 import { MathText } from "@/components/math/math-text";
-import type { ContentBlock } from "@/features/daily-challenge/question";
+import type { DailyChallengeBlock } from "@/features/daily-challenge/challenge-models";
 import { ContentImage } from "./content-image";
 import { ContentTable } from "./content-table";
 
-function renderBlock(block: ContentBlock): ReactElement {
+function renderBlock(block: DailyChallengeBlock): ReactElement {
   switch (block.kind) {
     case "text":
       return (
@@ -17,13 +17,13 @@ function renderBlock(block: ContentBlock): ReactElement {
     case "math":
       return <MathExpression latex={block.latex} display />;
     case "image":
-      return <ContentImage src={block.src} alt={block.alt} caption={block.caption} />;
+      return <ContentImage block={block} />;
     case "table":
       return <ContentTable headers={block.headers} rows={block.rows} />;
   }
 }
 
-export function ContentRenderer({ blocks }: { blocks: readonly ContentBlock[] }) {
+export function ContentRenderer({ blocks }: { blocks: readonly DailyChallengeBlock[] }) {
   if (blocks.length === 0) return null;
 
   return (

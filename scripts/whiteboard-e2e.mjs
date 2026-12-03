@@ -8,6 +8,10 @@ import { pathToFileURL } from "node:url";
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE
   ? pathToFileURL(resolve(process.env.PLAYWRIGHT_MODULE)).href
   : "playwright");
+const easyCorrect = process.env.E2E_EASY_CORRECT;
+const mediumIncorrect = process.env.E2E_MEDIUM_INCORRECT;
+assert.match(easyCorrect ?? "", /^[A-E]$/, "Informe a letra correta da questão fácil em E2E_EASY_CORRECT.");
+assert.match(mediumIncorrect ?? "", /^[A-E]$/, "Informe uma letra incorreta da questão média em E2E_MEDIUM_INCORRECT.");
 const base = new URL(process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000/");
 const evidence = await mkdtemp(join(tmpdir(), "ensinamath-whiteboard-e2e-"));
 const button = (page, name) => page.getByRole("button", { name, exact: true });
@@ -113,7 +117,7 @@ async function desktop(page) {
   await drag(page, [.50, .33], [.50, .68]);
   const erased = await raster(page);
   assert.ok(erased.ink > 0 && erased.ink < drawn.ink);
-  await radio(page, "C").check();
+  await radio(page, easyCorrect).check();
   await page.keyboard.press("Control+z");
   assert.deepEqual(await raster(page), erased);
   await canvas(page).press("Control+z");
@@ -133,7 +137,7 @@ async function desktop(page) {
   await button(page, "Confirmar resposta").click();
   await page.getByText("Você acertou!", { exact: true }).waitFor();
   await page.locator("main details summary").press("Enter");
-  await page.getByText("Alternativa correta: C.", { exact: true }).waitFor();
+  await page.getByText("Alternativa correta: " + easyCorrect + ".", { exact: true }).waitFor();
   await checkWidth(page);
   await page.screenshot({ path: join(evidence, "desktop.png") });
 
@@ -144,7 +148,7 @@ async function desktop(page) {
   const medium = await raster(page);
   assert.ok(medium.ink > 0);
   assert.notEqual(medium.mask, erased.mask);
-  await radio(page, "A").check();
+  await radio(page, mediumIncorrect).check();
   await button(page, "Confirmar resposta").click();
   await page.getByText("Você errou.", { exact: true }).waitFor();
 
@@ -168,6 +172,7 @@ async function desktop(page) {
   await page.goForward();
   await page.goForward();
   await page.waitForURL(new URL("?difficulty=hard", base).href);
+  await difficulty(page, "Difícil").and(page.locator('[aria-current="page"]')).waitFor();
   await closed(page);
   await open(page, "desktop");
   assert.deepEqual(await raster(page), hard);
@@ -202,7 +207,7 @@ async function responsive(page) {
   assert.equal(await page.locator("canvas").count(), 2);
   assert.ok(await focused(button(page, "Voltar à questão")));
   assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).overflowY), "hidden");
-  assert.equal(await radio(page, "C").evaluate((element) => {
+  assert.equal(await radio(page, easyCorrect).evaluate((element) => {
     element.focus();
     return element === document.activeElement;
   }), false);
@@ -273,10 +278,10 @@ async function concurrent(page) {
     await open(page, "desktop");
     await drag(page, [.31, .41], [.59, .41]);
     const saved = await raster(page);
-    await radio(page, "C").check();
+    await radio(page, easyCorrect).check();
     await button(page, "Confirmar resposta").click();
-    await page.getByText("Não foi possível enviar a resposta. Tente novamente.", { exact: true }).waitFor();
-    assert.ok(await radio(page, "C").isChecked());
+    await page.getByText("A correção está temporariamente indisponível. Tente novamente.", { exact: true }).waitFor();
+    assert.ok(await radio(page, easyCorrect).isChecked());
     await button(page, "Confirmar resposta").click();
     await page.getByText("Corrigindo resposta…", { exact: true }).waitFor();
     await pending.promise;
@@ -288,11 +293,11 @@ async function concurrent(page) {
     await page.mouse.up();
     await open(page, "desktop");
     await blank(page);
-    await radio(page, "A").check();
+    await radio(page, mediumIncorrect).check();
     const response = page.waitForResponse((reply) => actionRequest(reply.request()));
     hold.resolve();
     assert.ok((await response).ok());
-    assert.ok(await radio(page, "A").isChecked());
+    assert.ok(await radio(page, mediumIncorrect).isChecked());
     assert.equal(await page.locator("main details").count(), 0);
     await navigate(page, "Fácil", "easy");
     await page.getByText("Você acertou!", { exact: true }).waitFor();

@@ -59,7 +59,7 @@ test("preserves the selection after either failure and accepts a retry", () => {
   const selected = updateQuestionResponse(new Map(), "a", select("a1"));
   assert.equal(updateQuestionResponse(selected, "a", graded("a2")), selected);
   const pending = updateQuestionResponse(selected, "a", submit);
-  for (const reason of ["connection", "validation"]) {
+  for (const reason of ["connection", "validation", "unavailable"]) {
     const failed = updateQuestionResponse(pending, "a", { type: "failed", reason });
     assert.deepEqual(failed.get("a"), { status: "failed", alternativeId: "a1", reason });
     assert.deepEqual(updateQuestionResponse(failed, "a", submit).get("a"), pending.get("a"));

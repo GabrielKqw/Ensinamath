@@ -49,8 +49,10 @@ a senha administrativa fora dos logs e da configuração do Next.js.
 ## Configuração privada
 
 O [`.env.example`](../../.env.example) documenta as variáveis sem incluir senhas.
-A interface atual pode rodar com as URLs vazias. Para exercitar a camada de
-acesso a dados com os papéis provisionados, use `.env.local`.
+Configure as URLs em `.env.local` para executar o desafio diário com os papéis
+provisionados. Com configuração incompleta, a página informa indisponibilidade
+temporária. Se o banco responder que não há publicação elegível na data de
+Brasília, a página informa que não há desafio disponível para hoje.
 
 | Variável | Uso |
 |---|---|
@@ -61,6 +63,10 @@ acesso a dados com os papéis provisionados, use `.env.local`.
 As URLs de leitura e correção aceitam `postgres` ou `postgresql`, com usuário e
 senha explícitos e destino exato `127.0.0.1:54322/postgres`, sem parâmetros ou
 fragmentos. Codifique caracteres reservados da senha com `encodeURIComponent`.
+O executor do [ensaio do frontend](calendar.md#ensaio-de-integração-na-etapa-49)
+injeta as duas credenciais e o identificador efêmero do banco em `54323` apenas
+no processo Next.js do teste. A configuração exige o destino descartável exato
+para ambas as URLs quando esse identificador é informado.
 O destino local usa `ssl: false` em loopback. Para um destino hospedado,
 consulte os [requisitos de conexão e auditoria](../architecture/question-bank.md#auditoria-integrada-de-segurança-44b3).
 

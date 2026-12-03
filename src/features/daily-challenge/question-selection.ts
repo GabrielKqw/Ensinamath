@@ -1,10 +1,8 @@
-import type { ConfirmedAnswer } from "./confirm-answer";
-
-type FailureReason = "connection" | "validation";
+import type { ConfirmationFailure, ConfirmedAnswer } from "./confirm-answer";
 
 type QuestionResponse = { alternativeId: string } & (
   | { status: "selected" | "submitting" }
-  | { status: "failed"; reason: FailureReason }
+  | { status: "failed"; reason: ConfirmationFailure }
   | { status: "graded"; result: ConfirmedAnswer }
 );
 
@@ -13,7 +11,7 @@ export type QuestionResponses = ReadonlyMap<string, QuestionResponse>;
 type ResponseEvent =
   | { type: "select"; alternativeId: string }
   | { type: "submit" }
-  | { type: "failed"; reason: FailureReason }
+  | { type: "failed"; reason: ConfirmationFailure }
   | { type: "graded"; result: ConfirmedAnswer };
 
 export function updateQuestionResponse(

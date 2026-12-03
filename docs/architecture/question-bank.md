@@ -1,6 +1,6 @@
 # Banco de questões do EnsinaMath
 
-**Status · Sprint 04.** A arquitetura foi aprovada na revisão 4.1B. O schema e a integridade transacional foram auditados na 4.3C. A tarefa 4.4 foi concluída com a aprovação da auditoria integrada 4.4B.3. A tarefa 4.5 foi concluída com a aprovação da auditoria integrada 4.5E da camada de acesso a dados. As migrações e os testes SQL ficam em `supabase/`. O protótipo usa dados em memória e questões autorais. O escopo vigente e as etapas de entrega estão na [especificação de produto](../product/specification.md) e no [roadmap](../product/roadmap.md).
+**Status · Sprint 04.** A arquitetura foi aprovada na revisão 4.1B. O schema e a integridade transacional foram auditados na 4.3C. A tarefa 4.4 foi concluída com a aprovação da auditoria integrada 4.4B.3. A tarefa 4.5 foi concluída com a aprovação da auditoria integrada 4.5E da camada de acesso a dados. As migrações e os testes SQL ficam em `supabase/`. O frontend usa o catálogo e o calendário do PostgreSQL. O escopo vigente e as etapas de entrega estão na [especificação de produto](../product/specification.md) e no [roadmap](../product/roadmap.md).
 
 ## Requisitos e decisão
 
@@ -12,20 +12,18 @@ O **modelo híbrido aprovado** reúne as dez entidades iniciais do dicionário d
 
 ## Compatibilidade com o código atual
 
-| Código atual | Mapeamento proposto |
+| Código atual | Mapeamento |
 |---|---|
-| `Question.id` e `difficulty` | Preservar os IDs de texto das três questões autorais. A dificuldade pertence à versão e aceita `easy`, `medium` ou `hard`. |
+| `DailyChallengeItem.itemId` e `difficulty` | UUID do item diário e dificuldade da versão fixada. |
 | `subject`, `subtopic` e `statement` | Tema e subtema obrigatórios na versão, vinculados à classificação principal da taxonomia ativa. Enunciado em JSONB. |
-| `supportingTextId?` e `SupportingText.content` | FK opcional para a revisão de um texto compartilhado. Hoje o tipo prevê essa referência, e `ChallengeQuestion` renderiza apenas o enunciado e as alternativas. A composição do texto de apoio será uma integração futura. |
-| `QuestionAlternative.id` e `content` | ID textual no escopo da versão e corpo em JSONB. A posição explícita reconstrói o array que a UI usa para gerar as letras. O protótipo tem cinco alternativas por questão. A UI já percorre um array e a regra editorial de 2 a 5 será validada na aprovação. |
-| `QuestionAnswer.correctAlternativeId` e `solution` | Registro privado por versão. Uma FK composta garante que o gabarito aponte para uma alternativa da própria versão. A resolução usa os mesmos tipos de bloco. |
-| `QuestionOrigin` e `UsagePermission` | Procedência privada por versão. O modelo diário usa atribuição pública própria, com `external` e `originalReference` textual, inclusive referências alfanuméricas. |
-| `possibleDuplicateIds?` | Pares entre IDs estáveis para triagem editorial. O calendário usa a identidade canônica após a revisão. O adaptador pode reconstruir a lista para uso interno. |
-| `ContentRenderer`, `MathText` e `MathExpression` | O modelo diário reutiliza os blocos de texto, matemática e tabela. Imagens ficam como referências opacas até a etapa de entrega autorizada e integração com a renderização. |
-| `confirmAnswer` e `gradeAnswer` | Hoje recebem questão e alternativa, conferem pertencimento e devolvem a correção e a resolução daquela questão. Futuramente a ação recebe a identidade do item diário e carrega a versão fixada nele. |
-| `QuestionSelectionProvider` e `DailyScratchpadProvider` | Hoje os mapas separados são indexados por questão e vivem no layout do desafio. A troca de data exigirá escopo por desafio, com chaves por item e proteção contra retornos pendentes. |
+| `support` e `attribution` | A projeção pública inclui a revisão do texto de apoio e seus créditos, quando houver. A procedência editorial da questão é projetada como atribuição pública. |
+| `alternatives` | ID textual no escopo da versão e corpo em JSONB. A ordem da projeção define as letras exibidas. |
+| `correctAlternativeId` e `solution` | Registro privado por versão. Uma FK composta garante que o gabarito aponte para uma alternativa da própria versão. A resolução usa os mesmos tipos de bloco. |
+| `ContentRenderer`, `MathText` e `MathExpression` | Renderizam os blocos validados. A imagem parte de uma referência opaca e só é incorporada à resposta que autorizou seu uso. |
+| `confirmAnswer` e `gradeItem` | Validação e correção por UUID do item diário e ID textual da alternativa. |
+| `QuestionSelectionProvider` e `DailyScratchpadProvider` | Mapas separados do layout, indexados por UUID do item. A trava local associa a resposta pendente ao item que a originou. |
 
-[Tipos atuais](../../src/features/daily-challenge/question.ts) · [Amostras autorais](../../src/features/daily-challenge/sample-questions.ts) · [Renderizador](../../src/components/content/content-renderer.tsx) · [Correção atual](../../src/features/daily-challenge/confirm-answer.tsx) · [Layout atual](<../../src/app/(daily-challenge)/layout.tsx>).
+[Modelos](../../src/features/daily-challenge/challenge-models.ts) · [Renderizador](../../src/components/content/content-renderer.tsx) · [Correção](../../src/features/daily-challenge/confirm-answer.tsx) · [Layout](<../../src/app/(daily-challenge)/layout.tsx>).
 
 ## Entidades e cardinalidades
 
@@ -123,11 +121,11 @@ JSONB é a representação de JSON armazenada pelo PostgreSQL. A ordem dos eleme
 - **Aplicação** — validar cada bloco em tempo de execução na ingestão e antes de aprovar, pois os tipos TypeScript não validam dados recebidos. Verificar limites de tamanho, LaTeX compatível com as regras atuais e sem modo confiável, tabelas retangulares de strings, texto alternativo significativo em figuras informativas e IDs de recursos existentes. Ao ler, falhar de forma controlada diante de formatos desconhecidos ou dados inválidos. Só adicionar um novo `content_format` quando o formato mudar de modo incompatível.
 - **Referências em JSONB** — uma FK comum não protege valores aninhados. A rotina de publicação resolve todos os IDs usados no enunciado, apoio, opções e resolução, inclusive suas permissões. As regras de escrita impedem apagar ou substituir arquivos associados a publicações. No volume inicial, a análise de impacto pode percorrer esses JSONBs sob demanda. Uma tabela de vínculos de recursos passa a fazer sentido quando a busca inversa ou a exclusão granular precisar de garantia declarativa.
 
-**Figuras.** As chaves de armazenamento são imutáveis. Preferir objetos privados para o catálogo. Arquivos locais catalogados ficam fora de `public/` do Next.js e de outros diretórios servidos diretamente. A figura estática atual faz parte do protótipo e precisará passar pelo adaptador antes de entrar no catálogo com retirada controlada. URLs oficiais servem de referência, pois carregar de terceiros introduz risco de troca de bytes, indisponibilidade e rastreamento. Validar bytes, tamanho e dimensões. Preferir PNG, JPEG ou WebP e submeter SVG a revisão ou sanitização específica.
+**Figuras.** Os arquivos catalogados ficam em armazenamento privado, fora de `public/`. A aplicação incorpora o raster autorizado na resposta depois de conferir seu identificador, formato, tamanho e SHA-256. URLs oficiais servem de referência para os créditos.
 
 - **`presentation`** — pode compor enunciado, apoio ou alternativas. Nesses usos, a entrega exige que o recurso autorizado esteja vinculado à apresentação do desafio atual. Pode também aparecer na resolução.
-- **`solution_only`** — a validação rejeita seu uso nos blocos de apresentação. Para os recursos entregues pela resolução, a correção emite acesso de curta duração, vinculado ao item confirmado e às figuras que compõem a resolução. O servidor verifica essa autorização e o estado do desafio, do item e do recurso a cada entrega. Uma confirmação admitida antes da virada pode autorizar os próprios recursos da resolução por tempo curto, enquanto o desafio continuar publicado e o item e os recursos permanecerem elegíveis quanto a retirada e permissão. Isso não admite nova correção após a virada.
-- **Entrega e retirada** — a classificação orienta o fluxo, e a autorização depende das verificações do servidor. Para manter a retirada efetiva, preferir um endereço temporário que passe pelo servidor a entregar diretamente uma URL assinada do armazenamento, que poderia funcionar até expirar. Revalidar a retirada mesmo com um endereço ainda válido e impedir cache compartilhado de respostas sensíveis e de recursos sujeitos a retirada. Bytes já recebidos podem ter sido copiados.
+- **`solution_only`** — a validação rejeita seu uso nos blocos de apresentação. O raster pode compor a resposta de uma correção aceita pelo banco, após a conferência da data oficial, do item e do recurso.
+- **Entrega e retirada** — a Sprint 07 definirá o armazenamento durável e a entrega hospedada. A entrega deve preservar a checagem de elegibilidade e evitar cache compartilhado para recursos sujeitos a retirada. Bytes já recebidos podem ter sido copiados.
 
 ## Integridade, procedência e publicação
 
@@ -170,11 +168,11 @@ O [fluxo privado de planejamento](../development/calendar.md) sugere um bloco de
 | Identidade canônica | A raiz do grupo consolidado. Referência para as verificações de repetição do banco. |
 | `version_id` | O conteúdo, a classificação temática, a dificuldade, as opções e a correção que valem juntos. As posições das alternativas podem mudar entre versões. O gabarito referencia o ID da opção no escopo da versão. |
 | `challenge_id` e `challenge_date` | O desafio oficial e a data de Brasília que o identifica no calendário. |
-| `item_id` | O uso de uma versão em um desafio. Chave recomendada para rascunhos e respostas dentro do desafio e entrada da futura Server Action junto com o ID da alternativa. |
+| `item_id` | O uso de uma versão em um desafio. Chave de rascunhos e respostas e entrada da Server Action junto com o ID da alternativa. |
 
 **Desempenho histórico.** O vínculo entre item e versão é a referência arquitetural para preservar a dificuldade e o assunto apresentados ao estudante. As estatísticas devem manter a associação histórica com a classificação principal da versão respondida, inclusive se o catálogo ganhar nova versão, o rótulo temático mudar ou uma duplicata for consolidada. Em caso de retirada, aplica-se a política de retenção autorizada. A taxonomia ativa define a identidade temática estável. A Sprint 05 deve definir como obter e guardar essa associação no progresso local. A modelagem de contas e tentativas sincronizadas pertence ao planejamento da Sprint 06.
 
-O layout compartilhado atual mantém os provedores ao mudar a dificuldade. A integração futura deve entregar o ID do desafio a um limite de estado controlado pelos dados carregados no servidor e montá-lo com uma chave por desafio. Os mapas são indexados por item e sobrevivem à troca de dificuldade no mesmo dia. Quando a aplicação observar novo desafio, troca-se o escopo dos dois provedores juntos. A requisição de confirmação captura `item_id`, a alternativa e o escopo do desafio. A correção usa a data oficial capturada no início da operação no PostgreSQL e valida a versão fixada, o estado publicado e a elegibilidade. Após a virada, o PostgreSQL retorna indisponibilidade para um item do dia anterior, mesmo se o Next.js recebeu o pedido antes da virada. A interface poderá identificar a expiração ao revalidar o escopo do desafio. Uma resposta tardia só atualiza o escopo original se ele ainda estiver montado.
+A página entrega o UUID do desafio confirmado ao limite de estado dos dois provedores. Respostas e rascunhos são indexados por item e sobrevivem à troca de dificuldade no mesmo dia. Uma nova composição ou a ausência confirmada encerra a sessão anterior. Uma falha temporária de leitura preserva o último escopo conhecido. A requisição de confirmação envia `item_id` e a alternativa. A correção usa a data oficial capturada no início da operação no PostgreSQL e valida a versão fixada, o estado publicado e a elegibilidade. Após a virada, o PostgreSQL retorna indisponibilidade para um item do dia anterior, mesmo se o Next.js recebeu o pedido antes da virada. Uma resposta tardia só pode atualizar a sessão que a originou.
 
 **Caches e navegação.** Consultar a data vigente no servidor também ao navegar entre dificuldades e pelo histórico do navegador. No MVP, excluir dados diários do cache compartilhado e impedir que prefetch ou cache de navegação reaproveitem uma resposta de outra data como desafio atual. Revalidar a aba na virada quando ativa, ao voltar ao primeiro plano e ao restaurar pelo histórico do navegador. O cliente pode solicitar a revalidação, e o servidor decide a data. A confirmação continua protegida se a tela ainda exibir dados antigos. Caso se adote cache depois, condicionar a leitura à data oficial e à elegibilidade atual, com expiração na virada e invalidação por retirada.
 
@@ -354,8 +352,7 @@ SQLSTATE `0A000`, mensagem `challenge_requires_read_committed`.
 A camada de acesso valida formato e tamanho dos parâmetros antes de
 enviar `uuid` e `text` pelo driver, mapeia `NULL` para indisponibilidade
 e sanitiza erros do driver, inclusive falhas de conversão anteriores à
-entrada da função. A revalidação no cliente e a entrega HTTP de recursos
-ficam para a integração. O Next.js ainda usa os dados em memória.
+entrada da função. O Next.js consome as mesmas operações na interface.
 [Parâmetros no PostgreSQL](https://www.postgresql.org/docs/17/libpq-exec.html).
 
 **Acesso PostgreSQL (4.5C).** `readToday()` usa o pool `read`, e
@@ -381,7 +378,8 @@ O banco e as identidades são conferidos antes das chamadas da feature.
 A suíte roda nos destinos descartáveis da instalação limpa e da
 atualização com dados sintéticos. Cada importação do teste usa os pools
 da sua própria rota, sem reaproveitar o módulo associado à outra.
-A configuração de runtime continua limitada ao destino de desenvolvimento.
+A configuração de runtime aceita o destino de desenvolvimento e, durante o
+ensaio, o banco descartável explícito.
 [Testes PostgreSQL da camada](../../scripts/db-integration/operational.mjs).
 
 **Modelos do desafio diário (4.5D).** `DailyChallengePresentation` e
@@ -394,14 +392,34 @@ entrega o valor validado diretamente, sem uma segunda reconstrução.
 
 O modelo reutiliza a dificuldade e os blocos de texto, matemática e
 tabela do protótipo. A imagem usa `assetId`, texto alternativo, legenda
-opcional e metadados públicos. `sourceUrl` serve para atribuição. O
-endereço de entrega pertence à integração futura de recursos.
+opcional e metadados públicos. `sourceUrl` serve para atribuição.
 
 Leitura, validação e correção usam o mesmo tipo de resultado, com as
 categorias possíveis em cada operação. As falhas carregam apenas a
-categoria e `unavailable` mantém a semântica de `NULL` SQL. A futura
-interface apresentará as mensagens e revalidará após virada ou retirada.
+categoria e `unavailable` mantém a semântica de `NULL` SQL.
 [Modelos e tipo de resultado](../../src/features/daily-challenge/challenge-models.ts).
+
+**Integração com a interface (4.9).** A página é dinâmica e consulta
+`readToday()` por requisição. Os links do desafio desativam o prefetch. A
+interface solicita uma nova leitura ao restaurar o histórico, retornar à
+aba e a cada minuto enquanto ela está visível. A ação de correção recebe
+apenas o ID do item e o da alternativa. O
+PostgreSQL revalida elegibilidade na data oficial e libera a resolução após
+a correção. O `NULL` da correção abrange item, alternativa, retirada e virada.
+Falhas do banco e retornos inválidos aparecem como indisponibilidade técnica.
+
+Os renderizadores só leem imagens projetadas pela operação que autorizou a
+exibição. Um diretório privado, configurado por `DAILY_CHALLENGE_ASSET_DIR`,
+guarda arquivos nomeados pelo UUID e pela extensão (`png`, `jpg`, `webp` ou
+`gif`). `DAILY_CHALLENGE_ASSET_HASHES` recebe um objeto JSON privado de UUID
+para SHA-256 hexadecimal registrado na revisão editorial. Monte o diretório
+fora do projeto com permissão de leitura para o servidor. O servidor confere
+o hash e incorpora até 1 MiB por imagem na resposta da operação. Uma figura
+ausente ou divergente aparece como indisponível com texto alternativo e
+crédito. Não há rota pública por UUID, otimização de imagem com cache ou
+chaves de armazenamento no navegador. Um ambiente hospedado pode montar
+o mesmo conjunto privado em runtime ou substituir o leitor por um serviço
+privado de objetos, preservando a verificação de integridade e a projeção.
 
 **Auditoria da DAL (4.5E).** Os validadores rejeitam strings vazias ou
 compostas apenas por espaços ASCII nos campos que têm restrição SQL de
@@ -493,7 +511,8 @@ integração em `127.0.0.1:54323`. O executor de integração comprova
 o vínculo entre contêiner, rede, volume, publicação e identidade do
 cluster antes de aplicar migrações ou remover recursos.
 A CLI 3.4.0 opera em diretório isolado com destino explícito e
-`db push --skip-vault`, precedido de `--dry-run`. O executor verifica a
+`db push --skip-vault`. Na suíte de migrações, o executor também usa
+`--dry-run` e verifica a
 ordem, o histórico e a reexecução das migrações. O pgTAP roda dentro
 do contêiner e valida o schema definitivo e o sintético. Os testes de driver
 usam papéis e dados sintéticos para exercitar leitura e correção. Uma suíte
@@ -501,10 +520,10 @@ separada conecta os quatro logins definitivos e confirma o fechamento do
 produto na instalação limpa e na atualização com dados.
 Consulte o [guia de testes de integração](../development/testing.md#integração-postgresql).
 
-O vocabulário temático inicial e os papéis do banco estão definidos. A 4.7 encerrou a importação e a aprovação do acervo inicial no catálogo local. O [guia editorial](../editorial/README.md) consolida as políticas e os critérios aplicados. Permanecem em aberto a operação de retenção em produção, a entrega controlada de recursos ao frontend e a proteção contra abuso. A escolha da data e a ativação editorial do calendário inicial pertencem à Sprint 07.
+O vocabulário temático inicial e os papéis do banco estão definidos. A 4.7 encerrou a importação e a aprovação do acervo inicial no catálogo local. O [guia editorial](../editorial/README.md) consolida as políticas e os critérios aplicados. Permanecem em aberto a operação de retenção em produção, a configuração da entrega hospedada e a proteção contra abuso. A escolha da data e a ativação editorial do calendário inicial pertencem à Sprint 07.
 
 1. Operacionalizar a revisão e a retirada, verificar os direitos de uso dos materiais candidatos e tratar a proteção contra abuso antes da integração pública.
 2. A 4.4B.2 define os grants, as oito operações editoriais e as funções de leitura e correção. A suíte cobre instalação limpa e atualização com dados sintéticos, além de testar chamadas em sessões autenticadas com os papéis definitivos. [Invariantes editoriais](../../supabase/tests/question-editorial.sql) · [Concorrência](../../scripts/db-integration/editorial.mjs) · [Acesso operacional](../../scripts/db-integration/operational.mjs).
 3. A 4.7 concluiu o piloto, ensaiou a ingestão reexecutável e aprovou as 300 versões autorais do acervo inicial. [Encerramento técnico](../development/ingestion.md#encerramento-da-47)
-4. Na 4.8, o [fluxo editorial do calendário](../development/calendar.md) passou a planejar e validar a composição e a janela de 100 dias, incluindo pares de equivalência entre raízes distintas. Na 4.9, integrar o desafio e a disponibilização controlada de recursos. Validar retiradas, horário oficial, cache, prefetch e concorrência.
-5. Vincular os provedores ao desafio diário e testar virada, navegação e respostas pendentes. Preparar o catálogo ampliado em lotes revisados e autorizados.
+4. Na 4.8, o [fluxo editorial do calendário](../development/calendar.md) passou a planejar e validar a composição e a janela de 100 dias, incluindo pares de equivalência entre raízes distintas. A 4.9 integra o desafio, vincula os provedores à composição oficial e controla a disponibilização de imagens.
+5. Preparar o catálogo ampliado em lotes revisados e autorizados.

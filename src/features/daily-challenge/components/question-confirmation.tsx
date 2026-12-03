@@ -1,7 +1,14 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { getAlternativeLabel } from "../question-selection";
 import { useQuestionSelection } from "./question-selection-provider";
+
+const failureMessages = {
+  validation: "Não foi possível validar a resposta. Confira a alternativa e tente novamente.",
+  unavailable: "Esta questão ou alternativa não está mais disponível. Atualize o desafio.",
+  connection: "A correção está temporariamente indisponível. Tente novamente.",
+};
 
 export function QuestionConfirmation({
   questionId,
@@ -11,20 +18,20 @@ export function QuestionConfirmation({
   alternativeIds: readonly string[];
 }) {
   const { responses, confirm } = useQuestionSelection();
+  const router = useRouter();
   const response = responses.get(questionId);
   const submitting = response?.status === "submitting";
   const graded = response?.status === "graded";
+  const unavailable = response?.status === "failed" && response.reason === "unavailable";
   const ready = response !== undefined &&
-    !submitting && !graded && alternativeIds.includes(response.alternativeId);
+    !submitting && !graded && !unavailable && alternativeIds.includes(response.alternativeId);
 
   let message = "";
   let messageColor = "text-muted-foreground";
   if (submitting) {
     message = "Corrigindo resposta…";
   } else if (response?.status === "failed") {
-    message = response.reason === "validation"
-      ? "Não foi possível validar a resposta. Tente novamente."
-      : "Não foi possível enviar a resposta. Tente novamente.";
+    message = failureMessages[response.reason];
     messageColor = "text-destructive";
   } else if (graded) {
     message = response.result.correct ? "Você acertou!" : "Você errou.";
@@ -35,11 +42,11 @@ export function QuestionConfirmation({
     <footer className="mt-6">
       <button
         type="button"
-        disabled={!ready}
-        onClick={() => void confirm(questionId, alternativeIds)}
+        disabled={!ready && !unavailable}
+        onClick={() => unavailable ? router.refresh() : void confirm(questionId, alternativeIds)}
         className="min-h-11 min-w-44 cursor-pointer rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground enabled:hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
       >
-        {submitting ? "Enviando…" : graded ? "Resposta confirmada" : "Confirmar resposta"}
+        {submitting ? "Enviando…" : graded ? "Resposta confirmada" : unavailable ? "Atualizar desafio" : "Confirmar resposta"}
       </button>
       <p role="status" className={"mt-2 min-h-10 text-sm font-medium " + messageColor}>
         {message}

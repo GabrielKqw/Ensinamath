@@ -21,10 +21,12 @@ const runtimeRoles: Record<RuntimeVariable, string> = {
 };
 const controlCharacter = /[\u0000-\u001f\u007f-\u009f]/u;
 const localDestination = { host: "127.0.0.1", port: 54322, database: "postgres" } as const;
-const localEndpoint = `${localDestination.host}:${localDestination.port}/${localDestination.database}`;
 
-function parseLocalConnection(value: string | undefined, variable: RuntimeVariable): LocalConnection {
+function parseLocalConnection(
+  value: string | undefined, variable: RuntimeVariable, destination: Parameters<typeof localConnectionOptions>[0],
+): LocalConnection {
   const invalid = (reason: string) => new DatabaseError("configuration", `${variable}: ${reason}`);
+  const localEndpoint = `${destination.host}:${destination.port}/${destination.database}`;
 
   if (!value?.trim()) throw invalid("informe uma URL de runtime.");
   if (!/^postgres(?:ql)?:\/\//i.test(value)) throw invalid("use o protocolo postgres ou postgresql.");
@@ -55,7 +57,7 @@ function parseLocalConnection(value: string | undefined, variable: RuntimeVariab
     throw invalid("informe uma senha válida e explícita.");
   }
 
-  return localConnectionOptions(localDestination, user, password);
+  return localConnectionOptions(destination, user, password);
 }
 
 export function localConnectionOptions(
@@ -76,8 +78,15 @@ export function localConnectionOptions(
 }
 
 export function readDatabaseConfig(env: Readonly<Record<string, string | undefined>>) {
-  const read = parseLocalConnection(env.DATABASE_READ_URL, runtimeVariables.read);
-  const grading = parseLocalConnection(env.DATABASE_GRADING_URL, runtimeVariables.grading);
+  const testId = env.DATABASE_LOCAL_TEST_ID;
+  if (testId !== undefined && !/^[0-9a-f]{24}$/.test(testId)) {
+    throw new DatabaseError("configuration", "Identificador do banco descartável inválido.");
+  }
+  const destination = testId === undefined ? localDestination : {
+    host: localDestination.host, port: 54323, database: `integration_${testId}_calendar`,
+  };
+  const read = parseLocalConnection(env.DATABASE_READ_URL, runtimeVariables.read, destination);
+  const grading = parseLocalConnection(env.DATABASE_GRADING_URL, runtimeVariables.grading, destination);
 
   if (read.password === grading.password) {
     throw new DatabaseError("configuration", "DATABASE_READ_URL e DATABASE_GRADING_URL exigem senhas distintas.");
