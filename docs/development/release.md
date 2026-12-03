@@ -9,7 +9,7 @@ O RoadMath usa Next.js e Node.js para entregar o desafio dinâmico. O lançament
 | PostgreSQL hospedado | O [runtime](../../src/lib/database/config.ts) aceita o Supavisor compartilhado em modo transação com TLS e validação de cadeia e hostname. Faça o primeiro ensaio com os dois logins reais em uma prévia protegida. [Modos de conexão do Supabase](https://supabase.com/docs/guides/database/connecting-to-postgres) · [Verificação TLS](https://supabase.com/docs/guides/database/psql) |
 | Provisionamento | As 17 migrações foram ensaiadas no PostgreSQL 17 local com um provisionador sem superusuário. Confirme no projeto hospedado se o papel administrativo pode executar as concessões temporárias e se possui os acessos ao schema Auth. [Restrições do Supabase gerenciado](https://supabase.com/docs/guides/database/postgres/roles-superuser) |
 | Figura E101 | O [resolvedor](../../src/components/content/content-image-assets.ts) usa um bucket privado, um token de leitura por objeto e o SHA-256 autorizado. O ensaio local usa o Storage real. Prepare o objeto e o token no destino antes de publicar a composição que inclui a figura. [Downloads privados no Storage](https://supabase.com/docs/guides/storage/serving/downloads) |
-| Contas | A ativação pública é opcional. Para ativá-la, configurar Auth, Data API e SMTP no ambiente definitivo e publicar o [aviso de privacidade](privacy.md) com os dados do responsável. |
+| Contas | Mantenha desabilitadas no lançamento. Uma eventual ativação exige configurar Auth, Data API e SMTP no ambiente definitivo e revisar o [aviso de privacidade](privacy.md). |
 
 Para o runtime, use o host do **Transaction pooler** mostrado no painel de conexão do projeto, na porta `6543`. A aplicação usa consultas parametrizadas sem nomes de prepared statements e mantém um limite de uma conexão de leitura e uma de correção por processo no modo Supabase. Esse teto é por instância, então verifique a concorrência agregada na Vercel. Para migração, transferência e operação editorial, use uma sessão direta ou o pooler compartilhado em modo sessão, com credenciais separadas, TLS `verify-full` e a CA do projeto. Verifique a disponibilidade de IPv6 se escolher a conexão direta. [Modos de conexão do Supabase](https://supabase.com/docs/guides/database/connecting-to-postgres)
 
@@ -121,8 +121,14 @@ COMMIT;
 
 Se houver falha, pausar a divulgação e preservar o histórico. Para falha no aplicativo, voltar à versão compatível com o schema atual e verificar o resultado. Retirar uma composição publicada somente pelo fluxo editorial autorizado. Diante de migração incompleta ou conexão interrompida durante uma reserva, reconciliar o ledger ou a agenda antes de repetir. Ensaiar a restauração em destino isolado antes de depender do backup. Para exposição de segredo, revogar a credencial e rotacioná-la, inclusive nos ambientes de prévia que a receberam.
 
+## Liberar a indexação da página inicial
+
+1. Publique a versão definitiva com `SITE_INDEXABLE=0` e `ACCOUNTS_ENABLED=0`. Confira no domínio público o desafio oficial, as três dificuldades, a URL canônica, o link e o conteúdo de `/privacidade`, o bloqueio das contas e a ausência de gabarito no HTML e nos dados iniciais.
+2. Após a validação e a autorização de divulgação, defina `SITE_INDEXABLE=1` somente no ambiente **Production** da Vercel e gere um novo deploy da mesma versão. Variáveis alteradas valem para novos deploys. [Variáveis de ambiente da Vercel](https://vercel.com/docs/environment-variables)
+3. Confira que `/` responde com `X-Robots-Tag: index, follow` e a URL canônica `https://roadmath.vercel.app`. Confirme `noindex, nofollow` nas prévias e em `/conta`, `/estatisticas`, `/privacidade` e nas rotas de autenticação e API. Se os cabeçalhos divergirem, volte `SITE_INDEXABLE` para `0` e publique novamente antes de divulgar.
+
 ## Decisões do proprietário
 
 - Aprovar destino, região e orçamento para hospedagem, banco e armazenamento privado. O plano Hobby da Vercel destina-se ao uso pessoal não comercial. Considere recursos de rede, limites de conexões, tráfego e imagens, proteção das prévias, backups e eventual SMTP pago. [Política de uso da Vercel](https://vercel.com/docs/limits/fair-use-guidelines) · [Planos do Supabase](https://supabase.com/pricing)
-- Aprovar a origem pública HTTPS, a data civil de início, o plano do calendário e as autorizações de reserva, publicação e divulgação.
-- Decidir se contas estreiam com o desafio e, se for o caso, escolher remetente e SMTP, limites de abuso, políticas de backup, retenção e o responsável e canal de privacidade.
+- Autorizar a indexação e a divulgação após a conferência da versão definitiva.
+- Confirmar a identificação do responsável pelo tratamento e as informações operacionais do [inventário de privacidade](privacy.md). Contas públicas ficam desabilitadas no lançamento.

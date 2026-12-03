@@ -52,18 +52,17 @@ A disponibilização pública das contas segue pendente de decisão. Elas podem 
 
 ## Sprint 07 — Refinamento visual e publicação
 
-**Em andamento.** O refinamento e os ensaios locais avançaram. A publicação depende das etapas abaixo.
+**Em andamento.** O ambiente oficial está disponível em [roadmath.vercel.app](https://roadmath.vercel.app/), com 300 questões aprovadas e calendário de 100 desafios publicado, conforme confirmação do proprietário. A validação da versão definitiva e a liberação de indexação ainda estão pendentes.
 
 - Cabeçalho horizontal com menu compacto e sequência atual.
 - Refinamento da interface móvel, foco visível, contraste dos campos, tabelas e posicionamento da lousa.
 - Metadados e favicon próprios. Indexação desativada por padrão, com liberação explícita da página inicial em produção.
-- Documentação pública revisada. [Procedimento de publicação](../development/release.md) e [informações para o aviso de privacidade](../development/privacy.md).
+- Aviso de privacidade preparado para o lançamento sem contas. [Inventário de privacidade](../development/privacy.md) e [procedimento de publicação](../development/release.md).
 - Ensaios locais descartáveis com questões aprovadas, E101 e Auth. Inspeção em 320, 360, 768 e 1440 px no Edge e verificação visual do desafio a 320 px no Firefox.
 
-**Pendências para a publicação**
+**Pendências para encerrar a sprint**
 
 - Testes em dispositivos físicos e diferentes navegadores.
-- CI, auditoria de segurança do ambiente definitivo e avaliação de proteção contra abuso.
-- Configuração do PostgreSQL hospedado e disponibilização durável dos recursos visuais autorizados.
-- Ativação editorial do calendário oficial. Definir a data de início, validar e reservar o plano aprovado e autorizar a publicação.
-- Publicação com lançamento discreto, priorizando hospedagem gratuita dentro dos limites e termos aplicáveis.
+- Confirmar a cobertura de CI, a auditoria de segurança e a proteção contra abuso no ambiente definitivo.
+- Confirmar a identificação do responsável pelo tratamento e a operação dos registros técnicos.
+- Validar a versão definitiva, incluindo a disponibilidade das figuras autorizadas. Após a validação e a autorização de divulgação, executar a [liberação de indexação](../development/release.md#liberar-a-indexação-da-página-inicial).

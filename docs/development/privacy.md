@@ -1,6 +1,6 @@
 # Privacidade do RoadMath
 
-Este inventário descreve o código atual e apoia a redação do aviso público. Os dados do responsável, dos fornecedores e dos prazos operacionais serão preenchidos após as decisões de publicação.
+Este inventário descreve o código atual e serve de referência para o [aviso público](../../src/app/privacidade/page.tsx). No lançamento, o desafio é gratuito e funciona sem cadastro, com contas e sincronização desabilitadas. O endereço público de contato é `kuhora123@gmail.com`. O inventário mantém os fluxos opcionais de conta para uma eventual ativação futura.
 
 ## Dados e finalidades
 
@@ -21,10 +21,8 @@ O aplicativo atual não inclui SDK de publicidade, rastreamento comportamental o
 - Na saída ou troca de conta, o aplicativo tenta enviar as pendências ou pede confirmação de descarte. A limpeza abrange os dados privados locais da conta neste navegador. A expiração da sessão mantém a fila oculta para retomada pela mesma conta.
 - Em **Conta**, a exclusão exige senha atual e confirmação. A remoção da identidade no Auth apaga as respostas vinculadas na base ativa. A operação não apaga o histórico de visitante. A limpeza da fila ocorre no navegador que realizou a exclusão. O tratamento de logs, backups e mensagens já entregues depende da política definitiva e dos fornecedores.
 
-## Pontos a definir antes de publicar o aviso
+## Informações operacionais a confirmar
 
-- Identificar quem será responsável pelo serviço e informar um canal de contato que funcione para solicitações de privacidade. Confirmar quais solicitações a operação conseguirá atender e como validará a identidade sem pedir dados excessivos.
-- Confirmar se haverá contas no lançamento, quem operará hospedagem, Supabase, armazenamento e e-mails, quais regiões serão usadas e com quem os dados serão compartilhados para prestar o serviço.
-- Definir e descrever prazos e critérios reais para dados da conta, histórico sincronizado, logs, backups e filas. Documentar o destino de cópias após exclusão e o procedimento após uma restauração.
-- Considerar que o público inclui estudantes menores de idade antes de decidir os termos de uso e o aviso. A implementação atual não solicita idade ou data de nascimento. Definir se haverá algum tratamento específico conforme a operação e orientação aplicável.
-- Rever origens, cookies, armazenamento e fornecedores efetivamente configurados antes da divulgação e sempre que o tratamento mudar.
+- Antes de divulgar, confirmar a identificação do responsável pelo tratamento e como serão atendidas as solicitações de adultos e de menores ou seus responsáveis pelo canal publicado.
+- Conferir no ambiente definitivo as regiões, os registros técnicos e seus critérios efetivos de retenção. Documentar outros fornecedores ou tratamentos se forem habilitados.
+- Antes de qualquer ativação de contas, revisar este inventário e o aviso, incluindo Auth, SMTP, sincronização, logs, backups, filas e exclusão.

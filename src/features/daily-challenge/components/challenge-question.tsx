@@ -5,11 +5,20 @@ import type { DailyChallengeAttribution, DailyChallengeItem } from "../challenge
 import { QuestionAlternatives } from "./question-alternatives";
 
 function Attribution({ source }: { source: DailyChallengeAttribution }) {
+  const ownQuestion = source.kind === "authorial" && source.author?.trim().toLowerCase() === "roadmath";
   const parts = source.kind === "authorial"
-    ? ["Questão autoral", source.author, source.sourceName]
+    ? ownQuestion
+      ? [source.sourceName?.trim().toLowerCase() === "roadmath" ? undefined : source.sourceName]
+      : ["Questão autoral", source.author, source.sourceName]
     : [source.institution, source.examName, source.examYear, source.phase, source.originalReference, source.sourceName, source.author];
-  const label = [...new Set(parts.filter((part) => part !== undefined && part !== ""))].join(" · ") || "Fonte da questão";
-  return <ContentSource label={label} url={source.kind === "external" ? source.officialUrl : undefined} />;
+  const label = [...new Set(parts.filter((part) => part !== undefined && part !== ""))].join(" · ");
+  if (ownQuestion && !label) return null;
+
+  return (
+    <p className="mb-2 text-sm text-muted-foreground">
+      <ContentSource label={label || "Fonte da questão"} url={source.kind === "external" ? source.officialUrl : undefined} />
+    </p>
+  );
 }
 
 export function ChallengeQuestion({ question }: { question: DailyChallengeItem }) {
@@ -18,7 +27,7 @@ export function ChallengeQuestion({ question }: { question: DailyChallengeItem }
   return (
     <article aria-labelledby={subjectId} className="mt-6">
       <header className="mb-4">
-        <p className="mb-2 text-sm text-muted-foreground"><Attribution source={question.attribution} /></p>
+        <Attribution source={question.attribution} />
         <h2 id={subjectId} className="text-xl font-semibold tracking-tight">
           {question.subject}
         </h2>

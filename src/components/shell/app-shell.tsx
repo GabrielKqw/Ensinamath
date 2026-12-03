@@ -94,6 +94,13 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         {children}
       </main>
+      <footer className="mx-auto w-full max-w-3xl px-5 pb-6 sm:px-8">
+        <Link href="/privacidade" prefetch={false}
+          className="inline-flex min-h-11 items-center rounded-sm text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
+        >
+          Privacidade
+        </Link>
+      </footer>
     </AppChrome>
   );
 }
