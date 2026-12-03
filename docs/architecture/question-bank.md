@@ -1,4 +1,4 @@
-# Banco de questões do EnsinaMath
+# Banco de questões do RoadMath
 
 Este guia descreve o catálogo, o calendário e os contratos de leitura e correção do PostgreSQL. As migrações e os testes SQL ficam em `supabase/`. O [roadmap](../product/roadmap.md) acompanha o andamento do projeto e a [especificação](../product/specification.md) define o comportamento do produto.
 
@@ -193,7 +193,7 @@ O navegador fala com o **Next.js** e o MVP mantém acesso sem autenticação obr
 
 Os oito papéis têm `NOINHERIT`, `NOSUPERUSER`, `NOBYPASSRLS`,
 `NOCREATEROLE`, `NOCREATEDB` e `NOREPLICATION`. As únicas associações
-do grafo EnsinaMath ligam o migrador ao proprietário e aos três
+entre os papéis operacionais ligam o migrador ao proprietário e aos três
 executores, com `SET TRUE, INHERIT FALSE, ADMIN FALSE`. Os quatro
 logins recebem `CONNECT`. Os logins operacionais seguem sem
 associações a outros papéis. `PUBLIC`, `anon`, `authenticated` e
@@ -205,7 +205,7 @@ O [provisionamento administrativo](../../supabase/provision-question-bank-roles.
 valida atributos, configurações de papel, associações, capacidade de criação
 e ownership antes de conceder acesso. O destino precisa ter `CREATE` e
 `TEMP` de banco e `CREATE` nos schemas compartilhados fechados aos papéis
-EnsinaMath. No banco descartável, o executor revoga os grants de
+`ensinamath_*`. No banco descartável, o executor revoga os grants de
 `PUBLIC` no banco e no schema `public` recém-criados antes do provisionamento.
 O administrador aplica a [transição de ownership](../../supabase/migrations/20261130150500_question_bank_ownership.sql).
 Os índices, tipos derivados de tabela e TOAST acompanham as tabelas. Os

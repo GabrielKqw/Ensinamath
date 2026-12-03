@@ -60,7 +60,7 @@ export function validateEffectiveConfig(config, password, target = expected, lab
       volumes: { data: { name: target.volume, driver: "local", ...custom } },
     });
   } catch {
-    throw new LocalDbError("A configuração efetiva do Compose diverge do contrato local do EnsinaMath.");
+    throw new LocalDbError("A configuração efetiva do Compose diverge do contrato local do RoadMath.");
   }
 }
 
@@ -70,7 +70,7 @@ function validateOwner(container, root, id, target = expected) {
   requireLocal(containerId.test(id) && container?.Id === id && container.Name === `/${target.container}` &&
     labels?.[projectLabel] === target.project && labels["com.docker.compose.service"] === "db" &&
     typeof workingDir === "string" && resolve(workingDir).toLowerCase() === resolve(root).toLowerCase(),
-  "O contêiner encontrado não pertence a este checkout do EnsinaMath.");
+  "O contêiner encontrado não pertence a este checkout do RoadMath.");
 }
 
 export function validateContainer(container, root, id, imageId, target = expected) {

@@ -2,7 +2,7 @@
 
 ## Modelo
 
-A classificação é editorial e assistida por IA. O perfil de referência é um vestibulando intermediário, familiarizado com os conteúdos do ensino médio, que resolve a questão sem consulta externa e sem calculadora.
+A classificação é editorial. O perfil de referência é um vestibulando intermediário, familiarizado com os conteúdos do ensino médio, que resolve a questão sem consulta externa e sem calculadora.
 
 ## Rubrica
 

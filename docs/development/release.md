@@ -1,6 +1,6 @@
 # Preparação para publicação
 
-O EnsinaMath usa Next.js e Node.js para entregar o desafio dinâmico. O lançamento depende da preparação abaixo e da autorização do proprietário. O PostgreSQL local permanece como fonte editorial privada.
+O RoadMath usa Next.js e Node.js para entregar o desafio dinâmico. O lançamento depende da preparação abaixo e da autorização do proprietário. O PostgreSQL local permanece como fonte editorial privada.
 
 ## Dependências de infraestrutura
 
@@ -16,6 +16,8 @@ Para o runtime, use o host do **Transaction pooler** mostrado no painel de conex
 O ensaio `npm run test:db -- --tls-rehearsal` usa PostgreSQL descartável e certificados locais gerados com OpenSSL. Ele verifica os dois logins e recusa CA desconhecida, hostname divergente e servidor sem TLS. O Supavisor hospedado e a Vercel ainda exigem teste no destino.
 
 ## Variáveis e ambientes
+
+Preserve os identificadores operacionais existentes ao atualizar a marca pública, incluindo os papéis `ensinamath_*` e o bucket já configurado. Mantenha a origem de produção durante a renomeação da marca para preservar o progresso salvo no navegador. Uma troca de domínio exige tratar essa continuidade separadamente.
 
 Configure a Vercel com o preset Next.js, o Node definido em `package.json` e `npm ci` para a instalação. Separe produção, prévias e testes, inclusive bancos e chaves. Uma prévia acessível por URL precisa de proteção de acesso quando usar dados privados. [Versões do Node.js](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions) · [Proteção de deploys](https://vercel.com/docs/deployment-protection)
 

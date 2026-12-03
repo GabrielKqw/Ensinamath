@@ -1,6 +1,6 @@
-# Guia editorial do EnsinaMath
+# Guia editorial do RoadMath
 
-A curadoria prepara questões versionadas para o desafio diário. O acervo inicial reúne 300 versões autorais produzidas com assistência de IA e aprovadas editorialmente, 100 por dificuldade. Questões externas podem integrar lotes futuros mediante autorização verificável. [Especificação do produto](../product/specification.md) · [Arquitetura do banco](../architecture/question-bank.md)
+A curadoria prepara questões versionadas para o desafio diário. O acervo inicial reúne 300 versões autorais aprovadas editorialmente, 100 por dificuldade. Questões externas podem integrar lotes futuros mediante autorização verificável. [Especificação do produto](../product/specification.md) · [Arquitetura do banco](../architecture/question-bank.md)
 
 ## Políticas editoriais
 
@@ -14,7 +14,7 @@ A curadoria prepara questões versionadas para o desafio diário. O acervo inici
 
 ## Da fonte à retirada
 
-1. **Identifique a ocorrência.** Para criação própria, registre a referência interna estável, a assistência de IA, os créditos verificáveis e o responsável editorial quando designado. Para material externo, separe fonte original e fonte de obtenção. Delimite o que pode ser armazenado, tratado com IA, adaptado e publicado, incluindo apoios e figuras. Reutilize evidência de fonte somente com conferência de cobertura por versão e por recurso.
+1. **Identifique a ocorrência.** Para criação própria, registre na ficha privada a referência interna estável, o método de produção, os créditos verificáveis e o responsável editorial quando designado. Para material externo, separe fonte original e fonte de obtenção. Delimite os tratamentos autorizados, incluindo armazenamento, adaptação e publicação dos apoios e das figuras. Reutilize evidência de fonte somente com conferência de cobertura por versão e por recurso.
 2. **Decida a entrada.** Quando faltar base para armazenar o conteúdo integral, retenha apenas os metadados permitidos em triagem privada. Com armazenamento permitido e publicação incerta, o item pode ficar em `draft` com fonte `unverified`. Para candidatos graváveis, mantenha `ingest_key` estável, registre o resultado por item e preserve a origem em reexecuções. [Pipeline de importação](../architecture/question-bank.md#pipeline-de-importação)
 3. **Prepare a versão e revise.** Registre o tipo de origem, as mudanças de uma adaptação, os blocos estruturados e as opções. Resolva o item antes de consultar o gabarito oficial, confira todas as alternativas e redija a resolução própria. Classifique o tema e a dificuldade para a versão exata. Compare duplicatas e equivalências entre fontes e versões e registre a decisão com evidência. Use a ficha privada para reunir evidências matemáticas por modalidade e pendências, revalidando os pontos afetados a cada edição.
 4. **Aprove a versão.** Confirme procedência, permissão, créditos, classificação, triagem e suficiência da validação matemática. Confira a prévia do enunciado, do apoio, das alternativas e da resolução no formato do produto. O editor confirma a ficha e a classificação temática, encaminha problemas materiais para apuração e chama `question_editorial.approve_version` quando os bloqueios estiverem resolvidos. A aprovação congela a versão e permite sua seleção para o calendário.

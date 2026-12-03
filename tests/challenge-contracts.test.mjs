@@ -38,6 +38,20 @@ function reading() {
 
 const grading = () => ({ correct: false, correctAlternativeId: alternativeId, solution: [text(), image()] });
 
+test("presents legacy EnsinaMath authors as RoadMath while preserving other credits", () => {
+  for (const legacyAuthor of ["EnsinaMath", "ENSINAMATH", "EnsinaMath · questões autorais produzidas com assistência de IA"]) {
+    const input = reading();
+    input.items[0].attribution.author = legacyAuthor;
+    input.items[1].attribution.author = legacyAuthor;
+    input.items[2].attribution.author = legacyAuthor;
+    const expected = structuredClone(input);
+    expected.items[1].attribution.author = "RoadMath";
+    expected.items[2].attribution.author = "RoadMath";
+    assert.deepEqual(parseReadTodayPayload(freezeTree(input)), ok(expected));
+    assert.equal(input.items[1].attribution.author, legacyAuthor);
+  }
+});
+
 function freezeTree(value) {
   if (value && typeof value === "object") {
     for (const child of Object.values(value)) freezeTree(child);

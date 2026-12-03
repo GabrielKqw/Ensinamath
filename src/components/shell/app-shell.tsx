@@ -25,7 +25,7 @@ function Brand() {
         <Pi size={19} aria-hidden="true" />
       </span>
       <span className="font-semibold tracking-tight">
-        EnsinaMath
+        RoadMath
       </span>
     </div>
   );

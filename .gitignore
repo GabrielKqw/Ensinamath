@@ -41,6 +41,8 @@ yarn-error.log*
 
 # private editorial ingestion
 /.ingestion/
+*.dump
+*.backup
 /1000 matematica.pdf
 /Ebook foco na questão.pdf
 

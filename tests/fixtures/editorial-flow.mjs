@@ -41,7 +41,7 @@ export async function exerciseEditorialFlow(onReviewed) {
     async function document(sourceId, bytes, entries, grants = {}) {
       const sha256 = digest(bytes);
       const items = entries.map(([itemId, number]) => ({
-        itemId, number, attribution: "Autoria <b>EnsinaMath</b>",
+        itemId, number, attribution: "Autoria <b>RoadMath</b>",
         occurrence: { ...occurrenceFixture(itemId), documentSha256: sha256, pages: [1] },
       }));
       await writeFile(join(batch, "sources", sourceId + ".pdf"), bytes);
@@ -103,10 +103,11 @@ export async function exerciseEditorialFlow(onReviewed) {
     assert.match(html, /default-src 'none'/);
     assert.match(html, /&lt;script&gt;alert/);
     assert.match(html, /&quot; onclick=&quot;alert/);
-    assert.doesNotMatch(html, /<script|<svg|<b>EnsinaMath/);
+    assert.match(html, /<title>Prévia editorial privada · RoadMath<\/title>/);
+    assert.doesNotMatch(html, /<script|<svg|<b>RoadMath/);
 
     run("--assist-request", "one", 1);
-    const grant = { version: 1, candidateSha256, channel: "codex-sessao-isolada", blindEvidence: "sem-gabarito",
+    const grant = { version: 1, candidateSha256, channel: "canal-isolado-de-teste", blindEvidence: "sem-gabarito",
       contextEvidence: "canal-cobre-procedencia", ...evidence };
     await json("assist", "one.grant", grant);
     run("--assist-request", "one", 1);
@@ -132,7 +133,7 @@ export async function exerciseEditorialFlow(onReviewed) {
     ]);
     assert.doesNotMatch(JSON.stringify(request), /Conclusao reservada|correctAlternative|GABARITO|documentId|assetEvidence/i);
     const response = {
-      version: 1, requestSha256: request.requestSha256, runRef: "fixture-codex", outcome: "unique",
+      version: 1, requestSha256: request.requestSha256, runRef: "fixture-revisao", outcome: "unique",
       alternativeId: "a", solution: [{ kind: "text", text: "Proposta simulada <script>alert(3)</script>." }],
       optionChecks: [{ id: "a", outcome: "correct", reason: "Hipótese simulada." },
         { id: "b", outcome: "incorrect", reason: "Hipótese simulada." }],
@@ -184,7 +185,7 @@ export async function exerciseEditorialFlow(onReviewed) {
     assert.equal(context.peerRefs[0].kind, "same_content");
     assert.equal(context.peerRefs[0].content.candidateSha256, peer.candidateSha256);
     assert.doesNotMatch(JSON.stringify(context), /Conclusao reservada|GABARITO INTERNO/);
-    const triage = { version: 1, requestSha256: context.requestSha256, runRef: "fixture-codex",
+    const triage = { version: 1, requestSha256: context.requestSha256, runRef: "fixture-revisao",
       provenance: { original: null, obtained: "PDF sintético", evidence: ["ficha-pendente"] },
       candidates: [{ ref: context.peerRefs[0].ref, scope: "batch", relation: "equivalent",
         reason: "Mesmas expressões no enunciado.", evidence: ["comparacao-proposta"] }], pending: ["Confirmar procedência."] };

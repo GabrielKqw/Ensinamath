@@ -341,7 +341,7 @@ export async function testQuestionBankPrivileges(admin, destinations, inventory,
       });
     });
   }
-  await check("catálogo", "grafo completo dos papéis EnsinaMath", () => {
+  await check("catálogo", "grafo completo dos papéis operacionais", () => {
     const managed = [...logins, ...owners];
     const edges = memberships.filter(({ member, role, grantor }) =>
       managed.includes(member) || managed.includes(role) || managed.includes(grantor));

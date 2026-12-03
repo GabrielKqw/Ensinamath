@@ -143,8 +143,12 @@ function parseAttribution(value: unknown): DailyChallengeAttribution {
   requireKeys(attribution, kind === "authorial" ? commonKeys : [
     ...commonKeys, "institution", "examName", "examYear", "phase", "originalReference", "officialUrl",
   ]);
+  const author = Object.hasOwn(attribution, "author") ? textValue(attribution.author) : undefined;
+  const legacyAuthor = author?.toLowerCase() === "ensinamath" ||
+    author === "EnsinaMath · questões autorais produzidas com assistência de IA";
+  const publicAuthor = kind === "authorial" && legacyAuthor ? "RoadMath" : author;
   const source = {
-    ...(Object.hasOwn(attribution, "author") ? { author: textValue(attribution.author) } : {}),
+    ...(publicAuthor !== undefined ? { author: publicAuthor } : {}),
     ...(Object.hasOwn(attribution, "sourceName") ? { sourceName: textValue(attribution.sourceName) } : {}),
   };
   if (kind === "authorial") return { kind, ...source };

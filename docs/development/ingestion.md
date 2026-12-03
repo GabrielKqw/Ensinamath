@@ -62,7 +62,7 @@ Com um lote privado de pacotes revisados, execute `npm run test:db -- --ingestio
 
 ## Preparação de candidatas autorais
 
-Use um lote privado com referência interna estável por item. Registre a produção assistida por IA, a base de retenção, os créditos verificáveis, o responsável editorial quando designado e as pendências da versão. Valide os blocos, as alternativas, a taxonomia e as cinco dimensões da rubrica. Preserve as versões e relacione as correções aos arquivos e hashes afetados.
+Use um lote privado com referência interna estável por item. Registre o método de produção, a base de retenção, os créditos verificáveis, o responsável editorial quando designado e as pendências da versão. Valide os blocos, as alternativas, a taxonomia e as cinco dimensões da rubrica. Preserve as versões e relacione as correções aos arquivos e hashes afetados.
 
 Mantenha os enunciados, apoios e alternativas separados dos gabaritos, resoluções e fichas. Gere prévias privadas com o renderizador existente e confira a apresentação e a resolução. Para uma candidata com fonte autoral paginada, `--dry-run` aceita o `ExtractedItemV1` com a referência real dos fragmentos e sem exigir a execução do extrator. O resultado `validated` confirma apenas o contrato do candidato. A prévia de um candidato autoral sem checkpoint pode usar diretamente o renderizador `previewHtml`; a CLI de prévia e de assistência para itens oriundos de PDFs usa os checkpoints descritos abaixo.
 

@@ -1,4 +1,4 @@
-# Roadmap do EnsinaMath
+# Roadmap do RoadMath
 
 As entregas seguem a [especificação de produto](specification.md). Os itens listados sem indicação de conclusão são trabalho planejado.
 

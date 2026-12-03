@@ -2,7 +2,7 @@
 
 ## Estratégia do acervo
 
-O acervo inicial reúne 300 questões originais do EnsinaMath produzidas com assistência de IA, com 100 aprovadas por dificuldade. Itens externos podem complementar o acervo quando houver fundamento documentado para os usos pretendidos. PDFs de terceiros podem orientar a análise de competências e formatos se houver base para esse tratamento. A retenção, extração, transmissão, adaptação e publicação de conteúdo externo exigem conferência do respectivo escopo.
+O acervo inicial reúne 300 questões autorais do RoadMath, com 100 aprovadas por dificuldade. Itens externos podem complementar o acervo quando houver fundamento documentado para os usos pretendidos. PDFs de terceiros podem orientar a análise de competências e formatos se houver base para esse tratamento. A retenção, extração, transmissão, adaptação e publicação de conteúdo externo exigem conferência do respectivo escopo.
 
 ## Registro de procedência
 
@@ -37,7 +37,7 @@ Uma verificação pode cobrir vários itens da mesma fonte quando a evidência c
 | --- | --- |
 | `external_original` | Questão externa preservada. Permite normalização fiel, como correção de erro de OCR por confronto com o original, ajuste tipográfico e transcrição de fórmulas, desde que se preservem sentido, dados, alternativas e gabarito. |
 | `external_adapted` | Questão derivada com alteração material, como dados, hipótese, comando, alternativas ou contexto relevante. Identifique a fonte e a adaptação, registre o que mudou e confirme a base que cobre a transformação e o uso da versão resultante. Exija nova resolução, validação matemática e nova classificação temática e de dificuldade. |
-| `authorial` | Questão de criação própria. Registre o crédito verificável, o uso de IA na produção, a referência da versão, a base interna de uso e o responsável editorial quando designado. Use um crédito de produção que descreva a assistência de IA quando aplicável. Registre contribuições humanas, instituições, provas e autorizações somente quando houver evidência. Verifique separadamente eventuais recursos de terceiros. |
+| `authorial` | Questão de criação própria. Registre na ficha privada o crédito verificável, o método de produção, inclusive assistência de IA quando aplicável, a referência da versão, a base interna de uso e o responsável editorial quando designado. Exiba a autoria verificável e as atribuições exigidas. Registre contribuições humanas, instituições, provas e autorizações somente quando houver evidência. Verifique separadamente eventuais recursos de terceiros. |
 
 A resolução publicada é própria e segue a [política de resolução e revisão editorial](question-review.md). Quando a consulta ou o uso de material de terceiros exigir autorização ou atribuição, registre a base e os créditos conforme o uso aplicável.
 

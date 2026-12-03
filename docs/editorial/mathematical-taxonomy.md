@@ -1,4 +1,4 @@
-# Taxonomia matemática do EnsinaMath
+# Taxonomia matemática do RoadMath
 
 O vocabulário v1.0 é a versão editorial inicial. A migração de ativação carrega o catálogo e torna obrigatória a classificação principal. A cobertura curricular exaustiva e a validação sistemática com o acervo permanecem pendentes. [Vocabulário editorial v1.0](mathematical-taxonomy-v1.0.json) · [Migração de ativação](../../supabase/migrations/20261201120300_activate_question_taxonomy.sql) · [Arquitetura do banco](../architecture/question-bank.md)
 

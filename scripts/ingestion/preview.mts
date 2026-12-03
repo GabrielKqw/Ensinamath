@@ -69,7 +69,7 @@ export function previewHtml(model: Preview) {
   return '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">' +
     '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'">' +
     '<meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width, initial-scale=1">' +
-    "<title>Prévia editorial privada · EnsinaMath</title><style>" +
+    "<title>Prévia editorial privada · RoadMath</title><style>" +
     "html{color-scheme:light dark;font:1rem/1.6 system-ui}body{margin:0 auto;padding:clamp(1rem,4vw,3rem);max-width:48rem}" +
     "p,pre,td,th{white-space:pre-wrap;overflow-wrap:anywhere}h1,h2{line-height:1.2}section{margin:2rem 0}" +
     ".katex-html{display:none}.display,.scroll,pre{overflow:auto}figure{margin:1rem 0}img{max-width:100%;height:auto}" +

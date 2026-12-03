@@ -1,6 +1,6 @@
-# EnsinaMath
+# RoadMath
 
-O EnsinaMath é um projeto gratuito de prática de matemática para estudantes
+O RoadMath é um projeto gratuito de prática de matemática para estudantes
 do ensino médio e pessoas que se preparam para o ENEM e vestibulares.
 A proposta é estudar com regularidade, resolvendo um desafio curto por dia.
 
@@ -51,13 +51,12 @@ contas é opcional para testar o desafio.
 
 ## Estado do projeto e créditos
 
-O catálogo local reúne 300 questões autorais aprovadas. Existe um planejamento
-privado para 100 desafios. O calendário oficial e a abertura pública do
-serviço ainda aguardam autorização. A disponibilidade pública das contas
-também depende de decisão de produto.
+O catálogo reúne 300 questões autorais aprovadas. Os desafios seguem o
+[calendário editorial](docs/development/calendar.md).
+A disponibilidade pública das contas depende de decisão de produto.
 
-As questões do acervo inicial foram produzidas com assistência de IA e
-submetidas ao [processo de validação e aprovação editorial](docs/editorial/question-review.md).
+As questões do acervo inicial passaram pelo
+[processo de validação e aprovação editorial](docs/editorial/question-review.md).
 Os créditos específicos acompanham a procedência registrada de cada versão
 e de seus recursos. A autoria das contribuições ao código está no histórico
 do Git.

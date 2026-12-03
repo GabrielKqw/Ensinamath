@@ -11,14 +11,15 @@ const geistSans = Geist({
 });
 
 const description = "Pratique matemática com três questões por dia e resoluções comentadas. Prepare-se para o ENEM e outros vestibulares.";
+const title = "RoadMath · Desafio diário de matemática";
 
 export const metadata: Metadata = {
-  title: { default: "EnsinaMath · Desafio diário de matemática", template: "%s · EnsinaMath" },
+  title: { default: title, template: "%s · RoadMath" },
   description,
   openGraph: {
-    title: "EnsinaMath · Desafio diário de matemática",
+    title,
     description,
-    siteName: "EnsinaMath",
+    siteName: "RoadMath",
     locale: "pt_BR",
     type: "website",
   },

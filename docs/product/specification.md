@@ -1,6 +1,6 @@
-# Especificação de produto do EnsinaMath
+# Especificação de produto do RoadMath
 
-O EnsinaMath é uma plataforma gratuita de desafios diários de matemática para estudantes do ensino médio e vestibulandos. O desafio oferece três questões, uma por dificuldade, iguais para todos na data oficial de Brasília (`America/Sao_Paulo`). A meta inicial é reunir 300 questões elegíveis, 100 por dificuldade. A capacidade de montar 100 dias sem repetir questões equivalentes depende do acervo aprovado.
+O RoadMath é uma plataforma gratuita de desafios diários de matemática para estudantes do ensino médio e vestibulandos. O desafio oferece três questões, uma por dificuldade, iguais para todos na data oficial de Brasília (`America/Sao_Paulo`). A meta inicial é reunir 300 questões elegíveis, 100 por dificuldade. A capacidade de montar 100 dias sem repetir questões equivalentes depende do acervo aprovado.
 
 Cursos completos, trilhas de aprendizado, rankings competitivos, simulados e IA em produção ficam fora do MVP.
 
