@@ -53,6 +53,20 @@ try {
     REVOKE ALL ON SCHEMA public FROM PUBLIC;`);
   assert.equal(execute(provisionAsAdmin + "SELECT current_user, rolsuper, rolcreaterole FROM pg_roles WHERE rolname = current_user;"),
     `${admin}|f|t`);
+  const managedPublicTemp = "SET LOCAL ensinamath.allow_public_temp = 'on';\n";
+  execute(`GRANT TEMP ON DATABASE ${database} TO PUBLIC;`);
+  for (const [index, sql] of provision.entries()) {
+    assert.match(postgres(provisionAsAdmin + sql).stderr, /Incompatible .*administration privileges/);
+    execute(provisionAsAdmin + 'BEGIN;\n' + managedPublicTemp + sql + '\nCOMMIT;');
+    const login = index === 0 ? 'ensinamath_read' : 'ensinamath_ingest';
+    for (const grant of ['TEMP', 'TEMP WITH GRANT OPTION', 'CREATE']) {
+      const privilege = grant.split(' ')[0];
+      const result = postgres(provisionAsAdmin + 'BEGIN;\n' + managedPublicTemp +
+        `GRANT ${privilege} ON DATABASE ${database} TO ${login}${grant.slice(privilege.length)};\n` + sql + '\nCOMMIT;');
+      assert.match(result.stderr, /Incompatible .*administration privileges/);
+    }
+  }
+  execute(`REVOKE TEMP ON DATABASE ${database} FROM PUBLIC;`);
   for (const [index, sql] of provision.entries()) {
     execute(provisionAsAdmin + "SET createrole_self_grant = 'set, inherit';\n" + sql);
     execute(provisionAsAdmin + sql);

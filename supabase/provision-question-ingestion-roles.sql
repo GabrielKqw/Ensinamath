@@ -39,9 +39,19 @@ BEGIN
     RAISE EXCEPTION 'Incompatible ingestion role membership graph';
   END IF;
 
-  IF EXISTS (SELECT FROM unnest(managed_roles) AS r(name)
-    WHERE has_database_privilege(r.name, current_database(), 'CREATE,TEMP,CONNECT WITH GRANT OPTION')
-      OR EXISTS (SELECT FROM pg_namespace n WHERE has_schema_privilege(r.name, n.oid, 'CREATE,USAGE WITH GRANT OPTION')))
+  IF EXISTS (SELECT FROM pg_roles r
+    WHERE r.rolname = ANY(managed_roles) AND (
+      has_database_privilege(r.oid, current_database(), 'CREATE,TEMP WITH GRANT OPTION,CONNECT WITH GRANT OPTION')
+      -- Managed Supabase requires ordinary PUBLIC TEMP for its services.
+      OR (has_database_privilege(r.oid, current_database(), 'TEMP')
+        AND (current_setting('ensinamath.allow_public_temp', true) IS DISTINCT FROM 'on'
+          OR EXISTS (
+            SELECT FROM pg_database d CROSS JOIN LATERAL aclexplode(d.datacl) a
+            JOIN pg_roles grantee ON grantee.oid = a.grantee
+            WHERE d.datname = current_database() AND a.privilege_type = 'TEMPORARY'
+              AND pg_has_role(r.oid, grantee.oid, 'USAGE')
+          )))
+      OR EXISTS (SELECT FROM pg_namespace n WHERE has_schema_privilege(r.oid, n.oid, 'CREATE,USAGE WITH GRANT OPTION'))))
     OR EXISTS (SELECT FROM pg_shdepend d
       WHERE d.refclassid = 'pg_authid'::regclass AND d.deptype = 'o'
         AND (d.refobjid = 'ensinamath_ingest'::regrole OR (d.refobjid = 'ensinamath_ingest_exec'::regrole

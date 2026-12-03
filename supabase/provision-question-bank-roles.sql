@@ -56,15 +56,26 @@ BEGIN
   END IF;
 
   IF EXISTS (
-    SELECT FROM unnest(managed_roles) AS r(name)
-    WHERE has_database_privilege(r.name, current_database(), 'CREATE,TEMP,CONNECT WITH GRANT OPTION')
+    SELECT FROM pg_catalog.pg_roles r
+    WHERE r.rolname = ANY(managed_roles) AND (
+      has_database_privilege(r.oid, current_database(), 'CREATE,TEMP WITH GRANT OPTION,CONNECT WITH GRANT OPTION')
+      -- Managed Supabase requires ordinary PUBLIC TEMP for its services.
+      OR (has_database_privilege(r.oid, current_database(), 'TEMP')
+        AND (current_setting('ensinamath.allow_public_temp', true) IS DISTINCT FROM 'on'
+          OR EXISTS (
+            SELECT FROM pg_catalog.pg_database d
+            CROSS JOIN LATERAL pg_catalog.aclexplode(d.datacl) a
+            JOIN pg_catalog.pg_roles grantee ON grantee.oid = a.grantee
+            WHERE d.datname = current_database() AND a.privilege_type = 'TEMPORARY'
+              AND pg_has_role(r.oid, grantee.oid, 'USAGE')
+          )))
       OR EXISTS (
         SELECT FROM pg_catalog.pg_namespace n
-        WHERE has_schema_privilege(r.name, n.oid, 'CREATE,USAGE WITH GRANT OPTION')
-          AND NOT (r.name = 'ensinamath_owner' AND n.nspowner = 'ensinamath_owner'::regrole
+        WHERE has_schema_privilege(r.oid, n.oid, 'CREATE,USAGE WITH GRANT OPTION')
+          AND NOT (r.rolname = 'ensinamath_owner' AND n.nspowner = 'ensinamath_owner'::regrole
             AND n.nspname IN ('question_catalog', 'question_editorial', 'question_grading',
               'challenge_admin', 'challenge_access'))
-      )
+      ))
   ) THEN
     RAISE EXCEPTION 'Incompatible database or schema administration privileges for EnsinaMath roles';
   END IF;
