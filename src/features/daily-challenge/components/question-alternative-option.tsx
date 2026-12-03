@@ -17,11 +17,11 @@ export function QuestionAlternativeOption({
   children: ReactNode;
 }) {
   const id = useId();
-  const { responses, choose } = useQuestionSelection();
+  const { responses, choose, ready } = useQuestionSelection();
   const response = responses.get(questionId);
   const checked = response?.alternativeId === alternativeId;
   const graded = response?.status === "graded";
-  const locked = graded || response?.status === "submitting";
+  const locked = !ready || graded || response?.status === "submitting";
   const correct = graded && response.result.correctAlternativeId === alternativeId;
   const incorrect = graded && checked && !correct;
   const feedback = correct ? "Alternativa correta" : incorrect ? "Sua resposta incorreta" : null;

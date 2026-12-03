@@ -33,6 +33,8 @@ acessível pela rede.
 **Neste projeto, é proibido executar `supabase start` e `supabase db start`.**
 Esses comandos omitem o endereço de publicação e podem expor o PostgreSQL
 na rede. Use os comandos npm acima para o banco de desenvolvimento.
+Para testar o Auth e o progresso remoto, use o
+[ensaio dedicado de contas](accounts.md#ensaio-local).
 
 O `db:start` confere a imagem, a rede, o volume e o endereço publicado antes de
 iniciar o contêiner. Depois verifica a escuta no Windows, o healthcheck e a

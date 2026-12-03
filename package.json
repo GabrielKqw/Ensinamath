@@ -18,6 +18,8 @@
     "db:stop": "node scripts/check-local-db-network.mjs stop"
   },
   "dependencies": {
+    "@supabase/ssr": "0.12.7",
+    "@supabase/supabase-js": "2.120.0",
     "cn": "^0.5.2",
     "katex": "0.19.1",
     "lucide-react": "^1.82.0",

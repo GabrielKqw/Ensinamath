@@ -1,6 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState } from "react";
+import { getAccountProgress } from "@/features/account/account-progress";
 import { isCurrentWorkDate, readLocal, writeLocal } from "../local-storage";
 import { createQuestionClock, readTimerState, type TimerState } from "../question-timer";
 
@@ -15,8 +16,9 @@ export function elapsedForGrade(key: string) {
   return activeTimers.get(key)?.() ?? loadTimer(key)?.elapsedMs ?? null;
 }
 
-export function QuestionTimer({ storageKey, date, graded, submitting, finalMs }: {
+export function QuestionTimer({ storageKey, generation, date, graded, submitting, finalMs }: {
   storageKey: string;
+  generation: number;
   date: string;
   graded: boolean;
   submitting: boolean;
@@ -56,7 +58,7 @@ export function QuestionTimer({ storageKey, date, graded, submitting, finalMs }:
       const value = { elapsedMs: elapsed(), running };
       if (render) setDisplay(value);
       if (lastSaved?.elapsedMs === value.elapsedMs && lastSaved.running === value.running) return;
-      if (!isCurrentWorkDate(date)) {
+      if (getAccountProgress().generation !== generation || !isCurrentWorkDate(date)) {
         unsavedTimers.delete(storageKey);
         return;
       }
@@ -116,7 +118,7 @@ export function QuestionTimer({ storageKey, date, graded, submitting, finalMs }:
       window.removeEventListener("pagehide", suspend);
       window.removeEventListener("pageshow", resume);
     };
-  }, [date, graded, storageKey, submitting]);
+  }, [date, generation, graded, storageKey, submitting]);
 
   const seconds = Math.floor((visibleTime ?? 0) / 1000);
   const formatted = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;

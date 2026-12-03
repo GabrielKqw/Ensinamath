@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChartNoAxesColumn, CalendarDays, CircleHelp, Pi } from "lucide-react";
+import { ChartNoAxesColumn, CalendarDays, CircleHelp, Pi, UserRound } from "lucide-react";
 import type { ReactNode } from "react";
 import { AppChrome } from "./app-chrome";
 import { AppearanceSettings } from "./appearance-settings";
@@ -10,6 +10,7 @@ import { AppearanceSettings } from "./appearance-settings";
 const destinations = [
   { href: "/", label: "Desafio diário", Icon: CalendarDays },
   { href: "/estatisticas", label: "Estatísticas", Icon: ChartNoAxesColumn },
+  { href: "/conta", label: "Conta", Icon: UserRound },
 ];
 
 const rowClass =

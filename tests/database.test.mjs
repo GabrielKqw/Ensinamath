@@ -95,6 +95,16 @@ test("rejects shared credentials, reserved identities and administrative fallbac
   }), { code: "configuration", message: /^DATABASE_READ_URL: / });
 });
 
+test("auth rehearsals require the isolated port for both runtime roles", () => {
+  const endpoint = "127.0.0.1:55432/postgres";
+  const rehearsal = { DATABASE_AUTH_TEST: "1", DATABASE_READ_URL: readUrl.replace(target, endpoint),
+    DATABASE_GRADING_URL: gradingUrl.replace(target, endpoint) };
+  assert.equal(readDatabaseConfig(rehearsal).grading.port, 55432);
+  assert.throws(() => readDatabaseConfig({ ...rehearsal, DATABASE_READ_URL: readUrl }), { code: "configuration" });
+  assert.throws(() => readDatabaseConfig({ ...rehearsal, DATABASE_AUTH_TEST: undefined }), { code: "configuration" });
+  assert.throws(() => readDatabaseConfig({ ...rehearsal, DATABASE_LOCAL_TEST_ID: "1234567890abcdef12345678" }), { code: "configuration" });
+});
+
 test("pins connection options even when pg sees conflicting environment values", () => {
   const overrides = {
     PGUSER: "postgres", PGPASSWORD: "admin-fixture", PGHOST: "remote.invalid", PGPORT: "9999",

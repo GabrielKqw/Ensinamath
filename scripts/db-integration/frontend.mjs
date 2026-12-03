@@ -16,7 +16,8 @@ export async function installFrontendDatabase({ cli, assertTarget, root, workdir
   const directory = join(root, "supabase/migrations");
   const target = join(workdir, "supabase/migrations");
   mkdirSync(target);
-  const files = readdirSync(directory).filter((name) => /^\d{14}_[a-z0-9_]+\.sql$/.test(name)).sort();
+  const files = readdirSync(directory).filter((name) => /^\d{14}_[a-z0-9_]+\.sql$/.test(name)
+    && !name.endsWith("_study_answers.sql")).sort();
   const ownership = files.indexOf("20261130150500_question_bank_ownership.sql");
   assert.ok(ownership >= 0);
   const apply = async (names, url) => {

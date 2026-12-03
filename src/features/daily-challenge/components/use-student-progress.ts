@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { accountReady, useAccountProgress } from "@/features/account/account-progress";
 import { localKeys, readLocal } from "../local-storage";
 import { answerKey, answerPrefix, persistAnswer, validateSavedAnswer, type SavedAnswer } from "../student-progress";
 
@@ -59,11 +60,19 @@ function subscribe(listener: () => void) {
   };
 }
 
-export function useStudentProgress() {
+export function useAnonymousProgress() {
   return useSyncExternalStore(subscribe, () => snapshot, () => initial);
 }
 
-export function getStudentProgress() {
+export function useStudentProgress() {
+  const anonymous = useAnonymousProgress();
+  const account = useAccountProgress();
+  return account.profile
+    ? { ready: true, answers: account.answers, solutions: account.solutions, writeFailed: false, account }
+    : { ...anonymous, ready: anonymous.ready && accountReady(), solutions: anonymous.answers, account };
+}
+
+export function getAnonymousProgress() {
   return snapshot;
 }
 

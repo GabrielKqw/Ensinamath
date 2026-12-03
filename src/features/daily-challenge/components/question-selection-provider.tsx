@@ -1,11 +1,12 @@
 "use client";
 
 import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { accountStorageKey, getAccountProgress, queueAccountAnswer } from "@/features/account/account-progress";
 import { confirmAnswer } from "../confirm-answer";
 import { updateQuestionResponse, type QuestionResponses } from "../question-selection";
 import { responsesFor, timerKey, type LocalChallenge } from "../student-progress";
 import { elapsedForGrade } from "./question-timer";
-import { getStudentProgress, saveAnswer, useStudentProgress } from "./use-student-progress";
+import { getAnonymousProgress, saveAnswer, useStudentProgress } from "./use-student-progress";
 
 const QuestionSelectionContext = createContext<{
   responses: QuestionResponses;
@@ -21,7 +22,7 @@ export function QuestionSelectionProvider({ challenge, children }: { challenge: 
   const activeChallenge = useRef<LocalChallenge | null>(null);
   const progress = useStudentProgress();
   const current = new Map(responses);
-  for (const { itemId, alternativeId, result } of responsesFor(progress.answers, challenge)) {
+  for (const { itemId, alternativeId, result } of responsesFor(progress.solutions, challenge)) {
     current.set(itemId, { status: "graded", alternativeId, result });
   }
 
@@ -41,7 +42,9 @@ export function QuestionSelectionProvider({ challenge, children }: { challenge: 
   }
 
   function choose(questionId: string, alternativeId: string) {
-    dispatch(questionId, { type: "select", alternativeId });
+    if (progress.ready && getAccountProgress().generation === progress.account.generation) {
+      dispatch(questionId, { type: "select", alternativeId });
+    }
   }
 
   async function confirm(questionId: string) {
@@ -49,24 +52,28 @@ export function QuestionSelectionProvider({ challenge, children }: { challenge: 
     const alternativeId = latest.current.get(questionId)?.alternativeId;
     if (!progress.ready || !item || !alternativeId || !item.alternativeIds.includes(alternativeId)) return;
     const { date, challengeId } = challenge;
+    const owner = progress.account.profile?.id ?? null;
+    const generation = progress.account.generation;
     const identity = { date, challengeId, itemId: questionId };
-    const active = () => activeChallenge.current?.items.some((current) => current.itemId === questionId &&
+    const active = () => getAccountProgress().generation === generation && (activeChallenge.current?.items.some((current) => current.itemId === questionId &&
       current.difficulty === item.difficulty && item.alternativeIds.length === current.alternativeIds.length &&
-      item.alternativeIds.every((id) => current.alternativeIds.includes(id))) ?? false;
-    if (responsesFor(getStudentProgress().answers, challenge).some(({ itemId }) => itemId === questionId)) return;
+      item.alternativeIds.every((id) => current.alternativeIds.includes(id))) ?? false);
+    const saved = owner ? getAccountProgress().solutions : getAnonymousProgress().answers;
+    if (responsesFor(saved, challenge).some(({ itemId }) => itemId === questionId)) return;
     if (!dispatch(questionId, { type: "submit" })) return;
-    const elapsedMs = elapsedForGrade(timerKey(identity));
+    const elapsedMs = elapsedForGrade(accountStorageKey(timerKey(identity), owner));
 
     try {
-      const result = await confirmAnswer(questionId, alternativeId);
+      const result = await confirmAnswer(questionId, alternativeId, owner ? { owner, date, challengeId, elapsedMs } : undefined);
       if (!active()) return;
       if (result.ok && result.itemId === questionId && result.alternativeId === alternativeId &&
           item.alternativeIds.includes(result.correctAlternativeId) &&
           result.correct === (result.correctAlternativeId === alternativeId)) {
         const { correct, correctAlternativeId, solution, images } = result;
         const grade = { correct, correctAlternativeId, solution, images };
-        await saveAnswer({ ...identity, difficulty: item.difficulty, subject: item.subject, alternativeId,
-          elapsedMs, result: grade }, item.alternativeIds, active);
+        const answer = { ...identity, difficulty: item.difficulty, subject: item.subject, alternativeId, elapsedMs, result: grade };
+        if (owner) await queueAccountAnswer(owner, answer, result.receipt ?? null);
+        else await saveAnswer(answer, item.alternativeIds, active);
         if (active()) dispatch(questionId, { type: "clear" });
       } else {
         dispatch(questionId, { type: "failed", reason: result.ok ? "connection" : result.reason });

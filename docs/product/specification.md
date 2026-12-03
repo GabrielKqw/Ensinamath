@@ -10,7 +10,7 @@ As seções abaixo registram decisões de produto aprovadas e indicam as escolha
 
 O frontend usa as três questões do desafio publicado para a data oficial em Brasília, com navegação livre entre dificuldades e correção no servidor. As respostas corrigidas, as resoluções e os rascunhos do desafio vigente podem ser retomados no mesmo navegador. O progresso diário e a página de Estatísticas acompanham as respostas corrigidas. Cada questão também oferece um cronômetro opcional.
 
-A interface oferece temas claro, escuro e sistema e uma barra lateral com acesso ao Desafio diário e às Estatísticas. A ativação oficial do calendário e as contas opcionais seguem planejadas.
+A interface oferece temas claro, escuro e sistema e uma barra lateral com acesso ao Desafio diário, às Estatísticas e à Conta. A ativação oficial do calendário e a disponibilização pública das contas seguem planejadas.
 
 ## 01 — Desafios anteriores
 
@@ -79,7 +79,7 @@ No refinamento, um cabeçalho horizontal substituirá a barra lateral permanente
 
 ## 13 — Contas opcionais
 
-O acesso ao desafio diário continua disponível sem cadastro. Contas opcionais permitirão preservar e sincronizar o progresso entre dispositivos, com coleta mínima de dados, isolamento de informações, exclusão de conta e integração segura do progresso local. Supabase Auth e autenticação pelo Google são opções em avaliação. A disponibilização no MVP ou em atualização posterior ainda depende de confirmação.
+O acesso ao desafio diário continua disponível sem cadastro. A conta opcional usa Supabase Auth por e-mail e senha e permite sincronizar o progresso entre dispositivos, importar o histórico do navegador com confirmação e excluir a conta. As resoluções continuam disponíveis pelo fluxo de correção do dia. A lousa e os rascunhos permanecem no dispositivo. A disponibilização no MVP ou em atualização posterior ainda depende de confirmação.
 
 ## 14 — Monetização futura
 

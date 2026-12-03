@@ -39,12 +39,14 @@ As entregas seguem a [especificação de produto](specification.md). Os itens li
 
 ## Sprint 06 — Autenticação e sincronização
 
-- Contas opcionais, com avaliação de Supabase Auth e autenticação pelo Google.
-- Segurança e privacidade com coleta mínima de dados.
-- Integração segura do progresso local.
-- Sincronização do progresso entre dispositivos.
-- Exclusão de conta.
-- Testes de isolamento de dados.
+**Concluída.** Contas opcionais com Supabase Auth por e-mail e senha,
+confirmação, recuperação e exclusão. A autenticação pelo Google permanece
+fora do escopo desta entrega.
+
+- Importação consentida e sincronização do progresso entre dispositivos.
+- Isolamento por conta, coleta mínima de dados e testes reais das políticas de acesso.
+- Fluxo anônimo preservado, com lousa e rascunhos locais.
+- [Configuração, sincronização e segurança](../development/accounts.md).
 
 A disponibilização pública das contas segue pendente de decisão. Elas podem entrar no MVP ou em atualização posterior. O desafio diário mantém acesso sem cadastro em ambos os cenários.
 

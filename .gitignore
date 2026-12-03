@@ -51,6 +51,7 @@ yarn-error.log*
 /.codex/
 /.impeccable/
 /.weave/
+/.account-test-*/
 
 # vercel
 .vercel

@@ -44,8 +44,9 @@ function StatRow({ label, children }: { label: ReactNode; children: ReactNode })
 
 export function StudentStatistics({ date }: { date: string }) {
   useDailyWorkRetention(date);
-  const { answers, ready, writeFailed } = useStudentProgress();
+  const { answers, ready, writeFailed, account } = useStudentProgress();
   const summary = summarizeProgress(answers.values(), date);
+  const imports = [...answers.values()].filter(({ origin }) => origin === "imported").length;
   const metrics = [
     ["Desafios concluídos", summary.completed],
     ["Desafios com três acertos", summary.perfectChallenges],
@@ -61,7 +62,14 @@ export function StudentStatistics({ date }: { date: string }) {
   return (
     <>
       <h1 className="text-4xl leading-tight font-semibold tracking-tight sm:text-5xl">Estatísticas</h1>
-      <p className="mt-2 leading-7 text-muted-foreground">Seu progresso neste navegador.</p>
+      <p className="mt-2 leading-7 text-muted-foreground">{account.profile
+        ? "Seu progresso na conta." : "Seu progresso neste navegador."}</p>
+      {account.profile && account.status !== "synced" && <p className="mt-2 text-sm text-muted-foreground" role="status">
+        {account.status === "pending" ? "Sincronizando respostas…" : "Sincronização indisponível. O histórico pode estar incompleto."}
+      </p>}
+      {imports > 0 && <p className="mt-2 text-sm text-muted-foreground">
+        {imports === 1 ? "1 resposta importada" : imports + " respostas importadas"} do navegador com resultado informado no histórico local.
+      </p>}
       {writeFailed && <p className="mt-2 text-sm">Algumas respostas só estão disponíveis nesta aba.</p>}
       {!ready ? <p role="status" className="mt-6 text-sm">Carregando estatísticas…</p> : summary.total === 0 ? (
         <div className="mt-6 text-sm">

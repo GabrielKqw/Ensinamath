@@ -15,14 +15,17 @@ export type LocalChallenge = {
   items: readonly { itemId: string; difficulty: QuestionDifficulty; alternativeIds: readonly string[]; subject?: StudySubject }[];
 };
 
-export type SavedAnswer = Pick<LocalChallenge, "challengeId" | "date"> & {
+export type StudyAnswer = Pick<LocalChallenge, "challengeId" | "date"> & {
   itemId: string;
   difficulty: QuestionDifficulty;
   alternativeId: string;
   elapsedMs: number | null;
   subject?: StudySubject;
-  result: SavedGrade;
+  origin?: "server" | "imported";
+  result: Pick<SavedGrade, "correct">;
 };
+
+export type SavedAnswer = StudyAnswer & { result: SavedGrade };
 
 export const answerPrefix = "ensinamath:answer:";
 export const timerPrefix = "ensinamath:timer:";
@@ -40,7 +43,7 @@ function civilDay(date: string) {
   return Date.parse(date + "T00:00:00Z") / 86_400_000;
 }
 
-function isCivilDate(value: unknown): value is string {
+export function isCivilDate(value: unknown): value is string {
   return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !value.startsWith("0000") &&
     Number.isFinite(civilDay(value)) && new Date(civilDay(value) * 86_400_000).toISOString().slice(0, 10) === value;
 }
@@ -110,7 +113,7 @@ export function responsesFor(answers: ReadonlyMap<string, SavedAnswer>, challeng
   });
 }
 
-export function summarizeProgress(answers: Iterable<SavedAnswer>, officialDate: string) {
+export function summarizeProgress(answers: Iterable<StudyAnswer>, officialDate: string) {
   const byDifficulty = {
     easy: { total: 0, correct: 0 },
     medium: { total: 0, correct: 0 },

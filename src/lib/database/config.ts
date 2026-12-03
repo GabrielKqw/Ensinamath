@@ -79,10 +79,14 @@ export function localConnectionOptions(
 
 export function readDatabaseConfig(env: Readonly<Record<string, string | undefined>>) {
   const testId = env.DATABASE_LOCAL_TEST_ID;
+  const authTest = env.DATABASE_AUTH_TEST;
+  if (authTest !== undefined && (authTest !== "1" || testId !== undefined)) {
+    throw new DatabaseError("configuration", "Configuração inválida do banco descartável de contas.");
+  }
   if (testId !== undefined && !/^[0-9a-f]{24}$/.test(testId)) {
     throw new DatabaseError("configuration", "Identificador do banco descartável inválido.");
   }
-  const destination = testId === undefined ? localDestination : {
+  const destination = authTest === "1" ? { ...localDestination, port: 55432 } : testId === undefined ? localDestination : {
     host: localDestination.host, port: 54323, database: `integration_${testId}_calendar`,
   };
   const read = parseLocalConnection(env.DATABASE_READ_URL, runtimeVariables.read, destination);
