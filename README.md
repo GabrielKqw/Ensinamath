@@ -4,6 +4,8 @@ O RoadMath é um projeto gratuito de prática de matemática para estudantes
 do ensino médio e pessoas que se preparam para o ENEM e vestibulares.
 A proposta é estudar com regularidade, resolvendo um desafio curto por dia.
 
+[Acesse o RoadMath](https://roadmath.vercel.app/).
+
 ## O que o projeto oferece
 
 - Três questões por dia, uma de cada dificuldade, com navegação livre.

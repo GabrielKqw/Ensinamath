@@ -1,9 +1,14 @@
+import type { Metadata } from "next";
 import { connection } from "next/server";
 import { readToday } from "@/features/daily-challenge/challenge-access";
 import { DailyChallenge, DailyChallengeStatus } from "@/features/daily-challenge/components/daily-challenge";
 import { DailyChallengeSession } from "@/features/daily-challenge/components/daily-challenge-session";
 import { resolveDifficulty } from "@/features/daily-challenge/difficulty";
 import { officialToday } from "@/features/daily-challenge/official-date";
+
+export const metadata: Metadata = {
+  alternates: { canonical: "/" },
+};
 
 export default async function Home({ searchParams }: PageProps<"/">) {
   await connection();

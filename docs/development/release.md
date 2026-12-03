@@ -17,7 +17,7 @@ O ensaio `npm run test:db -- --tls-rehearsal` usa PostgreSQL descartável e cert
 
 ## Variáveis e ambientes
 
-Preserve os identificadores operacionais existentes ao atualizar a marca pública, incluindo os papéis `ensinamath_*` e o bucket já configurado. Mantenha a origem de produção durante a renomeação da marca para preservar o progresso salvo no navegador. Uma troca de domínio exige tratar essa continuidade separadamente.
+A origem pública de produção é [https://roadmath.vercel.app](https://roadmath.vercel.app/). Preserve os identificadores operacionais existentes, incluindo os papéis `ensinamath_*` e o bucket já configurado. O progresso salvo no navegador fica associado à origem em que foi registrado.
 
 Configure a Vercel com o preset Next.js, o Node definido em `package.json` e `npm ci` para a instalação. Separe produção, prévias e testes, inclusive bancos e chaves. Uma prévia acessível por URL precisa de proteção de acesso quando usar dados privados. [Versões do Node.js](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions) · [Proteção de deploys](https://vercel.com/docs/deployment-protection)
 
@@ -28,7 +28,7 @@ Configure a Vercel com o preset Next.js, o Node definido em `package.json` e `np
 | `DAILY_CHALLENGE_ASSET_HASHES` | Mapa privado de UUID para SHA-256 em hexadecimal. O modo local continua usando `DAILY_CHALLENGE_ASSET_DIR` absoluto. |
 | `DAILY_CHALLENGE_STORAGE_URL`, `DAILY_CHALLENGE_STORAGE_BUCKET`, `DAILY_CHALLENGE_STORAGE_TOKENS` | Origem HTTPS da API Supabase, nome do bucket privado e mapa JSON de UUID para o parâmetro `token` de uma URL de leitura assinada. Preencha o conjunto e deixe o diretório local vazio na Vercel. |
 | `ACCOUNTS_ENABLED` | Use `0` enquanto o lançamento das contas não estiver autorizado. Use `1` para habilitar as rotas atendidas pelo aplicativo após configurar Auth e SMTP. |
-| `ACCOUNT_SITE_URL`, `SUPABASE_AUTH_URL`, `SUPABASE_AUTH_KEY` | Se houver contas, origens HTTPS sem barra final e chave publicável do mesmo projeto do banco. |
+| `ACCOUNT_SITE_URL`, `SUPABASE_AUTH_URL`, `SUPABASE_AUTH_KEY` | Se houver contas, use `https://roadmath.vercel.app` como `ACCOUNT_SITE_URL` em produção. Use a origem HTTPS da API Supabase sem barra final e a chave publicável do mesmo projeto do banco. |
 | `SUPABASE_AUTH_ADMIN_KEY`, `ACCOUNT_PROGRESS_SECRET` | Só no servidor. A primeira autoriza a exclusão reautenticada da conta. A segunda assina a fila de correção e deve ter 32 bytes em hexadecimal. Planejar a rotação em função dos comprovantes ainda pendentes. |
 | `SITE_INDEXABLE` | Manter desativada em testes, prévias e até a autorização de divulgação. Após a aprovação, usar `1` no ambiente Production e conferir o cabeçalho `X-Robots-Tag`. As rotas privadas e de autenticação continuam fora da indexação. |
 

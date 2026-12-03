@@ -29,7 +29,7 @@ as variáveis do [modelo de ambiente](../../.env.example). O padrão é fechado.
 
 | Variável | Uso |
 |---|---|
-| `ACCOUNT_SITE_URL` | Origem fixa do aplicativo. Use HTTPS fora do loopback. |
+| `ACCOUNT_SITE_URL` | Origem fixa do aplicativo. Use `https://roadmath.vercel.app` em produção e HTTPS fora do loopback. |
 | `SUPABASE_AUTH_URL` | Origem da API Supabase que atende Auth e PostgREST. |
 | `SUPABASE_AUTH_KEY` | Chave publicável da instância ou chave legada `anon`. |
 | `SUPABASE_AUTH_ADMIN_KEY` | Chave administrativa usada exclusivamente para excluir uma conta reautenticada. |

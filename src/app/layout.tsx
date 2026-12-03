@@ -14,11 +14,13 @@ const description = "Pratique matemática com três questões por dia e resoluç
 const title = "RoadMath · Desafio diário de matemática";
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://roadmath.vercel.app"),
   title: { default: title, template: "%s · RoadMath" },
   description,
   openGraph: {
     title,
     description,
+    url: "./",
     siteName: "RoadMath",
     locale: "pt_BR",
     type: "website",
