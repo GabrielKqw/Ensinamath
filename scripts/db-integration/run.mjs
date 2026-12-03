@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { Client } from "pg";
 import {
@@ -16,6 +16,7 @@ import { testDriver } from "./driver.mjs";
 import { testEditorialConcurrency } from "./editorial.mjs";
 import { testOperationalAccess } from "./operational.mjs";
 import { testIngestion } from "./ingestion.mjs";
+import { testCalendar } from "./calendar.mjs";
 import { connectQuestionBankLogin, provisionQuestionBankRoles } from "./privileges.mjs";
 
 const root = realpathSync(resolve(import.meta.dirname, "../.."));
@@ -26,6 +27,11 @@ const checkInterrupted = () => requireLocal(!stop.signal.aborted, "Execução in
 let stage = "pré-validação";
 try {
   const options = validateIntegrationArgs(process.argv.slice(2));
+  if (options.calendarSnapshot) {
+    options.calendarSnapshot = realpathSync(options.calendarSnapshot);
+    const fromRoot = relative(root, options.calendarSnapshot);
+    requireLocal(fromRoot.startsWith(".." + sep) || isAbsolute(fromRoot), "O arquivo de ensaio deve ficar fora do projeto.");
+  }
   for (const key of Object.keys(process.env)) {
     if (/^(PG|(?:TEST_)?DATABASE_|SUPABASE_)/i.test(key)) delete process.env[key];
   }
@@ -41,7 +47,7 @@ try {
   process.exitCode = 1;
 }
 
-async function runIntegration({ failAfterProvision, batchId }) {
+async function runIntegration({ failAfterProvision, batchId, calendarSnapshot }) {
   const { docker, env, listeners, imageId } = localDocker();
   const run = createRun();
   const config = integrationConnections(run, run.urls);
@@ -223,11 +229,15 @@ async function runIntegration({ failAfterProvision, batchId }) {
     admin = undefined;
     const editorialDatabase = `${run.database}_editorial`;
     const rehearsalDatabase = `${run.database}_rehearsal`;
+    const calendarDatabase = `${run.database}_calendar`;
     await bootstrap.query("SET default_transaction_read_only = off");
     try {
       await bootstrap.query(`CREATE DATABASE ${editorialDatabase} OWNER ${run.roles.admin} TEMPLATE ${run.database}`);
       await bootstrap.query(`REVOKE ALL ON DATABASE ${editorialDatabase} FROM PUBLIC;
         GRANT CONNECT ON DATABASE ${editorialDatabase} TO ensinamath_editor`);
+      await bootstrap.query(`CREATE DATABASE ${calendarDatabase} OWNER ${run.roles.admin} TEMPLATE ${run.database}`);
+      await bootstrap.query(`REVOKE ALL ON DATABASE ${calendarDatabase} FROM PUBLIC;
+        GRANT CONNECT ON DATABASE ${calendarDatabase} TO ensinamath_editor, ensinamath_read, ensinamath_grading`);
       if (batchId) {
         await bootstrap.query(`CREATE DATABASE ${rehearsalDatabase} OWNER ${run.roles.admin} TEMPLATE ${run.database}`);
         await bootstrap.query(`REVOKE ALL ON DATABASE ${rehearsalDatabase} FROM PUBLIC;
@@ -262,6 +272,15 @@ async function runIntegration({ failAfterProvision, batchId }) {
         checkInterrupted });
     } finally {
       await editorialAdmin.end();
+    }
+
+    stage = "planejamento e materialização do calendário";
+    const calendarAdmin = await connectVerified({ ...config.admin, database: calendarDatabase });
+    try {
+      await calendarAdmin.query("SET default_transaction_read_only = off");
+      await testCalendar(calendarAdmin, logins.slice(1, 4).map((login) => ({ ...login, database: calendarDatabase })), calendarSnapshot);
+    } finally {
+      await calendarAdmin.end();
     }
 
     stage = "acesso operacional na instalação limpa";

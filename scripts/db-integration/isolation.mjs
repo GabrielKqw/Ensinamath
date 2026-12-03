@@ -10,8 +10,9 @@ const dockerId = /^[a-f0-9]{64}$/;
 export function validateIntegrationArgs(args) {
   if (args.length === 0) return {};
   if (args.length === 1 && args[0] === "--fail-after-provision") return { failAfterProvision: true };
+  if (args.length === 2 && args[0] === "--calendar-rehearsal" && args[1]) return { calendarSnapshot: args[1] };
   requireLocal(args.length === 2 && args[0] === "--ingestion-rehearsal" && isBatchName(args[1]),
-    "Use test:db sem destino ou com --ingestion-rehearsal <lote-privado>.");
+    "Use test:db sem destino, com --ingestion-rehearsal <lote-privado> ou --calendar-rehearsal <arquivo-privado>.");
   return { batchId: args[1] };
 }
 

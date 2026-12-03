@@ -64,7 +64,7 @@ Na verificação de 2 de dezembro de 2026, a suíte Node passou 130 testes sem o
 
 - **4.7B e preparação da 4.7C** · Extrair, normalizar, visualizar e preparar a revisão assistida com o fluxo local abaixo.
 - **Piloto da 4.7C** · Preparar 30 candidatas originais com assistência de IA. Medir qualidade, diversidade, divergências e tempo de revisão antes de escalar para 300 questões aprovadas, 100 por nível, e posteriormente para cerca de 1.100.
-- **4.8** · Implementar a restrição transacional de equivalências antes de automatizar o agendamento. Até lá, a conferência da janela por pares permanece editorial.
+- **4.8** · O planejador considera os pares confirmados pelo editor. O banco aplica a restrição transacional na reserva, no reagendamento e na publicação. [Operação do calendário](calendar.md)
 
 ## Preparação de candidatas autorais
 

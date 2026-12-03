@@ -346,7 +346,7 @@ SELECT is((
   SELECT count(*)::int FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
   WHERE n.nspname IN ('question_catalog', 'question_editorial', 'question_grading', 'challenge_admin')
     AND p.prosecdef
-), 9, 'somente oito operações editoriais e a entrada de ingestão executam com privilégios do proprietário');
+), 14, 'somente treze operações editoriais e a entrada de ingestão executam com privilégios dos executores');
 
 SELECT ok(NOT EXISTS (
   SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace

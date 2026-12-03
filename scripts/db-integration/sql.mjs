@@ -24,7 +24,9 @@ export function verifyTap(output, planned) {
 export async function testMigrationsAndTap({ run, admin, workdir, cli, assertTarget, docker, id, logins, openUpgrade }) {
   const invoke = (args, label) => {
     const result = cli(args);
-    requireLocal(result.status === 0, `Supabase CLI falhou em ${label} (saída ${result.status ?? "indisponível"}).`);
+    const sqlState = /SQLSTATE ([A-Z0-9]{5})/.exec(result.stderr ?? "")?.[1];
+    requireLocal(result.status === 0,
+      `Supabase CLI falhou em ${label} (saída ${result.status ?? "indisponível"}${sqlState ? `, SQLSTATE ${sqlState}` : ""}).`);
     return result;
   };
   requireLocal(invoke(["--version"], "versão").stdout.trim() === "3.4.0", "Use a Supabase CLI local 3.4.0.");
@@ -47,7 +49,7 @@ export async function testMigrationsAndTap({ run, admin, workdir, cli, assertTar
   const history = async (client = admin) => (await client.query("SELECT to_regclass('supabase_migrations.schema_migrations') AS ledger"))
     .rows[0].ledger ? (await historyRows(client)).map(({ version, name }) => `${version}_${name}.sql`) : [];
   const definitive = readdirSync(migrationsPath).filter((file) => file.endsWith(".sql")).sort();
-  requireLocal(definitive.length === 14 && definitive.every((file) => /^\d{14}_[a-z0-9_]+\.sql$/.test(file)),
+  requireLocal(definitive.length === 15 && definitive.every((file) => /^\d{14}_[a-z0-9_]+\.sql$/.test(file)),
     "Os arquivos de migração definitivos estão ausentes ou têm nomes inválidos.");
   const legacy = definitive.slice(0, 5);
   const ownership = definitive[5];
@@ -62,6 +64,8 @@ export async function testMigrationsAndTap({ run, admin, workdir, cli, assertTar
   requireLocal(definitive[11] === activation, "Migração de ativação da taxonomia ausente.");
   requireLocal(definitive[12] === ingestion, "Migração de ingestão ausente.");
   requireLocal(definitive[13] === mathReview, "Migração dos métodos de revisão matemática ausente.");
+  const calendar = "20261202120600_daily_calendar_planning.sql";
+  requireLocal(definitive[14] === calendar, "Migração do calendário ausente.");
   const vocabulary = JSON.parse(readFileSync(join(import.meta.dirname, "../../docs/editorial/mathematical-taxonomy-v1.0.json"), "utf8"));
   const seed = readFileSync(join(migrationsPath, activation), "utf8").match(/DO \$seed_taxonomy\$[\s\S]+?\$seed_taxonomy\$;/)?.[0];
   requireLocal(seed, "Bloco versionado de carga ausente.");
@@ -300,7 +304,7 @@ export async function testMigrationsAndTap({ run, admin, workdir, cli, assertTar
     const mathReviewChange = (definition) => importer(definition) || definition.name === "question_versions_math_review_check";
     const existingIngestionHistory = await historyRows(upgrade);
     await applyOperational(upgrade, [mathReview]);
-    assert.deepEqual(await history(upgrade), definitive);
+    assert.deepEqual(await history(upgrade), definitive.slice(0, 14));
     assert.deepEqual((await historyRows(upgrade)).slice(0, -1), existingIngestionHistory);
     for (const [table, records] of await questionBankData(upgrade)) {
       const previous = originalTables.get(table);
@@ -317,6 +321,11 @@ export async function testMigrationsAndTap({ run, admin, workdir, cli, assertTar
     upgradedDefinitions = await questionBankDefinitions(upgrade);
     assert.deepEqual(upgradedDefinitions.filter((definition) => !mathReviewChange(definition)),
       beforeMathReview.filter((definition) => !mathReviewChange(definition)));
+    const beforeCalendar = await questionBankData(upgrade);
+    await applyOperational(upgrade, [calendar]);
+    assert.deepEqual(await history(upgrade), definitive);
+    assert.deepEqual(await questionBankData(upgrade), beforeCalendar);
+    upgradedDefinitions = await questionBankDefinitions(upgrade);
     upgradedInventory = await questionBankInventory(upgrade);
     assert.deepEqual(upgradedInventory.defaults.filter(({ creator }) => creator !== "ensinamath_ingest_exec"), closedInventory.defaults);
     assert.deepEqual(upgradedInventory.defaults.filter(({ creator }) => creator === "ensinamath_ingest_exec"), [
@@ -504,6 +513,8 @@ export async function testMigrationsAndTap({ run, admin, workdir, cli, assertTar
     ["schema do banco de questões", readFileSync(join(suitesPath, "question-bank.sql"), "utf8"), 171],
     ["integridade editorial", editorialFixtures +
       readFileSync(join(suitesPath, "question-editorial.sql"), "utf8"), 105],
+    ["vigência do calendário", editorialFixtures +
+      readFileSync(join(suitesPath, "question-calendar-publication.sql"), "utf8"), 10],
     ["auditoria editorial", editorialFixtures + readFileSync(join(suitesPath, "question-audit.sql"), "utf8"), 43],
     ["taxonomia", editorialFixtures + readFileSync(join(import.meta.dirname, "taxonomy-fixtures.sql"), "utf8") +
       readFileSync(join(suitesPath, "question-taxonomy.sql"), "utf8"), 41],

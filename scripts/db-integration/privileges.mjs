@@ -23,6 +23,11 @@ export const editorialEntries = [
   "question_editorial.revoke_source(uuid, text)",
   "challenge_admin.publish_challenge(uuid)",
   "challenge_admin.withdraw_challenge(uuid, text)",
+  "question_editorial.confirm_equivalence(text, text, text, text)",
+  "challenge_admin.calendar_inventory()",
+  "challenge_admin.inspect_plan(jsonb)",
+  "challenge_admin.reserve_plan(jsonb)",
+  "challenge_admin.revise_reservation(uuid, date, date)",
 ];
 const readEntry = "challenge_access.read_today()";
 const gradeEntry = "challenge_access.grade_item(uuid, text)";
@@ -62,6 +67,9 @@ for (const helper of [
   "challenge_admin.logical_date()", "challenge_admin.logical_date_at(timestamp with time zone)",
   "challenge_admin.has_conflicting_use(text, uuid, date, boolean, date)",
   "challenge_admin.withdraw_version_challenges(uuid, timestamp with time zone, text)",
+  "challenge_admin.equivalent_roots()",
+  "challenge_admin.has_equivalent_use(text, uuid, date, date, text)",
+  "challenge_admin.version_issue(uuid)",
 ]) expect(helper, "EXECUTE", "editor_exec");
 for (const helper of [
   "question_editorial.lock_writes()",
@@ -85,8 +93,8 @@ for (const [table, editorial, updates, runtime, reading, grading] of [
     "withdrawn_at withdrawal_reason", "id withdrawn_at permission_status", "content source_label source_url"],
   ["question_editorial.content_assets", "id visibility permission_status permission_evidence provenance_reviewer_ref provenance_reviewed_at withdrawn_at",
     "withdrawn_at withdrawal_reason", "id visibility permission_status withdrawn_at mime_type width height source_label source_url"],
-  ["question_editorial.question_duplicate_candidates", "question_low_id question_high_id status", "status reviewer_ref reviewed_at", "question_low_id question_high_id status"],
-  ["challenge_admin.daily_challenges", "id challenge_date status published_at", "status published_at withdrawn_at withdrawal_reason", "id challenge_date status"],
+  ["question_editorial.question_duplicate_candidates", "question_low_id question_high_id status reason reviewer_ref", "status reviewer_ref reviewed_at reason", "question_low_id question_high_id status"],
+  ["challenge_admin.daily_challenges", "id challenge_date status published_at", "status published_at withdrawn_at withdrawal_reason challenge_date", "id challenge_date status"],
   ["challenge_admin.daily_challenge_items", "*", "", "id challenge_id version_id question_id difficulty"],
   ["question_catalog.subjects", "id label deactivated_at"],
   ["question_catalog.subtopics", "id subject_id label deactivated_at"],
@@ -105,6 +113,16 @@ for (const [table, editorial, updates, runtime, reading, grading] of [
     }
   }
 }
+
+for (const [table, columns] of [
+  ["question_editorial.question_duplicate_candidates", "question_low_id question_high_id reason status reviewer_ref reviewed_at"],
+  ["challenge_admin.daily_challenges", "id challenge_date status"],
+  ["challenge_admin.daily_challenge_items", "id challenge_id version_id question_id difficulty"],
+]) {
+  for (const column of columns.split(" ")) expect(`${table}.${column}`, "INSERT", "editor_exec");
+}
+expect("challenge_admin.daily_challenges", "DELETE", "editor_exec");
+expect("challenge_admin.daily_challenge_items", "DELETE", "editor_exec");
 
 for (const [table, common, selectOnly = "", insertOnly = ""] of [
   ["question_catalog.questions", "id ingest_key"],
@@ -352,7 +370,7 @@ export async function testQuestionBankPrivileges(admin, destinations, inventory,
   await check("catálogo", "ownership, dependências, RLS e modo das rotinas", async () => {
     assert.equal(objects.filter(({ category }) => category === "schema").length, 5);
     assert.equal(objects.filter(({ category }) => category === "r").length, 13);
-    assert.equal(objects.filter(({ category }) => category === "routine").length, 41);
+    assert.equal(objects.filter(({ category }) => category === "routine").length, 50);
     for (const { category, name, owner, grants } of objects) {
       assert.equal(owner, entryOwners.get(name) ?? owners[0], name);
       if (category !== "type") assert.deepEqual(grants.toSorted(), expectedGrants.get(name) ?? [], name);
@@ -439,8 +457,11 @@ export async function testQuestionBankPrivileges(admin, destinations, inventory,
         "INSERT INTO question_catalog.questions (id) VALUES ('forbidden')",
         "UPDATE question_catalog.questions SET id = 'forbidden'", "DELETE FROM question_catalog.questions",
         "TRUNCATE question_catalog.questions",
-        ...(user === logins[1] ? [] : editorialEntries.map((entry) =>
-          `SELECT ${entry.split("(")[0]}(${entry.split("(")[1].slice(0, -1).split(", ").map((type) => `NULL::${type}`).join(", ")})`)),
+        ...(user === logins[1] ? [] : editorialEntries.map((entry) => {
+          const [name, signature] = entry.split("(");
+          const argumentsSql = signature.slice(0, -1).split(", ").filter(Boolean).map((type) => `NULL::${type}`);
+          return `SELECT ${name}(${argumentsSql.join(", ")})`;
+        })),
         ...(user === logins[2] ? [] : ["SELECT challenge_access.read_today()"]),
         ...(user === logins[3] ? [] : ["SELECT challenge_access.grade_item(NULL, NULL)"]),
         ...(user === logins[4] ? [] : ["SELECT question_editorial.import_draft(NULL, NULL)"]),
