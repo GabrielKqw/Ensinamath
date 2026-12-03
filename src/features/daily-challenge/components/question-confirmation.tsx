@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowRight, Check, ChevronDown, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { getAlternativeLabel } from "../question-selection";
@@ -42,24 +43,27 @@ export function QuestionConfirmation({
   }
 
   return (
-    <footer className="mt-6">
+    <footer className="mt-5 space-y-3 sm:mt-6">
       <button
         type="button"
         disabled={!ready && !unavailable}
         onClick={() => unavailable ? router.refresh() : void confirm(questionId)}
-        className="min-h-11 min-w-44 cursor-pointer rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground enabled:hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
+        className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-3 rounded-md border border-transparent bg-primary px-4 text-sm font-semibold text-primary-foreground enabled:hover:bg-primary-hover disabled:cursor-default disabled:border-border disabled:bg-surface disabled:text-muted-foreground motion-safe:transition-colors"
       >
         {submitting ? "Enviando…" : graded ? "Resposta confirmada" : unavailable ? "Atualizar desafio" : "Confirmar resposta"}
+        {ready && <ArrowRight className="size-4" aria-hidden="true" />}
       </button>
-      <p role="status" className={"mt-2 min-h-10 text-sm font-medium " + messageColor}>
+      <p role="status" className={"flex items-center gap-2 text-sm font-semibold " + messageColor}>
+        {graded && (response.result.correct ? <Check className="size-4" aria-hidden="true" /> : <X className="size-4" aria-hidden="true" />)}
         {message}
       </p>
       {graded && (
-        <details key={questionId} className="border-t border-border pt-2">
-          <summary className="w-fit cursor-pointer py-3 text-sm font-semibold text-primary focus-visible:outline-2 focus-visible:outline-offset-2">
+        <details key={questionId} className="group rounded-md border bg-surface px-4">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 py-3 text-sm font-semibold text-primary [&::-webkit-details-marker]:hidden">
             Ver resolução comentada
+            <ChevronDown className="size-4 shrink-0 group-open:rotate-180 motion-safe:transition-transform" aria-hidden="true" />
           </summary>
-          <div className="mt-2 space-y-4">
+          <div className="space-y-4 border-t border-border py-4">
             <h3 className="sr-only">Resolução comentada</h3>
             <Resolution blocks={response.result.solution} images={response.result.images} />
             <p className="text-sm font-semibold">

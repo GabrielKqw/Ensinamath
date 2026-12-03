@@ -33,8 +33,8 @@ const messages: Record<string, string> = {
 };
 
 const fieldClass = "mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 text-base focus-visible:outline-2 focus-visible:outline-primary";
-const primary = "min-h-11 w-fit rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50";
-const linkButton = "inline-flex min-h-11 items-center text-sm font-medium text-primary underline underline-offset-4";
+const primary = "min-h-11 w-fit rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground enabled:hover:bg-primary-hover disabled:cursor-default disabled:opacity-50 motion-safe:transition-colors";
+const linkButton = "inline-flex min-h-11 items-center text-sm font-medium text-primary underline underline-offset-4 hover:text-primary-hover";
 
 export function AccountPage({ notice }: { notice?: string }) {
   const account = useAccountProgress();
@@ -149,91 +149,94 @@ export function AccountPage({ notice }: { notice?: string }) {
   );
 
   return (
-    <div className="max-w-lg">
-      <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">
+    <div data-study-page="">
+      <h1 className="text-[2rem] leading-tight font-semibold tracking-tight sm:text-[2.75rem]">
         {profile?.recovery ? "Redefinir senha" : profile ? "Sua conta" : account.status === "disabled" || account.status === "checking" ? "Conta" : current.title}
       </h1>
       <p className="mt-3 leading-7 text-muted-foreground [overflow-wrap:anywhere]">
         {profile?.recovery ? "Escolha uma nova senha para voltar a acessar sua conta."
-          : profile ? profile.email : "Sincronize seu progresso entre dispositivos. Você também pode estudar sem conta."}
+          : profile ? profile.email : account.status === "disabled" || account.status === "checking" ? null
+            : "Sincronize seu progresso entre dispositivos. Você também pode estudar sem conta."}
       </p>
-      {message && !account.profile && <p className="mt-5 text-sm" role="status">{message}</p>}
-      {!message && !profile && account.status === "unavailable" && <p className="mt-5 text-sm" role="status">{messages.unavailable}</p>}
-      {account.status === "expired" && <p className="mt-5 text-sm" role="status">
-        Sua sessão expirou. Entre na mesma conta para retomar a sincronização.
-      </p>}
-      {account.status === "checking" ? <p className="mt-5 text-sm" role="status">Verificando sessão…</p>
-        : account.status === "disabled" ? <p className="mt-5 text-sm">Contas indisponíveis neste ambiente.</p>
-        : profile?.recovery ? (
-          <form className="mt-6 grid gap-4" onSubmit={(event) => void submit(event, "reset")}>
-            <Password label="Nova senha" fresh />
-            <button className={primary} disabled={busy}>Salvar nova senha</button>
-          </form>
-        ) : profile ? (
-          <>
-            <p className="mt-5 text-sm text-muted-foreground" role="status">
-              {account.status === "synced" ? "Progresso sincronizado." : account.status === "pending"
-                ? "Sincronizando respostas…" : "Sincronização indisponível. Você pode continuar estudando."}
-            </p>
-            {account.rejected && <p className="mt-2 text-sm">Uma resposta salva neste navegador não pôde ser sincronizada.</p>}
-            {account.status === "unavailable" && <button type="button" className={linkButton}
-              onClick={() => void refreshAccountProgress()}>Tentar sincronizar novamente</button>}
-            {anonymous.answers.size > 0 && (
-              <section className="mt-7 border-t border-border pt-5" aria-labelledby="import-title">
-                <h2 id="import-title" className="text-lg font-semibold">Importar histórico deste navegador</h2>
-                <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                  Você tem {anonymous.answers.size} {anonymous.answers.size === 1 ? "resposta" : "respostas"} de estudos sem conta.
-                  A importação preserva o histórico já salvo na conta e identifica esses resultados como importados.
-                </p>
-                <form className="mt-4 grid gap-3" onSubmit={(event) => void importHistory(event)}>
-                  <label className="flex min-h-11 items-center gap-2 text-sm">
-                    <input type="checkbox" required checked={importConfirmed}
-                      onChange={(event) => setImportGeneration(event.target.checked ? account.generation : null)} />
-                    Quero associar esse histórico à minha conta.
-                  </label>
-                  <button className={primary} disabled={busy || !importConfirmed}>Importar histórico</button>
-                </form>
-              </section>
-            )}
-            {exitControls}
-            <details className="mt-5 border-t border-border pt-3">
-              <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium">Excluir conta</summary>
-              <p className="mb-4 text-sm leading-6 text-muted-foreground">A exclusão é permanente e remove o histórico sincronizado e as respostas pendentes desta conta.</p>
-              <form className="grid gap-4" onSubmit={(event) => void submit(event, "delete")}>
-                <Password label="Senha atual" />
-                <label className="flex min-h-11 items-center gap-2 text-sm">
-                  <input name="confirm" type="checkbox" required />
-                  Confirmo a exclusão da minha conta.
-                </label>
-                <button className="min-h-11 w-fit rounded-md border border-border px-4 py-2 text-sm font-medium hover:bg-accent disabled:opacity-50"
-                  disabled={busy}>Excluir minha conta</button>
-              </form>
-            </details>
-          </>
-        ) : (
-          <>
-            <form key={mode} className="mt-6 grid gap-4" onSubmit={(event) => void submit(event, mode)}>
-              <label className="block text-sm font-medium">
-                E-mail
-                <input className={fieldClass} type="email" name="email" autoComplete="email" required maxLength={254} />
-              </label>
-              {mode !== "recover" && <Password label="Senha" fresh={mode === "register"} />}
-              <button className={primary} disabled={busy}>{current.button}</button>
+      <div className="mt-6 max-w-lg border-t">
+        {message && !account.profile && <p className="mt-5 text-sm" role="status">{message}</p>}
+        {!message && !profile && account.status === "unavailable" && <p className="mt-5 text-sm" role="status">{messages.unavailable}</p>}
+        {account.status === "expired" && <p className="mt-5 text-sm" role="status">
+          Sua sessão expirou. Entre na mesma conta para retomar a sincronização.
+        </p>}
+        {account.status === "checking" ? <p className="mt-5 text-sm" role="status">Verificando sessão…</p>
+          : account.status === "disabled" ? <p className="mt-5 text-sm">Contas indisponíveis neste ambiente.</p>
+          : profile?.recovery ? (
+            <form className="mt-6 grid gap-4" onSubmit={(event) => void submit(event, "reset")}>
+              <Password label="Nova senha" fresh />
+              <button className={primary} disabled={busy}>Salvar nova senha</button>
             </form>
-            <div className="mt-4 flex flex-wrap gap-x-5">
-              {(["login", "register", "recover"] as const).filter((target) => target !== mode &&
-                (target !== "register" || account.status !== "expired")).map((target) => (
-                <button key={target} type="button" className={linkButton} disabled={busy}
-                  onClick={() => { setMode(target); setMessage(""); }}>
-                  {target === "recover" ? "Esqueci a senha" : views[target].title}
-                </button>
-              ))}
-            </div>
-            {exitControls}
-          </>
-        )}
-      {message && account.profile && <p className="mt-5 text-sm" role="status">{message}</p>}
-      <Link href="/" prefetch={false} className={linkButton + " mt-5"}>Voltar ao desafio</Link>
+          ) : profile ? (
+            <>
+              <p className="mt-5 text-sm text-muted-foreground" role="status">
+                {account.status === "synced" ? "Progresso sincronizado." : account.status === "pending"
+                  ? "Sincronizando respostas…" : "Sincronização indisponível. Você pode continuar estudando."}
+              </p>
+              {account.rejected && <p className="mt-2 text-sm">Uma resposta salva neste navegador não pôde ser sincronizada.</p>}
+              {account.status === "unavailable" && <button type="button" className={linkButton}
+                onClick={() => void refreshAccountProgress()}>Tentar sincronizar novamente</button>}
+              {anonymous.answers.size > 0 && (
+                <section className="mt-7 border-t border-border pt-5" aria-labelledby="import-title">
+                  <h2 id="import-title" className="text-lg font-semibold">Importar histórico deste navegador</h2>
+                  <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                    Você tem {anonymous.answers.size} {anonymous.answers.size === 1 ? "resposta" : "respostas"} de estudos sem conta.
+                    A importação preserva o histórico já salvo na conta e identifica esses resultados como importados.
+                  </p>
+                  <form className="mt-4 grid gap-3" onSubmit={(event) => void importHistory(event)}>
+                    <label className="flex min-h-11 items-center gap-2 text-sm">
+                      <input type="checkbox" required checked={importConfirmed}
+                        onChange={(event) => setImportGeneration(event.target.checked ? account.generation : null)} />
+                      Quero associar esse histórico à minha conta.
+                    </label>
+                    <button className={primary} disabled={busy || !importConfirmed}>Importar histórico</button>
+                  </form>
+                </section>
+              )}
+              {exitControls}
+              <details className="mt-5 border-t border-border pt-3">
+                <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium">Excluir conta</summary>
+                <p className="mb-4 text-sm leading-6 text-muted-foreground">A exclusão é permanente e remove o histórico sincronizado e as respostas pendentes desta conta.</p>
+                <form className="grid gap-4" onSubmit={(event) => void submit(event, "delete")}>
+                  <Password label="Senha atual" />
+                  <label className="flex min-h-11 items-center gap-2 text-sm">
+                    <input name="confirm" type="checkbox" required />
+                    Confirmo a exclusão da minha conta.
+                  </label>
+                  <button className="min-h-11 w-fit rounded-md border border-border px-4 py-2 text-sm font-medium hover:bg-accent disabled:opacity-50"
+                    disabled={busy}>Excluir minha conta</button>
+                </form>
+              </details>
+            </>
+          ) : (
+            <>
+              <form key={mode} className="mt-6 grid gap-4" onSubmit={(event) => void submit(event, mode)}>
+                <label className="block text-sm font-medium">
+                  E-mail
+                  <input className={fieldClass} type="email" name="email" autoComplete="email" required maxLength={254} />
+                </label>
+                {mode !== "recover" && <Password label="Senha" fresh={mode === "register"} />}
+                <button className={primary} disabled={busy}>{current.button}</button>
+              </form>
+              <div className="mt-4 flex flex-wrap gap-x-5">
+                {(["login", "register", "recover"] as const).filter((target) => target !== mode &&
+                  (target !== "register" || account.status !== "expired")).map((target) => (
+                  <button key={target} type="button" className={linkButton} disabled={busy}
+                    onClick={() => { setMode(target); setMessage(""); }}>
+                    {target === "recover" ? "Esqueci a senha" : views[target].title}
+                  </button>
+                ))}
+              </div>
+              {exitControls}
+            </>
+          )}
+        {message && account.profile && <p className="mt-5 text-sm" role="status">{message}</p>}
+        <Link href="/" prefetch={false} className={linkButton + " mt-5"}>Voltar ao desafio</Link>
+      </div>
     </div>
   );
 }

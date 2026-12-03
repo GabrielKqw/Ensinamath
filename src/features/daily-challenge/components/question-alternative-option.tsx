@@ -26,16 +26,17 @@ export function QuestionAlternativeOption({
   const incorrect = graded && checked && !correct;
   const feedback = correct ? "Alternativa correta" : incorrect ? "Sua resposta incorreta" : null;
   const color = correct ? "text-success" : incorrect ? "text-destructive" : "text-primary";
-  const background = correct ? "bg-success/10"
-    : incorrect ? "bg-destructive/10"
-    : checked && !graded ? "bg-accent/60" : "";
+  const surface = correct ? "rounded-md border-success/55 bg-success/10"
+    : incorrect ? "rounded-md border-destructive/55 bg-destructive/10"
+    : checked && !graded ? "rounded-md border-primary/65 bg-accent"
+    : "border-transparent border-b-border" + (locked ? "" : " hover:bg-surface");
 
   return (
-    <li className={"relative isolate flex min-w-0 flex-wrap items-start " + background}>
+    <li className={"relative isolate flex min-w-0 flex-wrap items-center border motion-safe:transition-colors " + surface}>
       <label
         htmlFor={id}
         className={
-          "flex min-h-11 shrink-0 items-center gap-2 px-2.5" +
+          "flex min-h-11 shrink-0 items-center gap-2.5 px-3" +
           (locked ? "" : " cursor-pointer") +
           (fullRow && !locked ? " after:absolute after:inset-0 after:z-10" : "")
         }
@@ -52,17 +53,17 @@ export function QuestionAlternativeOption({
           aria-describedby={feedback ? id + "-feedback" : undefined}
           className="relative z-20 size-4 accent-primary enabled:cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2"
         />
-        <span id={id + "-label"} className={"font-semibold " + color}>
+        <span id={id + "-label"} className={"min-w-4 font-semibold tabular-nums " + color}>
           <span className="sr-only">Alternativa </span>
           {label}
           <span aria-hidden="true">.</span>
         </span>
       </label>
-      <div id={id + "-content"} className="min-w-0 flex-1 py-2.5 pr-3">
+      <div id={id + "-content"} className="challenge-alternative-content min-w-0 flex-1 py-2 pr-3">
         {children}
       </div>
       {feedback && (
-        <p id={id + "-feedback"} className={"basis-full px-2.5 pb-2 text-sm font-medium " + color}>
+        <p id={id + "-feedback"} className={"basis-full px-3 pb-2.5 text-xs font-semibold " + color}>
           {feedback}
         </p>
       )}

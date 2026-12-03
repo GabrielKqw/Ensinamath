@@ -18,7 +18,7 @@ export function DifficultyNavigation({ active }: { active: QuestionDifficulty })
   const { challenge, responses } = useQuestionSelection();
   return (
     <nav aria-label="Dificuldade do desafio">
-      <ul className="flex gap-1 sm:gap-2">
+      <ul className="flex gap-3 sm:gap-5">
         {difficultyOptions.map(({ value, label }) => {
           const item = challenge.items.find(({ difficulty }) => difficulty === value);
           const response = item && responses.get(item.itemId);
@@ -31,7 +31,7 @@ export function DifficultyNavigation({ active }: { active: QuestionDifficulty })
               scroll={false}
               aria-current={value === active ? "page" : undefined}
               aria-describedby={id + value}
-              className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 border-b-2 border-transparent px-1.5 text-sm font-medium text-muted-foreground hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:font-semibold aria-[current=page]:text-primary sm:px-3"
+              className="-mb-px inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 border-b-2 border-transparent px-2 text-sm font-medium text-muted-foreground hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:font-semibold aria-[current=page]:text-primary focus-visible:outline-offset-[-3px] motion-safe:transition-colors sm:px-3"
             >
               {label}
               <Icon aria-hidden="true" className={"size-3.5 shrink-0 " + color} />

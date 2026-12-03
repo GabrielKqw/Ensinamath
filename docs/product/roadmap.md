@@ -52,7 +52,7 @@ A disponibilização pública das contas segue pendente de decisão. Elas podem 
 
 ## Sprint 07 — Refinamento visual e publicação
 
-**Em andamento.** O ambiente oficial está disponível em [roadmath.vercel.app](https://roadmath.vercel.app/), com 300 questões aprovadas e calendário de 100 desafios publicado, conforme confirmação do proprietário. O proprietário concluiu os testes manuais do desafio, da responsividade e da privacidade. A liberação de indexação ainda está pendente.
+**Publicação técnica concluída.** O ambiente oficial está disponível em [roadmath.vercel.app](https://roadmath.vercel.app/), com 300 questões aprovadas e calendário de 100 desafios publicado, conforme confirmação do proprietário. O proprietário concluiu os testes manuais do desafio, da responsividade e da privacidade. O encerramento formal da sprint permanece pendente de avaliação jurídica, com a indexação desabilitada.
 
 - Cabeçalho horizontal com menu compacto e sequência atual.
 - Refinamento da interface móvel, foco visível, contraste dos campos, tabelas e posicionamento da lousa.
@@ -60,10 +60,36 @@ A disponibilização pública das contas segue pendente de decisão. Elas podem 
 - Aviso de privacidade publicado e contas desabilitadas. A auditoria de leitura confirmou o aviso e conferiu o HTML e o RSC das três dificuldades sem gabarito antecipado. [Inventário de privacidade](../development/privacy.md) e [procedimento de publicação](../development/release.md).
 - Ensaios locais descartáveis com questões aprovadas, E101 e Auth. Inspeção em 320, 360, 768 e 1440 px no Edge e verificação visual do desafio a 320 px no Firefox.
 
-**Pendências para encerrar a sprint**
+**Evidências finais de publicação · 03/12/2026**
 
-- Confirmar no painel da Vercel o deploy associado ao domínio de produção e publicar a [regra de limite da correção](../development/release.md#limitar-a-correção-pública-no-firewall).
-- Encaminhar a identificação formal do controlador e a forma de apresentá-la no aviso para avaliação jurídica. Os direitos e critérios de retenção estão descritos na página de privacidade.
-- Confirmar a primeira execução do [CI](../../.github/workflows/ci.yml) no GitHub e, após resolver as pendências e autorizar a divulgação, executar a [liberação de indexação](../development/release.md#liberar-a-indexação-da-página-inicial).
+- Commit `1d5928c` publicado em produção. A Vercel registrou sucesso para esse commit, e o domínio público entregou o conteúdo atualizado. [Deploy na Vercel](https://vercel.com/kuhoras-projects/roadmath/ES2uBreyJzAkZQ5Fq9qyRC8XUA4Q)
+- GitHub Actions **CI #1** concluído com sucesso em 41 segundos no mesmo commit. [Execução do CI](https://github.com/Kuhora/RoadMath/actions/runs/47197692562)
+- O proprietário confirmou a regra ativa no Firewall: **Production AND POST**, **Fixed Window**, **30 requisições por IP em 60 segundos**, resposta **HTTP 429** ao exceder o limite. A verificação pública foi feita apenas com GET. [Regra da correção](../development/release.md#limitar-a-correção-pública-no-firewall)
+- A página inicial e as três dificuldades responderam com HTTP 200, URL canônica do domínio e `noindex, nofollow`, sem gabarito no HTML inicial. O aviso publicado, sem identificação nominal do proprietário por decisão dele, preserva os direitos, a retenção e o canal de contato. O callback e a consulta de progresso confirmaram o bloqueio das contas. [Aviso publicado](https://roadmath.vercel.app/privacidade)
+
+**Pendência jurídica**
+
+Avaliar a identificação formal do controlador e como apresentá-la no aviso. Manter a indexação desabilitada até a resolução. Depois disso, liberar somente mediante autorização e pelo [procedimento de produção](../development/release.md#liberar-a-indexação-da-página-inicial).
 
 A [manutenção programada](../development/release.md#manutenção-após-a-publicação) inclui conferir a figura de E101 em 25/12/2026 e renovar o calendário antes da última data publicada.
+
+## Sprint 08 — Refinamento visual da interface
+
+**Implementação concluída. Publicação pendente de aprovação visual.** A página do desafio recebe duas colunas em telas largas, com a questão em destaque e uma lateral para cronômetro, rascunho e progresso. Em telas menores, as ferramentas ficam compactas acima da questão e o progresso detalhado vem depois da resolução.
+
+- Cronômetro com anel de segundos decorridos, preservando a medição ativa por questão, seus controles e a persistência local.
+- Alternativas, feedback e resolução com estados visuais distintos nos temas claro e escuro. Os contratos do desafio, a correção e a agenda permanecem preservados.
+- O cabeçalho mantém apenas Desafio diário, Estatísticas e Conta como destinos da navegação principal. A decisão jurídica sobre a indexação da Sprint 07 permanece pendente.
+
+### Sprint 08.2 — Estatísticas e Conta
+
+- Estatísticas prioriza respostas, taxa de acertos e sequências. Barras ajudam a comparar dificuldade e assunto, e o histórico mantém os totais e as datas em uma tabela.
+- Conta apresenta o estudo sem cadastro e o progresso local enquanto a autenticação estiver desabilitada. Os fluxos de conta configurados para ambientes autorizados permanecem disponíveis.
+
+### Sprint 08.3 — Lousa digital
+
+- A barra agrupa ferramenta, cor, espessura e histórico. Os controles mantêm alvos de 44 px nos dois temas e se distribuem em duas linhas quando o espaço pede. O painel mantém suas dimensões funcionais, gestos, histórico e formato de rascunho local.
+
+### Sprint 08.4 — Polimento geral
+
+- O aviso de privacidade acompanha a escala de título e o alinhamento vertical das demais páginas. A revisão final inclui desafio, estatísticas, conta, privacidade, navegação e lousa aberta em desktop e mobile, nos dois temas.

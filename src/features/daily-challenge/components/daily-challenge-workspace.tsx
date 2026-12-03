@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { getScratchpadPresentation } from "../daily-scratchpad";
 import { useDailyScratchpad } from "./daily-scratchpad-provider";
 import { ScratchpadDialog } from "./scratchpad-dialog";
+import "./daily-challenge-workspace.css";
 
 const WhiteboardCanvas = dynamic(
   () => import("@/features/whiteboard/whiteboard-canvas").then((module) => module.WhiteboardCanvas),
@@ -17,10 +18,12 @@ function focusCurrentDifficulty(workspace: HTMLDivElement | null) {
   workspace?.querySelector<HTMLAnchorElement>('nav a[aria-current="page"]')?.focus();
 }
 
-export function DailyChallengeWorkspace({ questionId, intro, navigation, children }: {
+export function DailyChallengeWorkspace({ questionId, intro, navigation, timer, progress, children }: {
   questionId: string;
   intro: ReactNode;
   navigation: ReactNode;
+  timer: ReactNode;
+  progress: ReactNode;
   children: ReactNode;
 }) {
   const workspaceRef = useRef<HTMLDivElement>(null);
@@ -109,32 +112,34 @@ export function DailyChallengeWorkspace({ questionId, intro, navigation, childre
       data-daily-workspace=""
       onFocusCapture={(event) => { lastFocusInPanel.current = !!event.target.closest("[data-scratchpad-view]"); }}
     >
-      <div className={desktopOpen ? "mx-auto max-w-7xl" : "mx-auto max-w-176"}>
-        {intro}
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-x-1 border-b border-border sm:gap-x-3">
-          {navigation}
-          <button
-            ref={openButtonRef}
-            type="button"
-            aria-label={open ? "Ocultar rascunho" : "Abrir rascunho"}
-            aria-haspopup={presentation === "modal" ? "dialog" : undefined}
-            aria-expanded={open}
-            aria-controls={panelId}
-            className="ml-auto inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-md px-2 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-[-2px] sm:gap-2 sm:px-3"
-            onClick={toggleScratchpad}
-          >
-            <NotebookPen className="size-4 shrink-0" aria-hidden="true" />
-            <span className="hidden min-[360px]:inline">Rascunho</span>
-          </button>
+      <div className="challenge-layout" data-scratchpad-open={desktopOpen || undefined}>
+        <div className="challenge-intro">
+          {intro}
+          <div className="mt-4 border-b border-border sm:mt-5">{navigation}</div>
         </div>
-        <div className={desktopOpen ? "grid grid-cols-[minmax(448px,1fr)_minmax(432px,1fr)] gap-[32px]" : undefined}>
-          <div className="min-w-0">{children}</div>
+        <aside className="challenge-sidebar" aria-label="Ferramentas do desafio">
+          <div className="challenge-controls">
+            {timer}
+            <button
+              ref={openButtonRef}
+              type="button"
+              aria-label={open ? "Ocultar rascunho" : "Abrir rascunho"}
+              aria-haspopup={presentation === "modal" ? "dialog" : undefined}
+              aria-expanded={open}
+              aria-controls={panelId}
+              className="challenge-scratchpad-button cursor-pointer rounded-md border text-sm font-medium hover:border-primary hover:text-primary aria-expanded:border-primary aria-expanded:text-primary motion-safe:transition-colors"
+              onClick={toggleScratchpad}
+            >
+              <NotebookPen className="size-[1.125rem] shrink-0" aria-hidden="true" />
+              <span className="challenge-scratchpad-label">{open ? "Ocultar rascunho" : "Rascunho"}</span>
+            </button>
+          </div>
           {desktopOpen ? (
             <section
               id={panelId}
               data-scratchpad-view=""
               aria-label="Rascunho"
-              className="mt-6 min-w-0 self-start space-y-2 [--whiteboard-height:clamp(16rem,52dvh,28rem)] [@media(min-height:760px)]:sticky [@media(min-height:760px)]:top-18"
+              className="min-w-0 space-y-2 [--whiteboard-height:clamp(16rem,52dvh,28rem)]"
             >
               <header className="flex items-center justify-between">
                 <h2 className="text-lg font-semibold tracking-tight">Rascunho</h2>
@@ -143,7 +148,7 @@ export function DailyChallengeWorkspace({ questionId, intro, navigation, childre
                   type="button"
                   aria-label="Fechar rascunho"
                   title="Fechar rascunho"
-                  className="grid size-11 cursor-pointer place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2"
+                  className="grid size-11 cursor-pointer place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:-outline-offset-2 motion-safe:transition-colors"
                   onClick={dismissScratchpad}
                 >
                   <X className="size-5" aria-hidden="true" />
@@ -151,10 +156,13 @@ export function DailyChallengeWorkspace({ questionId, intro, navigation, childre
               </header>
               {whiteboard}
             </section>
-          ) : open ? (
-            <ScratchpadDialog id={panelId} onDismiss={dismissScratchpad}>{whiteboard}</ScratchpadDialog>
-          ) : <div id={panelId} hidden />}
-        </div>
+          ) : null}
+          <div className="challenge-progress">{progress}</div>
+        </aside>
+        <div className="challenge-question">{children}</div>
+        {!desktopOpen && (open
+          ? <ScratchpadDialog id={panelId} onDismiss={dismissScratchpad}>{whiteboard}</ScratchpadDialog>
+          : <div id={panelId} hidden />)}
       </div>
     </div>
   );

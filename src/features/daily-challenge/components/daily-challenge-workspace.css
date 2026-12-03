@@ -1,0 +1,203 @@
+[data-daily-workspace] {
+  container: daily-workspace / inline-size;
+  max-width: 80rem;
+  margin-inline: auto;
+}
+
+main:has([data-daily-workspace]) + footer {
+  max-width: 76rem;
+}
+
+@media (min-width: 64rem) {
+  main:has([data-daily-workspace]) {
+    padding-top: 3rem;
+  }
+}
+
+.challenge-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  max-width: 44rem;
+  margin-inline: auto;
+}
+
+.challenge-sidebar {
+  display: contents;
+}
+
+.challenge-controls {
+  display: flex;
+  align-items: stretch;
+  gap: 0.5rem;
+}
+
+.challenge-scratchpad-button {
+  display: flex;
+  align-self: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  padding: 0.5rem;
+  background: var(--surface);
+}
+
+.challenge-scratchpad-label {
+  display: none;
+}
+
+.challenge-question {
+  min-width: 0;
+  order: 1;
+}
+
+.challenge-alternative-content .math-expression-display > .katex-display {
+  margin-block: 0;
+}
+
+.challenge-alternative-content .math-expression-display > .katex-display,
+.challenge-alternative-content .math-expression-display > .katex-display > .katex {
+  text-align: left;
+}
+
+.challenge-progress {
+  min-width: 0;
+  order: 2;
+}
+
+.challenge-timer {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  min-height: 3.5rem;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  background: var(--surface);
+}
+
+.challenge-timer-dial {
+  display: grid;
+  width: 4rem;
+  aspect-ratio: 1;
+  place-items: center;
+}
+
+.challenge-timer-value {
+  font-size: 0.9375rem;
+}
+
+.challenge-timer-button-label {
+  display: none;
+}
+
+@container daily-workspace (max-width: 20rem) {
+  .challenge-timer {
+    grid-template-columns: auto minmax(0, 1fr);
+    row-gap: 0.25rem;
+  }
+
+  .challenge-timer-dial {
+    grid-row: span 2;
+  }
+}
+
+@container daily-workspace (min-width: 33rem) {
+  .challenge-scratchpad-label {
+    display: inline;
+  }
+
+  .challenge-scratchpad-button {
+    padding-inline: 1rem;
+  }
+}
+
+@container daily-workspace (min-width: 56rem) {
+  .challenge-layout {
+    max-width: 72rem;
+    grid-template-columns: minmax(0, 1fr) clamp(15.5rem, 27cqw, 19rem);
+    grid-template-rows: auto 1fr;
+    gap: 0 2.25rem;
+  }
+
+  .challenge-intro {
+    grid-area: 1 / 1;
+  }
+
+  .challenge-question {
+    grid-area: 2 / 1;
+  }
+
+  .challenge-sidebar {
+    display: flex;
+    min-width: 0;
+    grid-area: 1 / 2 / span 2;
+    flex-direction: column;
+    gap: 1rem;
+    border-inline-start: 1px solid var(--border);
+    padding-inline-start: 1.5rem;
+  }
+
+  .challenge-controls {
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .challenge-scratchpad-button {
+    align-self: stretch;
+    justify-content: flex-start;
+    padding: 0.75rem 1rem;
+  }
+
+  .challenge-layout:not([data-scratchpad-open]) .challenge-timer {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: 0.75rem;
+    padding: 1rem;
+  }
+
+  .challenge-layout:not([data-scratchpad-open]) .challenge-timer-heading {
+    order: -1;
+    justify-self: start;
+  }
+
+  .challenge-layout:not([data-scratchpad-open]) .challenge-timer-dial {
+    width: 8.25rem;
+  }
+
+  .challenge-layout:not([data-scratchpad-open]) .challenge-timer-value {
+    font-size: 1.875rem;
+  }
+
+  .challenge-timer-button-label {
+    display: inline;
+  }
+
+  .challenge-layout[data-scratchpad-open] {
+    max-width: none;
+    grid-template-columns: minmax(28rem, 1fr) minmax(27rem, 1fr);
+    column-gap: 2rem;
+  }
+
+  .challenge-layout[data-scratchpad-open] .challenge-sidebar {
+    position: relative;
+    border-inline-start: 0;
+    padding-inline-start: 0;
+  }
+
+  .challenge-layout[data-scratchpad-open] .challenge-sidebar::before {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: -1rem;
+    width: 1px;
+    background: var(--border);
+    content: "";
+  }
+
+  .challenge-layout[data-scratchpad-open] .challenge-controls {
+    flex-direction: row;
+  }
+}

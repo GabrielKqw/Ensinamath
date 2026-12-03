@@ -1,5 +1,6 @@
 "use client";
 
+import { Pause, Play, RotateCcw } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { getAccountProgress } from "@/features/account/account-progress";
 import { isCurrentWorkDate, readLocal, writeLocal } from "../local-storage";
@@ -122,19 +123,48 @@ export function QuestionTimer({ storageKey, generation, date, graded, submitting
 
   const seconds = Math.floor((visibleTime ?? 0) / 1000);
   const formatted = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-  if (graded && finalMs === null) return null;
+  const second = seconds % 60;
+  const running = display?.running ?? false;
+  const buttonText = running ? "Pausar" : display ? "Retomar" : "Iniciar";
+  const ToggleIcon = running ? Pause : Play;
+  const status = graded ? (finalMs === null ? "Sem tempo medido" : "Tempo final")
+    : submitting ? "Aguardando correção" : running ? "Em andamento" : display ? "Em pausa" : "Pronto para iniciar";
+  const buttonClass = "inline-flex size-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-sm border text-xs font-medium hover:border-primary hover:text-primary disabled:cursor-default disabled:opacity-50 motion-safe:transition-colors min-[1000px]:w-auto min-[1000px]:px-3";
+
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground" aria-label="Cronômetro da questão" role="group">
-      {visibleTime != null && <span className="tabular-nums">Tempo {formatted}</span>}
+    <div className="challenge-timer rounded-md border" aria-label="Cronômetro da questão" role="group">
+      <div className="challenge-timer-dial relative shrink-0">
+        <svg aria-hidden="true" viewBox="0 0 100 100" className="pointer-events-none absolute inset-0 size-full -rotate-90">
+          <circle cx="50" cy="50" r="46" fill="none" strokeWidth="2.5" className="stroke-input/50" />
+          {second > 0 && (
+            <circle cx="50" cy="50" r="46" pathLength="60" fill="none" strokeWidth="2.5" strokeLinecap="round"
+              strokeDasharray="60" strokeDashoffset={60 - second}
+              className={"stroke-primary" + (second > 1 ? " motion-safe:transition-[stroke-dashoffset] motion-safe:duration-200" : "")} />
+          )}
+        </svg>
+        <span className="challenge-timer-value font-semibold tabular-nums">
+          <span className="sr-only">Tempo </span>{graded && finalMs === null ? "—" : formatted}
+        </span>
+      </div>
+      <div className="challenge-timer-heading min-w-0">
+        <p className="text-sm leading-tight font-semibold">Cronômetro</p>
+        <p className="mt-1 text-xs leading-tight text-muted-foreground">{status}</p>
+      </div>
       {!graded && (
-        <button type="button" className="min-h-11 cursor-pointer underline underline-offset-4 hover:text-foreground"
-          disabled={submitting} onClick={() => controls.current?.toggle()}>
-          {display ? (display.running ? "Pausar cronômetro" : "Retomar cronômetro") : "Iniciar cronômetro"}
-        </button>
-      )}
-      {!graded && display && (
-        <button type="button" className="min-h-11 cursor-pointer underline underline-offset-4 hover:text-foreground"
-          disabled={submitting} aria-label="Zerar cronômetro" onClick={() => controls.current?.reset()}>Zerar</button>
+        <div className="flex shrink-0 gap-1">
+          <button type="button" className={buttonClass} aria-label={buttonText + " cronômetro"}
+            disabled={submitting} onClick={() => controls.current?.toggle()}>
+            <ToggleIcon className="size-4" aria-hidden="true" />
+            <span className="challenge-timer-button-label">{buttonText}</span>
+          </button>
+          {display && (
+            <button type="button" className={buttonClass} aria-label="Zerar cronômetro"
+              disabled={submitting} onClick={() => controls.current?.reset()}>
+              <RotateCcw className="size-4" aria-hidden="true" />
+              <span className="challenge-timer-button-label">Zerar</span>
+            </button>
+          )}
+        </div>
       )}
     </div>
   );

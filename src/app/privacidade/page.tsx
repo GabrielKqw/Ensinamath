@@ -14,7 +14,7 @@ export default function PrivacyPage() {
   return (
     <article className="max-w-[68ch] space-y-8 text-base leading-7">
       <header className="space-y-3">
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Aviso de privacidade</h1>
+        <h1 className="text-[2rem] leading-tight font-semibold tracking-tight sm:text-[2.75rem]">Aviso de privacidade</h1>
         <p>
           O RoadMath é gratuito e pode ser usado sem cadastro. A criação de contas, a entrada e a sincronização
           de progresso estão desabilitadas no lançamento.

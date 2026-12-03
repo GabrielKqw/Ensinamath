@@ -121,6 +121,13 @@ COMMIT;
 
 Se houver falha, pausar a divulgação e preservar o histórico. Para falha no aplicativo, voltar à versão compatível com o schema atual e verificar o resultado. Retirar uma composição publicada somente pelo fluxo editorial autorizado. Diante de migração incompleta ou conexão interrompida durante uma reserva, reconciliar o ledger ou a agenda antes de repetir. Ensaiar a restauração em destino isolado antes de depender do backup. Para exposição de segredo, revogar a credencial e rotacioná-la, inclusive nos ambientes de prévia que a receberam.
 
+## Registro de publicação · 03/12/2026
+
+- **Produção.** O proprietário confirmou a publicação de `1d5928c` em `roadmath.vercel.app`. O GitHub registrou o sucesso da Vercel para o commit e o domínio entregou o aviso atualizado. [Deploy na Vercel](https://vercel.com/kuhoras-projects/roadmath/ES2uBreyJzAkZQ5Fq9qyRC8XUA4Q)
+- **CI.** A execução **CI #1** terminou com sucesso em 41 segundos para o mesmo commit. [Execução do GitHub Actions](https://github.com/Kuhora/RoadMath/actions/runs/47197692562)
+- **Firewall.** Regra ativa conforme confirmação do proprietário: **Production AND POST**, **Fixed Window**, **30 requisições por IP em 60 segundos**, com **HTTP 429** ao exceder o limite. O limite não foi provocado durante a verificação pública.
+- **Verificação por GET.** Página inicial, três dificuldades e `/privacidade` responderam com HTTP 200 e `X-Robots-Tag: noindex, nofollow`. O desafio apontou para a URL canônica de produção e não expôs o gabarito no HTML inicial. A consulta de progresso retornou `disabled` e o callback de autenticação respondeu com HTTP 503 e aviso de contas indisponíveis. A página de privacidade apresentou a redação aprovada e o e-mail de contato, sem identificação nominal do proprietário. [Aviso publicado](https://roadmath.vercel.app/privacidade)
+
 ## Limitar a correção pública no Firewall
 
 No projeto RoadMath, abra **Firewall → Configure → New Rule** e nomeie a regra **Limitar correção pública**. Use as duas condições combinadas com **AND**:
@@ -136,6 +143,8 @@ Salve e use **Review Changes → Publish** para efetivar a regra no painel. Conf
 
 ## Liberar a indexação da página inicial
 
+**Bloqueio vigente.** Mantenha `SITE_INDEXABLE=0` até resolver a pendência jurídica sobre a identificação formal do controlador. A liberação também exige autorização expressa do proprietário.
+
 1. Antes de liberar, confirme na Vercel que o deploy marcado como **Current** em **Production** usa o commit aprovado de `main` e serve `roadmath.vercel.app`. Guarde a referência desse deploy com `SITE_INDEXABLE=0`. Confirme no domínio as três dificuldades, o aviso de privacidade, o bloqueio das contas e a ausência de gabaritos no HTML e no RSC inicial. Conclua as pendências da [Sprint 07](../product/roadmap.md#sprint-07--refinamento-visual-e-publicação).
 2. Após a autorização de divulgação, abra **Settings → Environment Variables** no projeto. Defina `SITE_INDEXABLE=1` com escopo exclusivo **Production**. Mantenha o valor ausente ou em `0` em **Preview** e **Development** e mantenha `ACCOUNTS_ENABLED=0` em produção. O aplicativo requer que a Vercel disponibilize `VERCEL_ENV=production` no build. Em **Deployments**, use **Redeploy** no deploy aprovado, com destino **Production**. A mudança de variável só vale para novos deploys. [Variáveis da Vercel](https://vercel.com/docs/environment-variables) · [Gerenciamento de deploys](https://vercel.com/docs/deployments/managing-deployments)
 3. No novo deploy, confira com GET que `/` e suas variantes de dificuldade respondem com `X-Robots-Tag: index, follow` e apontam para a mesma URL canônica, `https://roadmath.vercel.app`. Confirme `noindex, nofollow` nas prévias e em `/conta`, `/estatisticas`, `/privacidade` e nas rotas de autenticação e API. Em caso de divergência, volte `SITE_INDEXABLE` para `0`, faça o redeploy e confirme o retorno de `noindex, nofollow` antes de divulgar.
@@ -149,5 +158,5 @@ Salve e use **Review Changes → Publish** para efetivar a regra no painel. Conf
 ## Decisões do proprietário
 
 - Aprovar destino, região e orçamento para hospedagem, banco e armazenamento privado. O plano Hobby da Vercel destina-se ao uso pessoal não comercial. Considere recursos de rede, limites de conexões, tráfego e imagens, proteção das prévias, backups e eventual SMTP pago. [Política de uso da Vercel](https://vercel.com/docs/limits/fair-use-guidelines) · [Planos do Supabase](https://supabase.com/pricing)
-- Autorizar a indexação e a divulgação após a conferência da versão definitiva.
+- Autorizar a indexação e a divulgação após a resolução da pendência jurídica e a conferência da versão definitiva.
 - Encaminhar a identificação formal do controlador e a forma de apresentá-la no aviso para avaliação jurídica, conforme o [inventário de privacidade](privacy.md). Contas públicas ficam desabilitadas no lançamento.

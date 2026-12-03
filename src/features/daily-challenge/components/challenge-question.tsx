@@ -25,10 +25,10 @@ export function ChallengeQuestion({ question }: { question: DailyChallengeItem }
   const subjectId = useId();
 
   return (
-    <article aria-labelledby={subjectId} className="mt-6">
-      <header className="mb-4">
+    <article aria-labelledby={subjectId} className="pt-4 sm:pt-6">
+      <header className="mb-4 break-words">
         <Attribution source={question.attribution} />
-        <h2 id={subjectId} className="text-xl font-semibold tracking-tight">
+        <h2 id={subjectId} className="text-[1.375rem] leading-snug font-semibold tracking-tight sm:text-2xl">
           {question.subject}
         </h2>
         {question.subtopic !== question.subject && <p className="mt-1 text-sm text-muted-foreground">{question.subtopic}</p>}
@@ -42,7 +42,9 @@ export function ChallengeQuestion({ question }: { question: DailyChallengeItem }
           </p>
         </section>
       )}
-      <ContentRenderer blocks={question.statement} />
+      <div className="max-w-[72ch] text-base">
+        <ContentRenderer blocks={question.statement} />
+      </div>
       <QuestionAlternatives questionId={question.itemId} alternatives={question.alternatives} />
     </article>
   );

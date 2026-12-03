@@ -11,8 +11,8 @@ const officialDateFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "long",
 function ChallengeIntro({ children }: { children: ReactNode }) {
   return (
     <header>
-      <h1 className="text-4xl leading-tight font-semibold tracking-tight sm:text-5xl">Desafio diário</h1>
-      <div className="mt-2 leading-7 text-muted-foreground">{children}</div>
+      <h1 className="text-[2rem] leading-tight font-semibold tracking-tight sm:text-[2.75rem]">Desafio diário</h1>
+      <div className="mt-2.5 space-y-1 text-sm leading-6 text-muted-foreground">{children}</div>
     </header>
   );
 }
@@ -27,13 +27,14 @@ export function DailyChallenge({ date, question }: { date: string; question: Dai
       questionId={question.itemId}
       intro={(
         <ChallengeIntro>
-          <time dateTime={date} className="text-sm">{officialDateFormat.format(new Date(date))}</time>
-          <DailyProgress />
+          <time dateTime={date} className="block">{officialDateFormat.format(new Date(date))}</time>
+          <DailyProgress summary />
         </ChallengeIntro>
       )}
       navigation={<DifficultyNavigation active={question.difficulty} />}
+      timer={<CurrentQuestionTimer key={question.itemId} questionId={question.itemId} />}
+      progress={<DailyProgress />}
     >
-      <CurrentQuestionTimer key={question.itemId} questionId={question.itemId} />
       <ChallengeQuestion question={question} />
 
       <QuestionConfirmation

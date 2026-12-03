@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChartNoAxesColumn, CalendarDays, CircleHelp, Flame, Pi, UserRound } from "lucide-react";
+import { ChartNoAxesColumn, CalendarDays, Flame, Pi, UserRound } from "lucide-react";
 import { useMemo, type ReactNode } from "react";
 import { useOfficialStudyDate, useStudentProgress } from "@/features/daily-challenge/components/use-student-progress";
 import { summarizeProgress } from "@/features/daily-challenge/student-progress";
@@ -50,12 +50,6 @@ function Navigation() {
             </Link>
           </li>
         ))}
-        <li>
-          <span className={rowClass + " text-muted-foreground"}>
-            <CircleHelp size={18} className="shrink-0 md:hidden lg:block" aria-hidden="true" />
-            <span>Como jogar <span className="text-xs">(em breve)</span></span>
-          </span>
-        </li>
       </ul>
     </nav>
   );
@@ -90,11 +84,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       <main
         id="main-content"
         tabIndex={-1}
-        className="mx-auto w-full max-w-3xl px-5 pt-8 pb-16 sm:px-8 sm:pt-12 lg:pt-16 has-[[data-daily-workspace]]:max-w-none"
+        className="mx-auto w-full max-w-3xl px-5 pt-8 pb-16 sm:px-8 sm:pt-12 has-[[data-daily-workspace]]:max-w-none has-[[data-study-page]]:max-w-[76rem]"
       >
         {children}
       </main>
-      <footer className="mx-auto w-full max-w-3xl px-5 pb-6 sm:px-8">
+      <footer className="mx-auto w-full max-w-3xl px-5 pb-6 sm:px-8 [main:has([data-study-page])+&]:max-w-[76rem]">
         <Link href="/privacidade" prefetch={false}
           className="inline-flex min-h-11 items-center rounded-sm text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
         >

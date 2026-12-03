@@ -233,8 +233,8 @@ export function WhiteboardCanvas({ draft, history, dispatchHistory, settings, on
   const surface = (
       <div
         className={fillAvailableSpace
-          ? "relative overflow-hidden rounded-lg border bg-surface"
-          : "relative h-[var(--whiteboard-height,clamp(18rem,57vw,30rem))] min-w-0 overflow-hidden rounded-lg border bg-surface"}
+          ? "relative overflow-hidden rounded-md border bg-surface"
+          : "relative h-[var(--whiteboard-height,clamp(18rem,57vw,30rem))] min-w-0 overflow-hidden rounded-md border bg-surface"}
         style={fillAvailableSpace ? { aspectRatio, width: `min(100cqw, calc(100cqh * ${aspectRatio}))` } : undefined}
       >
         <canvas
@@ -280,7 +280,6 @@ export function WhiteboardCanvas({ draft, history, dispatchHistory, settings, on
         }}
         historyAvailability={historyAvailability}
         onHistoryCommand={handleHistoryCommand}
-        compact={fillAvailableSpace}
       />
       {fillAvailableSpace ? (
         <div className="flex min-h-36 flex-1 items-start justify-center [container-type:size]">{surface}</div>
