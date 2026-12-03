@@ -23,6 +23,7 @@ O aplicativo atual não inclui SDK de publicidade, rastreamento comportamental o
 
 ## Informações operacionais a confirmar
 
-- Antes de divulgar, confirmar a identificação do responsável pelo tratamento e como serão atendidas as solicitações de adultos e de menores ou seus responsáveis pelo canal publicado.
-- Conferir no ambiente definitivo as regiões, os registros técnicos e seus critérios efetivos de retenção. Documentar outros fornecedores ou tratamentos se forem habilitados.
+- A identificação formal do controlador e a forma de apresentá-la no aviso estão pendentes de avaliação jurídica. Confirmar o atendimento de adultos, menores e seus responsáveis pelo canal publicado.
+- Os limites públicos dos planos são 1 hora de consulta dos logs de execução no painel da Vercel Hobby e 1 dia de retenção dos logs de API e banco no Supabase Free. Conferir as regiões e quaisquer exportações ou cópias adicionais no ambiente definitivo. [Vercel](https://vercel.com/docs/logs/runtime) · [Supabase](https://supabase.com/pricing)
+- Na caixa de privacidade, revisar mensagens conforme o critério do aviso. Manter só o que for necessário para atender, acompanhar ou comprovar o pedido e para obrigações legais aplicáveis.
 - Antes de qualquer ativação de contas, revisar este inventário e o aviso, incluindo Auth, SMTP, sincronização, logs, backups, filas e exclusão.

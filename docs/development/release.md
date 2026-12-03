@@ -121,14 +121,33 @@ COMMIT;
 
 Se houver falha, pausar a divulgação e preservar o histórico. Para falha no aplicativo, voltar à versão compatível com o schema atual e verificar o resultado. Retirar uma composição publicada somente pelo fluxo editorial autorizado. Diante de migração incompleta ou conexão interrompida durante uma reserva, reconciliar o ledger ou a agenda antes de repetir. Ensaiar a restauração em destino isolado antes de depender do backup. Para exposição de segredo, revogar a credencial e rotacioná-la, inclusive nos ambientes de prévia que a receberam.
 
+## Limitar a correção pública no Firewall
+
+No projeto RoadMath, abra **Firewall → Configure → New Rule** e nomeie a regra **Limitar correção pública**. Use as duas condições combinadas com **AND**:
+
+| Campo | Operador | Valor |
+|---|---|---|
+| Environment | Equals | Production |
+| Method | Equals | `POST` |
+
+Em **Then**, escolha **Rate Limit**. Use **Fixed Window**, janela de **60 segundos**, limite de **30 requisições**, **IP** como única chave de contagem e **Too Many Requests (429)** como ação ao exceder o limite. Deixe o caminho sem filtro para cobrir tanto o `POST /` do desafio e suas variantes de dificuldade quanto o encaminhamento de ações entre páginas pelo App Router. As leituras por GET ficam fora da contagem. Revise a regra antes de habilitar contas ou adicionar outros fluxos públicos por POST.
+
+Salve e use **Review Changes → Publish** para efetivar a regra no painel. Confirme que ela ocupa a única regra de rate limiting incluída no Hobby e valide com uma confirmação normal e com os eventos do Firewall. Acompanhe falsos positivos em redes compartilhadas antes de ajustar o limite. [Configuração de regras](https://vercel.com/docs/vercel-firewall/vercel-waf/rule-configuration) · [Rate limiting no Hobby](https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting)
+
 ## Liberar a indexação da página inicial
 
-1. Publique a versão definitiva com `SITE_INDEXABLE=0` e `ACCOUNTS_ENABLED=0`. Confira no domínio público o desafio oficial, as três dificuldades, a URL canônica, o link e o conteúdo de `/privacidade`, o bloqueio das contas e a ausência de gabarito no HTML e nos dados iniciais.
-2. Após a validação e a autorização de divulgação, defina `SITE_INDEXABLE=1` somente no ambiente **Production** da Vercel e gere um novo deploy da mesma versão. Variáveis alteradas valem para novos deploys. [Variáveis de ambiente da Vercel](https://vercel.com/docs/environment-variables)
-3. Confira que `/` responde com `X-Robots-Tag: index, follow` e a URL canônica `https://roadmath.vercel.app`. Confirme `noindex, nofollow` nas prévias e em `/conta`, `/estatisticas`, `/privacidade` e nas rotas de autenticação e API. Se os cabeçalhos divergirem, volte `SITE_INDEXABLE` para `0` e publique novamente antes de divulgar.
+1. Antes de liberar, confirme na Vercel que o deploy marcado como **Current** em **Production** usa o commit aprovado de `main` e serve `roadmath.vercel.app`. Guarde a referência desse deploy com `SITE_INDEXABLE=0`. Confirme no domínio as três dificuldades, o aviso de privacidade, o bloqueio das contas e a ausência de gabaritos no HTML e no RSC inicial. Conclua as pendências da [Sprint 07](../product/roadmap.md#sprint-07--refinamento-visual-e-publicação).
+2. Após a autorização de divulgação, abra **Settings → Environment Variables** no projeto. Defina `SITE_INDEXABLE=1` com escopo exclusivo **Production**. Mantenha o valor ausente ou em `0` em **Preview** e **Development** e mantenha `ACCOUNTS_ENABLED=0` em produção. O aplicativo requer que a Vercel disponibilize `VERCEL_ENV=production` no build. Em **Deployments**, use **Redeploy** no deploy aprovado, com destino **Production**. A mudança de variável só vale para novos deploys. [Variáveis da Vercel](https://vercel.com/docs/environment-variables) · [Gerenciamento de deploys](https://vercel.com/docs/deployments/managing-deployments)
+3. No novo deploy, confira com GET que `/` e suas variantes de dificuldade respondem com `X-Robots-Tag: index, follow` e apontam para a mesma URL canônica, `https://roadmath.vercel.app`. Confirme `noindex, nofollow` nas prévias e em `/conta`, `/estatisticas`, `/privacidade` e nas rotas de autenticação e API. Em caso de divergência, volte `SITE_INDEXABLE` para `0`, faça o redeploy e confirme o retorno de `noindex, nofollow` antes de divulgar.
+
+## Manutenção após a publicação
+
+- **25/12/2026, horário de Brasília.** No desafio oficial, confira se a figura da E101 aparece com o crédito correto, inclusive no celular. Antes da data, verifique se o token de leitura permanecerá válido pelo dia oficial inteiro. Registre o resultado sem expor o token ou os dados editoriais privados.
+- **Renovação do calendário.** Antes da última data publicada, planeje a próxima janela, valide as questões e as figuras e obtenha as autorizações editoriais de reserva e publicação. Use o [procedimento existente](calendar.md) e preserve o histórico dos desafios publicados.
+- **Planos gratuitos.** Acompanhe uso, pausas e capacidade de recuperação. No Supabase Free, mantenha uma cópia recuperável do catálogo e da agenda fora do serviço e acompanhe alertas de inatividade. Na Vercel Hobby, acompanhe os limites de uso do projeto pessoal e não comercial. [Supabase Free](https://supabase.com/docs/guides/deployment/going-into-prod) · [Vercel Hobby](https://vercel.com/docs/plans/hobby)
 
 ## Decisões do proprietário
 
 - Aprovar destino, região e orçamento para hospedagem, banco e armazenamento privado. O plano Hobby da Vercel destina-se ao uso pessoal não comercial. Considere recursos de rede, limites de conexões, tráfego e imagens, proteção das prévias, backups e eventual SMTP pago. [Política de uso da Vercel](https://vercel.com/docs/limits/fair-use-guidelines) · [Planos do Supabase](https://supabase.com/pricing)
 - Autorizar a indexação e a divulgação após a conferência da versão definitiva.
-- Confirmar a identificação do responsável pelo tratamento e as informações operacionais do [inventário de privacidade](privacy.md). Contas públicas ficam desabilitadas no lançamento.
+- Encaminhar a identificação formal do controlador e a forma de apresentá-la no aviso para avaliação jurídica, conforme o [inventário de privacidade](privacy.md). Contas públicas ficam desabilitadas no lançamento.

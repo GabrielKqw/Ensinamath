@@ -52,17 +52,18 @@ A disponibilização pública das contas segue pendente de decisão. Elas podem 
 
 ## Sprint 07 — Refinamento visual e publicação
 
-**Em andamento.** O ambiente oficial está disponível em [roadmath.vercel.app](https://roadmath.vercel.app/), com 300 questões aprovadas e calendário de 100 desafios publicado, conforme confirmação do proprietário. A validação da versão definitiva e a liberação de indexação ainda estão pendentes.
+**Em andamento.** O ambiente oficial está disponível em [roadmath.vercel.app](https://roadmath.vercel.app/), com 300 questões aprovadas e calendário de 100 desafios publicado, conforme confirmação do proprietário. O proprietário concluiu os testes manuais do desafio, da responsividade e da privacidade. A liberação de indexação ainda está pendente.
 
 - Cabeçalho horizontal com menu compacto e sequência atual.
 - Refinamento da interface móvel, foco visível, contraste dos campos, tabelas e posicionamento da lousa.
 - Metadados e favicon próprios. Indexação desativada por padrão, com liberação explícita da página inicial em produção.
-- Aviso de privacidade preparado para o lançamento sem contas. [Inventário de privacidade](../development/privacy.md) e [procedimento de publicação](../development/release.md).
+- Aviso de privacidade publicado e contas desabilitadas. A auditoria de leitura confirmou o aviso e conferiu o HTML e o RSC das três dificuldades sem gabarito antecipado. [Inventário de privacidade](../development/privacy.md) e [procedimento de publicação](../development/release.md).
 - Ensaios locais descartáveis com questões aprovadas, E101 e Auth. Inspeção em 320, 360, 768 e 1440 px no Edge e verificação visual do desafio a 320 px no Firefox.
 
 **Pendências para encerrar a sprint**
 
-- Testes em dispositivos físicos e diferentes navegadores.
-- Confirmar a cobertura de CI, a auditoria de segurança e a proteção contra abuso no ambiente definitivo.
-- Confirmar a identificação do responsável pelo tratamento e a operação dos registros técnicos.
-- Validar a versão definitiva, incluindo a disponibilidade das figuras autorizadas. Após a validação e a autorização de divulgação, executar a [liberação de indexação](../development/release.md#liberar-a-indexação-da-página-inicial).
+- Confirmar no painel da Vercel o deploy associado ao domínio de produção e publicar a [regra de limite da correção](../development/release.md#limitar-a-correção-pública-no-firewall).
+- Encaminhar a identificação formal do controlador e a forma de apresentá-la no aviso para avaliação jurídica. Os direitos e critérios de retenção estão descritos na página de privacidade.
+- Confirmar a primeira execução do [CI](../../.github/workflows/ci.yml) no GitHub e, após resolver as pendências e autorizar a divulgação, executar a [liberação de indexação](../development/release.md#liberar-a-indexação-da-página-inicial).
+
+A [manutenção programada](../development/release.md#manutenção-após-a-publicação) inclui conferir a figura de E101 em 25/12/2026 e renovar o calendário antes da última data publicada.
