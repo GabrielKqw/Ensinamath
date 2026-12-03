@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import test from "node:test";
+import { rootCertificates } from "node:tls";
 import { Client } from "pg";
 import { readDatabaseConfig } from "../src/lib/database/config.ts";
 import { createDatabasePools } from "../src/lib/database/pools.ts";
@@ -10,6 +11,76 @@ const target = "127.0.0.1:54322/postgres";
 const readUrl = `postgresql://ensinamath_read:read%40fixture@${target}`;
 const gradingUrl = `postgres://ensinamath_grading:grading-fixture@${target}`;
 const valid = { DATABASE_READ_URL: readUrl, DATABASE_GRADING_URL: gradingUrl };
+const projectRef = "abcdefghijklmnopqrst";
+const pooler = "aws-0-sa-east-1.pooler.supabase.com:6543/postgres";
+const managed = {
+  DATABASE_RUNTIME: "supabase",
+  SUPABASE_DB_PROJECT_REF: projectRef,
+  DATABASE_TLS_CA_PEM: rootCertificates[0],
+  DATABASE_READ_URL: `postgresql://ensinamath_read.${projectRef}:read%40fixture@${pooler}`,
+  DATABASE_GRADING_URL: `postgresql://ensinamath_grading.${projectRef}:grading-fixture@${pooler}`,
+};
+
+test("uses the shared Supavisor transaction endpoint with explicit TLS for each restricted role", () => {
+  const config = readDatabaseConfig(managed);
+  const pools = createDatabasePools(() => config, (options) => Object.assign(new EventEmitter(), options));
+  for (const purpose of ["read", "grading"]) {
+    const options = pools.get(purpose);
+    const client = new Client(options);
+    assert.equal(options.max, 1);
+    assert.equal(options.idleTimeoutMillis, 5_000);
+    assert.equal(client.host, pooler.split(":")[0]);
+    assert.equal(client.port, 6543);
+    assert.equal(client.connectionParameters.connect_timeout, 3);
+    assert.equal(client.sslNegotiation, "postgres");
+    assert.equal(client.ssl.rejectUnauthorized, true);
+    assert.equal(client.ssl.ca, managed.DATABASE_TLS_CA_PEM);
+    assert.deepEqual(client.getStartupConf(), {
+      user: `ensinamath_${purpose}.${projectRef}`, database: "postgres",
+      application_name: `ensinamath-${purpose}`,
+    });
+    assert.equal(Object.hasOwn(options, "connectionString"), false);
+  }
+});
+
+test("fails closed on ambiguous managed runtime, routing, roles, and TLS inputs", () => {
+  for (const invalid of [
+    { DATABASE_RUNTIME: undefined }, { DATABASE_RUNTIME: "production" },
+    { SUPABASE_DB_PROJECT_REF: "another" },
+    { SUPABASE_DB_PROJECT_REF: "abcdefghijklmnopqrs0" },
+    { DATABASE_TLS_CA_PEM: undefined }, { DATABASE_TLS_CA_PEM: "malformed-secret" },
+    { DATABASE_LOCAL_TEST_ID: "1234567890abcdef12345678" }, { DATABASE_AUTH_TEST: "1" },
+    { PGOPTIONS: "-c role=postgres" }, { PGREPLICATION: "database" },
+    { DATABASE_READ_URL: readUrl },
+    { DATABASE_READ_URL: managed.DATABASE_READ_URL.replace(pooler, "untrusted.invalid:6543/postgres") },
+    { DATABASE_READ_URL: managed.DATABASE_READ_URL.replace(pooler, "aws-1-sa-east-1.pooler.supabase.com:6543/postgres") },
+    { DATABASE_READ_URL: managed.DATABASE_READ_URL.replace(":6543", ":5432") },
+    { DATABASE_READ_URL: managed.DATABASE_READ_URL.replace("ensinamath_read.", "postgres.") },
+    { DATABASE_READ_URL: managed.DATABASE_READ_URL.replace("ensinamath_read.", "ensinamath_read") },
+    { DATABASE_READ_URL: managed.DATABASE_READ_URL.replace("read%40fixture", "grading-fixture") },
+    ...["?ssl=no-verify", "?sslmode=require", "?sslmode=disable", "?sslrootcert=/tmp/fixture", "#"].map(
+      (suffix) => ({ DATABASE_READ_URL: managed.DATABASE_READ_URL + suffix }),
+    ),
+  ]) {
+    assert.throws(() => readDatabaseConfig({ ...managed, ...invalid }), (error) =>
+      error.code === "configuration" && error.cause === undefined &&
+      !/fixture|postgresql:\/\/|malformed-secret/.test(error.message));
+  }
+  assert.throws(() => readDatabaseConfig({ ...valid, VERCEL: "1" }), { code: "configuration" });
+});
+
+test("pg environment settings cannot turn managed TLS off or alter TLS negotiation", () => {
+  const previous = process.env;
+  try {
+    process.env = { ...previous, ...managed, PGSSLMODE: "disable", PGSSLNEGOTIATION: "direct" };
+    const config = readDatabaseConfig(process.env);
+    const client = new Client(config.read);
+    assert.equal(client.ssl.rejectUnauthorized, true);
+    assert.equal(client.sslNegotiation, "postgres");
+  } finally {
+    process.env = previous;
+  }
+});
 
 test("decodes both runtime URLs into explicit driver fields", () => {
   const { read, grading } = readDatabaseConfig(valid);

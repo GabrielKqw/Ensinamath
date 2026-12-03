@@ -31,7 +31,6 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
   --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
 }
 
 :root {
@@ -75,6 +74,7 @@
   --success: #86efac;
   --destructive-foreground: #0c0e12;
   --border: #272d38;
+  --input: #64748b;
   --overlay: #00000099;
 }
 
@@ -84,7 +84,12 @@
   }
 
   :focus-visible {
-    outline-color: var(--ring);
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  html {
+    scroll-padding-top: 4rem;
   }
 
   body:has(dialog[open]) {

@@ -27,7 +27,6 @@ export function DailyChallenge({ date, question }: { date: string; question: Dai
       questionId={question.itemId}
       intro={(
         <ChallengeIntro>
-          <p>Três questões. Um novo desafio a cada dia.</p>
           <time dateTime={date} className="text-sm">{officialDateFormat.format(new Date(date))}</time>
           <DailyProgress />
         </ChallengeIntro>

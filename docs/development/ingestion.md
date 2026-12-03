@@ -1,6 +1,6 @@
 # Infraestrutura local de ingestão
 
-A 4.7A recebe pacotes privados já preparados e revisados e grava versões `draft`. A aprovação editorial continua sob responsabilidade do editor, pela operação existente. A CLI oferece entradas separadas para o PostgreSQL descartável verificado pelo executor de integração e para o catálogo local persistente autorizado.
+O importador recebe pacotes privados já preparados e revisados e grava versões `draft`. A aprovação editorial continua sob responsabilidade do editor, pela operação existente. A CLI oferece entradas separadas para o PostgreSQL descartável verificado pelo executor de integração e para o catálogo local persistente autorizado.
 
 ## Área privada e contratos
 
@@ -45,7 +45,7 @@ Antes da [migração aditiva](../../supabase/migrations/20261201120400_question_
 
 A rotina toma a trava editorial antes de ler o estado que determina a reexecução e exige `READ COMMITTED`. Insere a questão e suas dependências em uma única transação. As validações técnicas cobrem classificação e rótulos, alternativas, gabarito vinculado, blocos, referências e permissão registrada. O armazenamento físico é local e a CLI verifica os bytes antes de chamar o banco.
 
-## Verificação e próximos passos
+## Verificação
 
 ```powershell
 npm run lint
@@ -59,12 +59,6 @@ git diff --check
 `test:db` usa o PostgreSQL descartável em `127.0.0.1:54323` e requer a imagem local do extrator. O [executor descartável](testing.md#integração-postgresql) aplica as migrações em instalação limpa e atualização, testa ACLs, logins, rollback, concorrência e perda da resposta do COMMIT. Na instalação limpa, a fixture editorial vai do PDF ao rascunho, valida o estado persistido e repete a importação. O executor remove os recursos cuja identidade comprovou. Para verificar o empacotamento, use `git check-ignore` em um caminho de `.ingestion/` e inspecione a lista de `npm pack --dry-run --json --ignore-scripts` com um marcador sintético presente.
 
 Com um lote privado de pacotes revisados, execute `npm run test:db -- --ingestion-rehearsal <lote>`. O ensaio usa o mesmo importador da CLI em uma cópia limpa do banco dentro do cluster descartável autenticado. Essa cópia mantém a taxonomia ativa enquanto as fixtures sintéticas exercitam a desativação de termos em outra base. O executor força uma falha de validação depois das escritas de um item, confere o rollback, completa o lote e reexecuta todos os itens. O relatório privado registra as três séries de recibos, as chaves, raízes, versões, estados e distribuição. O retorno `reused` prova a comparação SQL do conteúdo e das dependências persistidos com o pacote reapresentado.
-
-Na verificação de 2 de dezembro de 2026, a suíte Node passou 130 testes sem omissões, incluindo a expiração do worker, o intervalo que excede o orçamento e o PDF sintético de 281 páginas. O PostgreSQL exercitou 372 asserções pgTAP, oito cenários de ingestão na atualização e nove na instalação limpa. Lint, TypeScript, build e a exclusão local dos artefatos privados também passaram.
-
-- **4.7B e preparação da 4.7C** · Extrair, normalizar, visualizar e preparar a revisão assistida com o fluxo local abaixo.
-- **Piloto da 4.7C** · Preparar 30 candidatas originais com assistência de IA. Medir qualidade, diversidade, divergências e tempo de revisão antes de escalar para 300 questões aprovadas, 100 por nível, e posteriormente para cerca de 1.100.
-- **4.8** · O planejador considera os pares confirmados pelo editor. O banco aplica a restrição transacional na reserva, no reagendamento e na publicação. [Operação do calendário](calendar.md)
 
 ## Preparação de candidatas autorais
 
@@ -80,11 +74,11 @@ Para os retornos autorais históricos da 4.7, aplique o [procedimento alternativ
 
 Monte `ReviewedItemV1` após reunir as evidências exigidas de procedência, prévia, triagem, resolução, rubrica e validação matemática. Faça o `--dry-run` em um lote autoral dedicado com os pacotes em `items/`. Mantenha os originais e as fichas em seus locais privados e preserve a chave da ocorrência. Os diretórios `sources/` e `checkpoints/` pertencem ao fluxo de extração.
 
-## Provisionamento e importação persistente da 4.7
+## Provisionamento e importação local persistente
 
-1. Registre a autorização operacional do proprietário para provisionar o destino local e gravar em `draft` o lote identificado pelo hash do manifesto privado. Registre o destino explícito. A autorização de uso do corpus e a autorização específica da figura de E101 já constam no registro privado do lote.
+1. Registre a autorização operacional do proprietário para provisionar o destino local e gravar em `draft` o lote identificado pelo hash do manifesto privado. Registre o destino explícito. Confirme também as permissões do conteúdo e dos recursos aplicáveis ao lote.
 2. Confirme o contexto Docker local, o digest da imagem, a rede, o volume existente e a publicação em `127.0.0.1:54322`. Preserve uma cópia de recuperação do destino. Compare a identidade física do cluster com `pg_controldata` e a leitura autenticada de `pg_control_system()`. Confirme banco `postgres`, porta interna `5432` e inventário de migrações antes do DDL. [Operação do PostgreSQL local](database.md)
-3. Provisione apenas os papéis ausentes com os scripts do projeto e confira as ACLs. Aplique as migrações pendentes em ordem, primeiro com dry-run e destino explícito. Aplique até a migração de ownership com o administrador e as seguintes com `ensinamath_migrator`. Provisione os papéis da ingestão antes da migração 4.7A. Confira o histórico, a taxonomia ativa e que `ensinamath_ingest` só pode gravar pelo importador.
+3. Provisione apenas os papéis ausentes com os scripts do projeto e confira as ACLs. Aplique as migrações pendentes em ordem, primeiro com dry-run e destino explícito. Siga a ordem e os papéis indicados no guia do banco. Provisione os papéis da ingestão antes de `20261201120400`. Confira o histórico, a taxonomia ativa e que `ensinamath_ingest` só pode gravar pelo importador.
 4. Em transação somente leitura, confronte seleção e catálogo com chaves de ingestão, raízes, versões, fontes, recursos e usos de calendário. Revise conflitos e equivalências documentados, incluindo a janela de 0 a 99 dias. Se o conjunto mudar, revalide a seleção e a cobertura da autorização do lote. Confirme os bytes privados da figura de E101 e seu crédito antes de importar sua referência.
 5. Execute `npm run ingest -- --apply-persistent <lote> <SHA-256 da autorização>`, com a senha de `ensinamath_ingest` via stdin. A autorização privada `autorizacao-persistente.json` registra `version: 1`, `batchId`, `manifestSha256`, `count` e `target` com `host`, `port`, `database`, `cluster` e `role`. A entrada verifica o hash da autorização, o manifesto e cada pacote antes de abrir sessão. A conexão começa somente leitura e confere identidade física, banco, porta, papéis e ausência de privilégios de escrita direta. A gravação usa `question_editorial.import_draft(jsonb, text)` com os bytes conferidos sob a trava do lote. Os recibos ficam em `receipts-persistentes/`, separados dos recibos do ensaio. A CLI `--apply` continua reservada ao descartável.
 6. Reconcilie a gravação com o manifesto por chave, raiz e versão. Registre inserções, reusos e conflitos, confirme os rascunhos e compare a versão e as dependências na reapresentação. Para uma falha parcial, retome o mesmo lote e conserve os IDs dos itens já gravados. A aprovação editorial das versões e a publicação operacional dos desafios dependem das decisões humanas próprias e ocorrem depois da ingestão.
@@ -95,15 +89,15 @@ Para um backup físico, confirme que o cluster está parado de forma limpa, que 
 
 Após a importação, a aprovação em lote exige uma decisão humana posterior vinculada ao hash do manifesto persistido. O editor verifica a cobertura da autorização, a suficiência das fichas, a taxonomia, os recursos e a triagem atual. Em uma transação, chama `question_editorial.approve_version` para a primeira versão, o que adquire a trava editorial. Com a trava adquirida, reconcilia todo o conjunto com o manifesto e chama a operação para os UUIDs restantes. Uma falha impede o commit, até que a pendência seja tratada. A revisão matemática segue as modalidades registradas. A publicação e as reservas do calendário são operações posteriores.
 
-### Encerramento da 4.7
+### Acervo autoral
 
-O catálogo local persistente contém 300 raízes distintas e 300 versões autorais aprovadas, com 100 questões por dificuldade. A importação criou os rascunhos e a reexecução reutilizou todas as identidades. O proprietário autorizou a aprovação do manifesto exato. O papel editorial aplicou a operação em uma transação única e a reconciliação confirmou que somente o estado editorial das versões mudou. O calendário contém zero desafios e zero reservas.
-
-Foram registradas 89 validações assistidas por IA e 211 combinadas com verificação computacional, com a ressalva de isolamento histórico preservada. T108 e Q28 ficaram fora do acervo inicial. As 111 candidatas elegíveis excedentes, com 4 fáceis, 106 médias e 1 difícil, permanecem na reserva privada. A figura de E101 tem cópia privada verificada por hash e crédito autorizado.
-
-O manifesto aprovado, a autorização, os recibos e os backups verificados ficam na área operacional privada. O backup imediatamente anterior à aprovação foi recuperado em cópia isolada, que confirmou a presença dos 300 rascunhos e exercitou a proteção das versões aprovadas e o rollback.
-
-A 4.8 trata distribuição e equilíbrio temático, equivalências matemáticas entre pares e a janela de 100 dias. A 4.9 trata a entrega controlada das figuras autorizadas ao frontend, com crédito e proteção dos caminhos privados e credenciais. [Roadmap](../product/roadmap.md#sprint-04--banco-de-questões)
+O catálogo local preserva 300 versões autorais aprovadas, com 100 de cada
+dificuldade. As candidatas excedentes e os registros de autorização,
+procedência e revisão ficam na área privada. A figura de E101 tem cópia
+privada verificada por SHA-256 e crédito registrado. A transferência
+para outro ambiente deve preservar esses vínculos, as modalidades de
+validação matemática e a
+[ressalva sobre a evidência histórica](../editorial/question-review.md#avaliação-alternativa-dos-retornos-históricos-da-47).
 
 ## Ambiente local de extração
 
@@ -211,11 +205,11 @@ O editor decide a aprovação com base na suficiência das evidências de valida
 
 Para iniciar outra versão do mesmo item, confira a autorização de retenção da ficha anterior e mova ou retire seus arquivos assistidos antes de aceitar uma nova resposta. A CLI protege a primeira resposta aceita contra sobrescrita acidental.
 
-## Limites e requisitos do piloto
+## Limites do extrator e verificação de lotes
 
 O extrator foi verificado com PDFs sintéticos com camada de texto. PDFs digitalizados, tabelas sem grade detectável, numeração irregular, alternativas na mesma linha, fórmulas tipográficas complexas, gabaritos em grade e recortes de figuras exigem intervenção ou perfil próprio. A aproximação de layout pode perder glifos ou estrutura. A busca automática compara blocos e opções exatos dentro do lote. Para comparar outros lotes e o catálogo, o editor consulta registros autorizados por procedência, tema e estrutura matemática e anexa referências às versões selecionadas. Indícios entre lotes e no catálogo, equivalência entre redações diferentes e decisões de fusão exigem conferência individual conforme o risco.
 
-Para o piloto autoral, verifique ACLs e exclusões, calibre a variedade nos três níveis e registre qualidade dos blocos, correções, pares encontrados, divergências e tempo de revisão. Para lotes futuros de PDFs autorizados, designe responsáveis, confirme permissões por fonte, versão e recurso, verifique o tamanho dos documentos e ensaie o extrator e cada perfil com material próprio. Meça também a completude da segmentação e a fidelidade de símbolos, tabelas e figuras. Em ambas as rotas, preserve fichas e recibos sob as regras de retenção. A gravação local depende do destino descartável descrito acima. Aplique separadamente os critérios de aprovação e a janela de equivalência antes de agendar. [Roteiro do piloto](../editorial/README.md#preparação-da-47-e-piloto-de-30-questões)
+Para lotes autorais, verifique ACLs e exclusões, calibre a variedade nos três níveis e registre qualidade dos blocos, correções, pares encontrados, divergências e tempo de revisão. Para lotes de PDFs autorizados, designe responsáveis, confirme permissões por fonte, versão e recurso, verifique o tamanho dos documentos e ensaie o extrator e cada perfil com material próprio. Meça também a completude da segmentação e a fidelidade de símbolos, tabelas e figuras. Em ambas as rotas, preserve fichas e recibos sob as regras de retenção. A gravação local depende do destino descartável descrito acima. Aplique separadamente os critérios de aprovação e a janela de equivalência antes de agendar. [Preparação de novos lotes](../editorial/README.md#preparação-de-novos-lotes)
 
 ~~~powershell
 $env:ENSINAMATH_REQUIRE_PDF = '1'

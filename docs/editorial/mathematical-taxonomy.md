@@ -1,6 +1,6 @@
 # Taxonomia matemática do EnsinaMath
 
-**Status (4.6A.3.3).** O vocabulário v1.0 é a versão editorial inicial. A migração de ativação carrega o catálogo e torna obrigatória a classificação principal. A cobertura curricular exaustiva e a validação sistemática com o acervo permanecem pendentes. [Vocabulário editorial v1.0](mathematical-taxonomy-v1.0.json) · [Migração de ativação](../../supabase/migrations/20261201120300_activate_question_taxonomy.sql) · [Arquitetura do banco](../architecture/question-bank.md)
+O vocabulário v1.0 é a versão editorial inicial. A migração de ativação carrega o catálogo e torna obrigatória a classificação principal. A cobertura curricular exaustiva e a validação sistemática com o acervo permanecem pendentes. [Vocabulário editorial v1.0](mathematical-taxonomy-v1.0.json) · [Migração de ativação](../../supabase/migrations/20261201120300_activate_question_taxonomy.sql) · [Arquitetura do banco](../architecture/question-bank.md)
 
 ## Regras editoriais aprovadas
 
@@ -54,26 +54,19 @@ Os índices das chaves primárias e da unicidade das posições bastam para cons
 - Reusar a proteção das tabelas filhas nas secundárias. Conferir os vínculos de origem e destino ao mover uma linha. Aprovação ou retirada congelam a principal, os rótulos e as secundárias.
 - Conferir conflito com a principal nos dois sentidos, ao inserir ou mudar uma secundária e ao trocar a principal. O limite de três fica nas restrições de posição e unicidade. Evitar `CHECK` que consulte outras linhas.
 - Verificar termos ativos e correspondência dos rótulos na transição de rascunho para aprovado. Essa regra pertence à aprovação. A validação reaproveitada pelo calendário deve continuar aceitando referências históricas desativadas quando a versão ainda for elegível.
-- A aprovação existente registra o aceite humano da classificação temática junto com a revisão da versão. A dificuldade integra os metadados da versão aprovada e segue a [política editorial de dificuldade](difficulty-classification.md). As versões criadas pela futura ingestão começam como rascunhos e usam IDs da lista controlada. [Trava e guardas existentes](../../supabase/migrations/20261130150200_editorial_integrity.sql) · [Validação reutilizada pelo calendário](../../supabase/migrations/20261130150300_editorial_calendar.sql)
+- A aprovação existente registra o aceite humano da classificação temática junto com a revisão da versão. A dificuldade integra os metadados da versão aprovada e segue a [política editorial de dificuldade](difficulty-classification.md). As versões criadas pela ingestão começam como rascunhos e usam IDs da lista controlada. [Trava e guardas existentes](../../supabase/migrations/20261130150200_editorial_integrity.sql) · [Validação reutilizada pelo calendário](../../supabase/migrations/20261130150300_editorial_calendar.sql)
 
 Na migração de estrutura, o catálogo começa vazio e a principal aceita nulo para permitir a transição. A ativação carrega ou confere a fotografia exata da v1.0, exige a principal e passa a verificar os rótulos em novas aprovações. O executor descartável compara IDs, rótulos, hierarquia e estado ativo com o JSON nas duas rotas. O snapshot SQL é fixo para reexecução histórica. O runtime consulta o PostgreSQL e os termos artificiais ficam nas fixtures.
 
-## Mapeamento legado proposto
+## Mapeamento legado
 
 **Ordem de aplicação.** Depois do índice parcial (`20261201120000`) e da validação editorial de tabelas (`20261201120100`), aplicar a [estrutura da taxonomia](../../supabase/migrations/20261201120200_question_taxonomy_structure.sql). Se houver versões legadas sem classificação principal, executar o preenchimento por UUID antes da [ativação](../../supabase/migrations/20261201120300_activate_question_taxonomy.sql).
 
-O inventário abaixo vem do repositório. O mapeamento das questões em memória é uma proposta editorial por questão. O executor usa dados sintéticos. O inventário de registros reais depende de uma consulta futura autorizada ao destino da migração.
-
-| Origem | `subject` / `subtopic` atuais | Caminho proposto ou tratamento |
-|---|---|---|
-| Questão autoral em memória `rectangle-cutout` | Geometria plana / Áreas de figuras planas | `plane_geometry / areas_and_perimeters`. O problema pede a área restante. Preservar o rótulo histórico da versão. |
-| Questão autoral em memória `theater-rows` | Progressão aritmética / Soma de termos e termo geral | `sequences_and_progressions / arithmetic_progressions`. O termo e a soma aparecem no mesmo raciocínio de PA. |
-| Questão autoral em memória `quadratic-root-parameter` | Funções quadráticas / Discriminante e relações entre raízes | `algebra / quadratic_equations`. A competência central é impor, em função de um parâmetro, que uma equação do segundo grau tenha duas raízes distintas acima de 1. A substituição `x = y + 1` reduz o problema a raízes positivas. A resolução cruza discriminante, soma e produto das raízes e obtém `m > (3 + √5)/2`. |
-| Dez versões sintéticas da atualização (`version-1` a `version-9` e `legacy-100`) | Tema / Subtema | Cada UUID consta do mapa descartável com destino `plane_geometry / areas_and_perimeters`. A escolha serve ao teste de transição. Os rótulos legados são preservados na comparação dos registros. |
-| Unitários de contrato e acesso da DAL | Matemática / Álgebra | **Sem correspondência no nível correto.** `algebra` é um assunto, e o texto não identifica um subassunto. Manter essas strings nas fixtures de payload, pois o contrato público continua aceitando rótulos legados. |
-| Casos negativos e Playwright | `Outro` / `Subtema`, strings em branco, ausências e títulos das questões em memória | Mutações negativas e asserções visuais. Preservar os testes. Apenas os três pares autorais acima entram na avaliação de mapeamento. |
-
-Os três exemplos autorais em memória registram o mapeamento histórico do protótipo. [Fixtures editoriais](../../scripts/db-integration/editorial-fixtures.sql) · [Testes de schema](../../supabase/tests/question-bank.sql) · [Testes da DAL](../../tests/challenge-contracts.test.mjs)
+Use o mapa revisado por UUID no destino autorizado. Os testes do repositório
+usam apenas exemplos sintéticos. Os rótulos em um payload legado não são
+suficientes para inferir a classificação principal.
+[Fixtures editoriais](../../scripts/db-integration/editorial-fixtures.sql)
+· [Testes do contrato](../../tests/challenge-contracts.test.mjs)
 
 ### Transição excepcional
 
@@ -161,10 +154,10 @@ permissões antes da estrutura, do preenchimento e da ativação.
 | `ensinamath_editor` | `SELECT` no vocabulário e nas classificações secundárias. A leitura da classificação principal acompanha a versão. Escritas continuam fora do DML direto desse papel. |
 | `ensinamath_editor_exec` | `SELECT` em `subjects(id, label, deactivated_at)`, `subtopics(id, subject_id, label, deactivated_at)` e `question_version_secondary_topics(version_id, subtopic_id)`. `EXECUTE` no auxiliar privado de atividade. |
 | `ensinamath_read`, `ensinamath_grading` | Apenas as entradas públicas de cada papel já autorizadas. |
-| `ensinamath_read_exec`, `ensinamath_grading_exec` | Acesso atual. A leitura continua usando os rótulos da versão e a correção permanece independente do vocabulário. |
+| `ensinamath_read_exec`, `ensinamath_grading_exec` | A leitura usa os rótulos da versão e o ID do assunto principal. A correção permanece independente do vocabulário. |
 | `PUBLIC`, `anon`, `authenticated`, `service_role` | Sem grants nos objetos da taxonomia. |
 
-Conferir ownership, ACLs por tabela, coluna e rotina e privilégios padrão para os criadores existentes. Preservar os oito papéis e os cinco schemas privados. `read_today()` mantém o JSONB com `subject` e `subtopic` em string. `grade_item()` mantém resultado, gabarito do item e solução. A DAL preserva seus modelos atuais. A Sprint 05 precisa de uma forma aprovada de obter os IDs temáticos estáveis antes de persistir estatísticas. A agregação do MVP deve usar a principal da versão vinculada à tentativa, mesmo quando a classificação ou o rótulo mudar em versões posteriores. [Matriz operacional vigente](../architecture/question-bank.md#acesso-operacional-44b2)
+Confira propriedade, ACLs por tabela, coluna e rotina e privilégios padrão dos criadores existentes. `read_today()` projeta os rótulos `subject` e `subtopic`. A [projeção curricular](../../supabase/migrations/20261202120700_challenge_subject_projection.sql) acrescenta `subjectId` com a identidade do assunto principal. `grade_item()` mantém resultado, gabarito do item e solução. As estatísticas usam a classificação principal da versão vinculada à tentativa e conservam a associação mesmo quando versões posteriores alteram o tema ou o rótulo. [Matriz operacional vigente](../architecture/question-bank.md#acesso-operacional-44b2)
 
 ## Critérios de validação e auditoria
 
@@ -174,6 +167,4 @@ Conferir ownership, ACLs por tabela, coluna e rotina e privilégios padrão para
 | 2 | Validar as migrações aditivas de catálogo, vínculos e transição. | Instalação limpa e atualização com os mesmos termos e restrições finais. Preservar versão, evidência, rótulos, estado, calendário e histórico das nove migrações anteriores. Testar pré-condições inválidas, rollback e reexecução pelo migrador restrito. |
 | 3 | Acrescentar guardas de classificação e atividade. | Aceitar uma principal com zero e três secundárias e subassuntos distintos do mesmo assunto. Rejeitar ausência da principal, referência inexistente, quarta posição, posição duplicada ou inválida, subassunto duplicado, repetição da principal nas duas direções, mudança de ID ou de pai e alterações de vínculos congelados. Rejeitar nova atribuição ou nova aprovação com termo ou pai desativado. Preservar referência e leitura históricas. |
 | 4 | Exercitar concorrência e segurança no executor descartável. | Testes com sessões independentes para o último slot, troca de principal, aprovação e desativação concorrentes. Uma espera seguida de `COMMIT` deve revalidar o estado atual. Um `ROLLBACK` não deixa mudanças parciais. Conferir ausência de DML direto do editor e isolamento da taxonomia para leitura e correção. Conferir grants, defaults e ausência de exceção permanente. |
-| 5 | Reexecutar regressões dos contratos existentes. | Comparar `read_today()` e `grade_item()` em dados equivalentes nas duas rotas. Conferir os rótulos antigos, `NULL` e retirada, ausência de IDs temáticos ou secundárias no payload e preservação dos modelos da DAL. Atualizar os inventários de objetos e ACLs e as fixtures que inserem versões após a nova migração. |
-
-**Baseline registrada na preparação (4.6A.3.1).** 105 unitários, 313 asserções pgTAP, 11 testes de driver, 13 de concorrência editorial, 11 operacionais e 6 da DAL por rota, 201 verificações de privilégios por rota, 11 cenários permanentes Playwright e oito migrações.
+| 5 | Reexecutar regressões dos contratos existentes. | Comparar `read_today()` e `grade_item()` em dados equivalentes nas duas rotas. Conferir os rótulos antigos, o ID do assunto quando a projeção curricular estiver aplicada, a ausência de secundárias, `NULL` e retirada. Atualizar os inventários de objetos e ACLs e as fixtures quando o esquema mudar. |

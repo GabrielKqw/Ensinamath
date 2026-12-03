@@ -10,7 +10,7 @@ const options = [
   { value: "system", label: "Sistema", Icon: Monitor },
 ];
 
-export function AppearanceSettings({ triggerClassName }: { triggerClassName: string }) {
+export function AppearanceSettings() {
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -23,14 +23,14 @@ export function AppearanceSettings({ triggerClassName }: { triggerClassName: str
         title="Configurações"
         aria-haspopup="dialog"
         aria-controls={id}
-        className={triggerClassName + " cursor-pointer text-muted-foreground hover:bg-accent hover:text-accent-foreground"}
+        className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground"
         onClick={() => {
           dialog.current?.showModal();
           setOpen(true);
         }}
       >
         <Settings size={18} className="shrink-0" aria-hidden="true" />
-        <span className="group-data-[collapsed=true]/sidebar:sr-only">Configurações</span>
+        <span className="sr-only lg:not-sr-only">Configurações</span>
       </button>
       <dialog
         id={id}

@@ -8,6 +8,8 @@ import { verifyTap } from "../scripts/db-integration/sql.mjs";
 test("rejects arbitrary destination arguments and inherited database settings", () => {
   assert.throws(() => validateIntegrationArgs(["--remote=postgres://host/database"]));
   assert.throws(() => validateIntegrationArgs(["--fail-after-provision", "54322"]));
+  assert.throws(() => validateIntegrationArgs(["--tls-rehearsal", "54322"]));
+  assert.deepEqual(validateIntegrationArgs(["--tls-rehearsal"]), { tlsRehearsal: true });
   assert.throws(() => validateIntegrationArgs(["--ingestion-rehearsal", "../external"]));
   assert.throws(() => validateIntegrationArgs(["--ingestion-rehearsal", "batch", "54322"]));
   assert.deepEqual(validateIntegrationArgs(["--ingestion-rehearsal", "batch"]), { batchId: "batch" });

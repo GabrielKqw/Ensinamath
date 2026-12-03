@@ -12,6 +12,7 @@ const ownerCookie = "ensinamath-account-owner";
 export const privateHeaders = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
 
 export function accountConfig() {
+  if (process.env.ACCOUNTS_ENABLED !== "1") return null;
   const { SUPABASE_AUTH_URL: url, SUPABASE_AUTH_KEY: key, ACCOUNT_SITE_URL: site } = process.env;
   if (!url || !key || !site) return null;
   try {

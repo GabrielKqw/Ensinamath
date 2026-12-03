@@ -2,7 +2,7 @@
 
 ## Estratégia do acervo
 
-O acervo prioriza questões originais do EnsinaMath produzidas com assistência de IA. A meta inicial é de 300 questões aprovadas, 100 por dificuldade, com expansão posterior para aproximadamente 1.100 questões. Itens externos podem complementar o acervo quando houver fundamento documentado para os usos pretendidos. PDFs de terceiros podem orientar a análise de competências e formatos se houver base para esse tratamento. A retenção, extração, transmissão, adaptação e publicação de conteúdo externo exigem conferência do respectivo escopo.
+O acervo inicial reúne 300 questões originais do EnsinaMath produzidas com assistência de IA, com 100 aprovadas por dificuldade. Itens externos podem complementar o acervo quando houver fundamento documentado para os usos pretendidos. PDFs de terceiros podem orientar a análise de competências e formatos se houver base para esse tratamento. A retenção, extração, transmissão, adaptação e publicação de conteúdo externo exigem conferência do respectivo escopo.
 
 ## Registro de procedência
 
@@ -53,4 +53,4 @@ Antes da aprovação, confirme na ficha a procedência, a base de uso e os créd
 
 Enquanto o esquema atual estiver em uso, registre `authorized` e `public_domain` como `permitted` somente após revisão documentada para o uso pretendido. Na linha de fonte de um rascunho, `pending` corresponde a `unverified` e `restricted` a `denied` quando houver impedimento confirmado para esse uso. Mantenha a situação editorial e a base detalhada na ficha privada. [Catálogo e permissões](../../supabase/migrations/20261130150000_question_catalog.sql) · [Guardas da aprovação](../../supabase/migrations/20261130150200_editorial_integrity.sql) · [Acesso operacional](../../supabase/migrations/20261130150600_question_bank_operational_access.sql) · [Ativação da taxonomia](../../supabase/migrations/20261201120300_activate_question_taxonomy.sql)
 
-Registre `external_original` e `external_adapted` como `external` no banco e mantenha o subtipo na ficha. A aprovação aceita campos opcionais de atribuição vazios. Cabe ao editor preencher os aplicáveis e confirmar que a atribuição exigida pode ser exibida. [Matriz de lacunas](README.md#matriz-de-lacunas-e-critérios-de-aceitação)
+Registre `external_original` e `external_adapted` como `external` no banco e mantenha o subtipo na ficha. A aprovação aceita campos opcionais de atribuição vazios. Cabe ao editor preencher os aplicáveis e confirmar que a atribuição exigida pode ser exibida. [Critérios de aceitação editorial](README.md#critérios-de-aceitação)

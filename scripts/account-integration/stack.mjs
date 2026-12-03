@@ -32,7 +32,7 @@ async function ready(check) {
   throw new Error("O serviço isolado não iniciou no tempo previsto.");
 }
 
-export async function createStack() {
+export async function createStack({ storage = false } = {}) {
   const dir = mkdtempSync(join(process.cwd(), ".account-test-"));
   const project = "ensinamath-auth-test-" + randomBytes(8).toString("hex");
   const password = randomBytes(24).toString("hex");
@@ -47,6 +47,7 @@ export async function createStack() {
     access_log off;
     location /auth/v1/ { proxy_pass http://auth:9999/; }
     location /rest/v1/ { proxy_pass http://rest:3000/; }
+    ${storage ? "location /storage/v1/ { proxy_pass http://storage:5000/; }" : ""}
     location /templates/ { alias /templates/; }
   }`);
   for (const [file, type, label] of [["confirmation", "email", "Confirmar e-mail"], ["recovery", "recovery", "Redefinir senha"]]) {
@@ -79,6 +80,16 @@ export async function createStack() {
         environment: { PGRST_DB_URI: dbUrl("authenticator", password, "db:5432"), PGRST_DB_SCHEMAS: "public",
           PGRST_DB_ANON_ROLE: "anon", PGRST_JWT_SECRET: jwt },
       },
+      ...(storage ? { storage: {
+        image: "supabase/storage-api:v1.98.7",
+        environment: {
+          ANON_KEY: publicKey, SERVICE_KEY: adminKey, AUTH_JWT_SECRET: jwt,
+          DATABASE_URL: dbUrl("supabase_storage_admin", password, "db:5432"),
+          STORAGE_PUBLIC_URL: api, STORAGE_BACKEND: "file", GLOBAL_S3_BUCKET: "local",
+          FILE_STORAGE_BACKEND_PATH: "/tmp/storage", FILE_SIZE_LIMIT: 1048576,
+          TENANT_ID: project, REGION: "local", ENABLE_IMAGE_TRANSFORMATION: "false",
+        },
+      } } : {}),
       mail: { image: "axllent/mailpit:v1.27.8", ports: ["127.0.0.1:55434:8025"] },
       gateway: {
         image: "nginx:1.29-alpine", ports: ["127.0.0.1:55431:8000"],
@@ -128,6 +139,8 @@ export async function createStack() {
     await admin.query(sql("supabase/provision-question-ingestion-roles.sql"));
     await admin.query(`ALTER ROLE ensinamath_read PASSWORD '${reader}'; ALTER ROLE ensinamath_grading PASSWORD '${grader}';
       ALTER ROLE supabase_auth_admin PASSWORD '${password}'; ALTER ROLE authenticator PASSWORD '${password}';`);
+    if (storage) await admin.query(`GRANT CONNECT ON DATABASE postgres TO supabase_storage_admin;
+      ALTER ROLE supabase_storage_admin PASSWORD '${password}';`);
     const migrations = readdirSync("supabase/migrations").filter((name) => name.endsWith(".sql")).sort();
     const migrate = async (name) => {
       assert.match(name, /^\d{14}_[a-z0-9_]+\.sql$/);
@@ -140,8 +153,9 @@ export async function createStack() {
     compose("up", "-d", "--pull", "never");
     try {
       await ready(async () => (await fetch(api + "/auth/v1/health", { signal: AbortSignal.timeout(1500) })).ok);
+      if (storage) await ready(async () => (await fetch(api + "/storage/v1/status", { signal: AbortSignal.timeout(1500) })).ok);
     } catch (error) {
-      const logs = compose("logs", "--no-color", "--tail", "8", "auth", "gateway");
+      const logs = compose("logs", "--no-color", "--tail", "8", "auth", "gateway", ...(storage ? ["storage"] : []));
       console.error([password, jwt, publicKey, adminKey].reduce((output, secret) => output.replaceAll(secret, "[redigido]"), logs));
       throw error;
     }
@@ -150,8 +164,8 @@ export async function createStack() {
     await admin.query("NOTIFY pgrst, 'reload schema'");
     console.log("Auth e captura de e-mail ativos. Migrações curriculares e de progresso aplicadas no descartável.");
     return { admin, close, compose, publicKey, env: {
-      DATABASE_AUTH_TEST: "1", DATABASE_READ_URL: dbUrl("ensinamath_read", reader),
-      DATABASE_GRADING_URL: dbUrl("ensinamath_grading", grader), SUPABASE_AUTH_URL: api,
+      DATABASE_RUNTIME: "local", DATABASE_AUTH_TEST: "1", DATABASE_READ_URL: dbUrl("ensinamath_read", reader),
+      DATABASE_GRADING_URL: dbUrl("ensinamath_grading", grader), SUPABASE_AUTH_URL: api, ACCOUNTS_ENABLED: "1",
       SUPABASE_AUTH_KEY: publicKey, SUPABASE_AUTH_ADMIN_KEY: adminKey, ACCOUNT_SITE_URL: site,
       ACCOUNT_PROGRESS_SECRET: randomBytes(32).toString("hex"), NEXT_TELEMETRY_DISABLED: "1",
     } };

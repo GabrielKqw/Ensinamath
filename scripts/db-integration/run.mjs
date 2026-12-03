@@ -17,6 +17,7 @@ import { testEditorialConcurrency } from "./editorial.mjs";
 import { testOperationalAccess } from "./operational.mjs";
 import { testIngestion } from "./ingestion.mjs";
 import { testCalendar } from "./calendar.mjs";
+import { testManagedTls } from "./tls.mjs";
 import { connectQuestionBankLogin, provisionQuestionBankRoles } from "./privileges.mjs";
 
 const root = realpathSync(resolve(import.meta.dirname, "../.."));
@@ -47,7 +48,7 @@ try {
   process.exitCode = 1;
 }
 
-async function runIntegration({ failAfterProvision, batchId, calendarSnapshot, frontendSnapshot }) {
+async function runIntegration({ failAfterProvision, batchId, calendarSnapshot, frontendSnapshot, tlsRehearsal }) {
   const { docker, env, listeners, imageId } = localDocker();
   const run = createRun({ frontend: Boolean(frontendSnapshot) });
   const config = integrationConnections(run, run.urls);
@@ -183,6 +184,11 @@ async function runIntegration({ failAfterProvision, batchId, calendarSnapshot, f
     console.log(`Instância ${run.project} identificada e autenticada em 127.0.0.1:54323.`);
     checkInterrupted();
     requireLocal(!failAfterProvision, "Falha controlada após confirmar a instância descartável.");
+    if (tlsRehearsal) {
+      stage = "TLS com a configuração de runtime Supabase";
+      await testManagedTls({ run, bootstrap, docker, id, workdir });
+      return;
+    }
     await provisionRoles();
     admin = await connectVerified(config.admin);
     await admin.query("SET default_transaction_read_only = off");

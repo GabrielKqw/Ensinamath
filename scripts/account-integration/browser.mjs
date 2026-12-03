@@ -45,7 +45,7 @@ async function seed(admin) {
     ORDER BY d.challenge_date, i.difficulty`)).rows;
 }
 
-async function start(env) {
+export async function start(env) {
   const child = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", "3116"],
     { env: { ...process.env, ...env }, stdio: ["ignore", "ignore", "inherit"], windowsHide: true });
   const exited = once(child, "exit");
@@ -131,7 +131,7 @@ export async function testBrowser(stack) {
   const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_BROWSER });
   let stop;
   try {
-    stop = await start({ ...stack.env, SUPABASE_AUTH_URL: "", SUPABASE_AUTH_KEY: "" });
+    stop = await start({ ...stack.env, ACCOUNTS_ENABLED: "0" });
     const desktop = await browser.newContext();
     const a = await desktop.newPage();
     a.setDefaultTimeout(10_000);
@@ -141,6 +141,17 @@ export async function testBrowser(stack) {
     assert.doesNotMatch(await (await a.request.get(site, { headers: { RSC: "1" } })).text(),
       /Resolução do item de teste\.|correctAlternativeId/);
     assert.equal((await progress(a)).status, "disabled");
+    for (const [path, data] of [
+      ["/api/account", { action: "register", email: "desativado@ensinamath.test", password }],
+      ["/api/account", { action: "login", email: emailA, password }],
+      [stats, { action: "import", confirmed: true, answers: [] }],
+    ]) {
+      const response = await a.request.post(site + path, { headers: { Origin: site }, data });
+      assert.equal(response.status(), 503);
+      assert.equal((await response.json()).status, "disabled");
+    }
+    assert.equal((await a.request.get(site + "/auth/confirm", { maxRedirects: 0 })).status(), 503);
+    assert.equal((await a.request.head(site + "/auth/confirm")).status(), 503);
     await button(a, "Iniciar cronômetro").click();
     await button(a, "Abrir rascunho").click();
     const canvas = a.locator("canvas[aria-label]");
@@ -149,7 +160,7 @@ export async function testBrowser(stack) {
     await grade(a, 1);
     await a.reload();
     await text(a, solution).waitFor({ state: "attached" });
-    log("estudo anônimo sem configuração de Auth, cronômetro, lousa e retomada");
+    log("contas desativadas com credenciais presentes, rotas privadas bloqueadas e estudo anônimo preservado");
     await stop();
     stop = await start(stack.env);
 

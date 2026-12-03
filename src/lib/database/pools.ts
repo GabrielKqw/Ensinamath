@@ -20,12 +20,13 @@ export function createDatabasePools<DatabasePool extends Pick<Pool, "on" | "end"
     if (existing) return existing;
 
     configurations ??= getConfiguration();
+    const managed = configurations.mode === "supabase";
     const pool = createPool({
       ...configurations[purpose],
       application_name: `ensinamath-${purpose}`,
-      max: 2,
+      max: managed ? 1 : 2,
       connectionTimeoutMillis: 3_000,
-      idleTimeoutMillis: 10_000,
+      idleTimeoutMillis: managed ? 5_000 : 10_000,
     });
     pool.on("error", () => reportError(new DatabaseError("idle_connection")));
     active[purpose] = pool;

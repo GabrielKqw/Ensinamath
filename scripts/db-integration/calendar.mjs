@@ -141,14 +141,15 @@ async function assertPublicUnavailable(admin, reader, grader, challengeId) {
 export async function restoreCalendarCatalog(admin, tables) {
   // Restore the catalog through its normal draft and approval guards in the disposable database.
   const versionsTable = "question_catalog.question_versions";
+  const catalogTables = [
+    "question_catalog.questions", "question_editorial.content_assets", "question_editorial.supporting_texts",
+    versionsTable, "question_catalog.question_alternatives", "question_grading.question_answers",
+    "question_editorial.question_sources", "question_editorial.question_version_secondary_topics",
+    "question_editorial.question_duplicate_candidates",
+  ];
   await admin.query("BEGIN");
   try {
-    for (const table of [
-      "question_catalog.questions", "question_editorial.content_assets", "question_editorial.supporting_texts",
-      versionsTable, "question_catalog.question_alternatives", "question_grading.question_answers",
-      "question_editorial.question_sources", "question_editorial.question_version_secondary_topics",
-      "question_editorial.question_duplicate_candidates",
-    ]) {
+    for (const table of catalogTables) {
       const entries = table === versionsTable
         ? tables[table].map((version) => ({ ...version, status: "draft" })) : tables[table];
       await admin.query(`INSERT INTO ${table} SELECT * FROM jsonb_populate_recordset(NULL::${table}, $1)`,
@@ -159,6 +160,15 @@ export async function restoreCalendarCatalog(admin, tables) {
     assert.equal(inventory.versions.length, 300);
     assert.ok(inventory.versions.every(({ issue }) => issue === null));
     assert.equal(new Set(inventory.versions.map(({ root }) => root)).size, 300);
+    for (const table of catalogTables) {
+      const matches = await query(admin, `
+        SELECT NOT EXISTS (
+          (SELECT * FROM ${table} EXCEPT ALL SELECT * FROM jsonb_populate_recordset(NULL::${table}, $1))
+          UNION ALL
+          (SELECT * FROM jsonb_populate_recordset(NULL::${table}, $1) EXCEPT ALL SELECT * FROM ${table})
+        ) AS result`, [JSON.stringify(tables[table])]);
+      assert.equal(matches, true, "A restauração divergiu da cópia privada em " + table);
+    }
     await admin.query("COMMIT");
     return inventory;
   } catch (error) {

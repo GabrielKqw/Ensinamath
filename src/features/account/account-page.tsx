@@ -32,7 +32,7 @@ const messages: Record<string, string> = {
   references: "O histórico contém respostas que não correspondem a desafios publicados. As respostas já importadas foram preservadas.",
 };
 
-const fieldClass = "mt-1 min-h-11 w-full rounded-md border border-border bg-background px-3 text-base focus-visible:outline-2 focus-visible:outline-primary";
+const fieldClass = "mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 text-base focus-visible:outline-2 focus-visible:outline-primary";
 const primary = "min-h-11 w-fit rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50";
 const linkButton = "inline-flex min-h-11 items-center text-sm font-medium text-primary underline underline-offset-4";
 

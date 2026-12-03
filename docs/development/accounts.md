@@ -24,8 +24,8 @@ permanecem fora desse fluxo.
 
 ## Configuração
 
-Para habilitar as contas, preencha no runtime do Next.js as variáveis
-listadas no [modelo de ambiente](../../.env.example).
+Para habilitar as contas, defina `ACCOUNTS_ENABLED=1` no servidor e preencha
+as variáveis do [modelo de ambiente](../../.env.example). O padrão é fechado.
 
 | Variável | Uso |
 |---|---|

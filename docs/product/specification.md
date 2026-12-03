@@ -10,7 +10,7 @@ As seções abaixo registram decisões de produto aprovadas e indicam as escolha
 
 O frontend usa as três questões do desafio publicado para a data oficial em Brasília, com navegação livre entre dificuldades e correção no servidor. As respostas corrigidas, as resoluções e os rascunhos do desafio vigente podem ser retomados no mesmo navegador. O progresso diário e a página de Estatísticas acompanham as respostas corrigidas. Cada questão também oferece um cronômetro opcional.
 
-A interface oferece temas claro, escuro e sistema e uma barra lateral com acesso ao Desafio diário, às Estatísticas e à Conta. A ativação oficial do calendário e a disponibilização pública das contas seguem planejadas.
+A interface oferece temas claro, escuro e sistema e um cabeçalho horizontal com acesso ao Desafio diário, às Estatísticas e à Conta. A ativação oficial do calendário e a disponibilização pública das contas seguem planejadas.
 
 ## 01 — Desafios anteriores
 
@@ -75,7 +75,7 @@ O calendário deve priorizar três assuntos diferentes por dia e equilibrar a co
 
 A interface permanece minimalista, com referências em Termo, Mathler, Nerdle e Ensina Dev. Azul continua como cor principal, com temas claro, escuro e sistema.
 
-No refinamento, um cabeçalho horizontal substituirá a barra lateral permanente. O cabeçalho inclui menu discreto, Desafio diário, Estatísticas, Como jogar, indicador de sequência e Configurações. A navegação entre dificuldades fica junto ao desafio. A lousa responsiva e os comportamentos acessíveis existentes devem ser preservados. Simulados ficam fora do escopo.
+O cabeçalho horizontal inclui Desafio diário, Estatísticas, Conta, Configurações e um menu compacto em telas estreitas. O indicador aparece quando há uma sequência em curso. Como jogar segue sinalizado para uma entrega futura. A navegação entre dificuldades fica junto ao desafio. A lousa responsiva preserva o rascunho e o foco ao alternar entre painel e tela cheia. Simulados ficam fora do escopo.
 
 ## 13 — Contas opcionais
 

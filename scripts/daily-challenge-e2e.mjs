@@ -81,7 +81,7 @@ export async function testDailyChallenge({ base, date, figure, publish, withdraw
   const progress = (page, count) => page.getByText(count === 3 ? "Desafio concluído · 3 de 3 questões" :
     `${count} de 3 questões concluídas`, { exact: true }).waitFor();
   const openStats = async (page, width) => {
-    if (width < 500) await page.getByRole("button", { name: "Abrir menu" }).click();
+    if (width < 768) await page.getByRole("button", { name: "Abrir menu" }).click();
     await page.getByRole("link", { name: "Estatísticas", exact: true }).click();
     await page.getByRole("heading", { name: "Estatísticas" }).waitFor();
   };
@@ -90,6 +90,7 @@ export async function testDailyChallenge({ base, date, figure, publish, withdraw
     assert.equal(await metric(page, "Taxa de acertos").textContent(), "66,7%");
     assert.equal(await metric(page, "Questões respondidas").textContent(), "3");
     assert.equal(await metric(page, "Sequência atual (dias)").textContent(), "1");
+    await page.getByRole("link", { name: "Sequência atual de 1 dia. Ver estatísticas" }).waitFor();
     assert.equal(await metric(page, "Desafios com três acertos").textContent(), "0");
     const subjects = section(page, "Por assunto");
     for (const subject of new Set(items.map((item) => item.subject))) {

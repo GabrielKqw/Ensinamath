@@ -120,11 +120,11 @@ export function DailyChallengeWorkspace({ questionId, intro, navigation, childre
             aria-haspopup={presentation === "modal" ? "dialog" : undefined}
             aria-expanded={open}
             aria-controls={panelId}
-            className="ml-auto inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-md px-2 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-[-2px] sm:gap-2 sm:px-3"
+            className="ml-auto inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-md px-2 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-[-2px] sm:gap-2 sm:px-3"
             onClick={toggleScratchpad}
           >
             <NotebookPen className="size-4 shrink-0" aria-hidden="true" />
-            Rascunho
+            <span className="hidden min-[360px]:inline">Rascunho</span>
           </button>
         </div>
         <div className={desktopOpen ? "grid grid-cols-[minmax(448px,1fr)_minmax(432px,1fr)] gap-[32px]" : undefined}>

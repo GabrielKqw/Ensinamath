@@ -10,7 +10,7 @@ Registre quando o gabarito oficial estiver indisponível ou quando uma fonte sec
 
 ### Avaliação alternativa dos retornos históricos da 4.7
 
-Na política anterior, a falta de comprovação da transferência ou das condições de acesso da sessão mantinha o aceite histórico pendente. Para os retornos autorais já recebidos e identificados no acervo da etapa 4.7, o proprietário autorizou avaliar se as evidências recuperáveis sustentam a versão, mesmo quando o isolamento integral permanece sem comprovação. A exceção evita repetir resoluções cujo conteúdo já passou por verificações suficientes. Ela se limita aos retornos históricos e preserva o estado original de cada recibo e de cada sessão. Produções posteriores e apresentações materialmente alteradas exigem resolução com isolamento verificável.
+Os retornos autorais históricos do acervo inicial podem sustentar a revisão quando há evidências recuperáveis que fundamentem a versão exata. Preserve a ressalva caso falte comprovação integral do isolamento e mantenha os registros originais. Produções posteriores e apresentações materialmente alteradas exigem resolução com isolamento verificável.
 
 1. Vincule a apresentação exata, a edição, o pedido, o anexo, o retorno e os recursos por seus hashes ou referências verificáveis. Confira a integridade dos arquivos e o conteúdo cego do anexo local, incluindo as figuras. Registre as declarações efetivas do proprietário e os fatos de transferência recuperáveis. Mantenha explícitas as lacunas sobre o que foi enviado, o contexto disponível à sessão e a origem de cada retorno quando o registro só cobrir o download.
 2. Avalie se a resolução recebida fundamenta o resultado, com apoio das verificações matemáticas e computacionais existentes. Confira hipóteses, domínio, casos-limite e unicidade entre as alternativas. Leia o histórico de divergências, alterações e arbitragem e confirme que a decisão corresponde à apresentação atual. A concordância dos gabaritos, sozinha, é insuficiente. A elegibilidade pedagógica, a rubrica, a procedência e os direitos dos recursos seguem os mesmos critérios.
@@ -53,7 +53,7 @@ Confira a projeção e a legibilidade da resolução no formato do produto. O ca
 
 ## Validação matemática e aprovação
 
-Na etapa 4.7, o proprietário dispensou a revisão matemática humana individual como condição universal. O editor responde pela aprovação da versão e pela decisão de publicação. Ele verifica a suficiência da ficha, a classificação e a procedência. Registre revisão matemática humana somente quando ela tiver sido efetivamente realizada. As políticas anteriores, os recibos e os estados históricos ficam preservados no histórico do projeto e no registro privado da regularização.
+A validação matemática admite modalidades humanas, assistidas por IA e computacionais. O editor responde pela aprovação da versão e pela decisão de publicação. Ele verifica a suficiência da ficha, a classificação e a procedência. Registre revisão matemática humana somente quando ela tiver sido efetivamente realizada. As políticas anteriores, os recibos e os estados históricos ficam preservados no histórico do projeto e no registro privado da regularização.
 
 | Modalidade | Evidência esperada |
 | --- | --- |
@@ -74,4 +74,4 @@ Corrija a questão em uma nova versão `draft` da mesma identidade editorial, co
 
 Se o defeito tornar a versão anterior imprópria para uso, retire-a com motivo registrado por `withdraw_version`. Use as operações de retirada de apoio ou recurso quando o defeito estiver no material compartilhado. Elas alcançam as versões dependentes. A retirada é terminal e torna indisponíveis os desafios publicados que usam a versão atingida. Preserve os vínculos históricos e use a versão nova em composições ainda editáveis ou futuras, observadas as regras do calendário. A aprovação da nova versão deixa intactos os itens de um desafio já publicado. [Imutabilidade editorial e retirada](../architecture/question-bank.md#imutabilidade-editorial)
 
-[Matriz de lacunas e critérios de aceitação da revisão](README.md#matriz-de-lacunas-e-critérios-de-aceitação)
+[Critérios de aceitação editorial](README.md#critérios-de-aceitação)

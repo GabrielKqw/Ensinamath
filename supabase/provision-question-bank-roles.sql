@@ -13,6 +13,7 @@ DECLARE
   managed_roles constant text[] := login_roles || execution_roles;
 BEGIN
   PERFORM pg_catalog.set_config('search_path', 'pg_catalog, pg_temp', true);
+  PERFORM pg_catalog.set_config('createrole_self_grant', '', true);
   PERFORM pg_catalog.pg_advisory_xact_lock(1742401);
 
   FOREACH role_name IN ARRAY managed_roles LOOP
@@ -38,9 +39,14 @@ BEGIN
     JOIN pg_catalog.pg_roles grantor ON grantor.oid = m.grantor
     WHERE (granted.rolname = ANY(managed_roles) OR member.rolname = ANY(managed_roles)
         OR grantor.rolname = ANY(managed_roles))
-      AND NOT (member.rolname = 'ensinamath_migrator'
+      AND NOT ((member.rolname = 'ensinamath_migrator'
         AND (granted.rolname = ANY(execution_roles) OR granted.rolname = 'ensinamath_ingest_exec')
-        AND m.set_option AND NOT m.inherit_option AND NOT m.admin_option AND grantor.rolsuper)
+        AND m.set_option AND NOT m.inherit_option AND NOT m.admin_option
+        AND (grantor.rolsuper OR grantor.rolname = current_user))
+        -- PostgreSQL 17 assigns ADMIN without SET or INHERIT to the role creator.
+        OR (granted.rolname = ANY(managed_roles) AND member.rolname = current_user
+          AND member.rolcreaterole AND grantor.oid = 10 AND m.admin_option
+          AND NOT m.set_option AND NOT m.inherit_option))
   ) OR EXISTS (
     SELECT FROM pg_catalog.pg_auth_members m
     WHERE m.member = 'ensinamath_migrator'::regrole

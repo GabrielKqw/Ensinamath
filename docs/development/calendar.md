@@ -20,7 +20,7 @@ O planejador busca uma atribuição de raízes únicas por dificuldade e data. Q
 
 ## Autorizar, reservar e publicar
 
-1. Na Sprint 07, confirme a identidade do destino e consulte a disponibilidade com o login editorial. Após o proprietário escolher a data inicial, gere o plano datado, confira a cobertura das 300 versões e registre o SHA-256 exibido pelo CLI.
+1. Confirme a identidade do destino e consulte a disponibilidade com o login editorial. Após o proprietário escolher a data inicial, gere o plano datado, confira a cobertura das 300 versões e registre o SHA-256 exibido pelo CLI. Para um destino hospedado, consulte o [procedimento de publicação](release.md).
 2. Execute `validate` no destino e obtenha autorização editorial para reservar o arquivo identificado pelo seu SHA-256. Execute `node scripts/calendar/cli.mjs reserve <arquivo-privado.json> <sha256-autorizado>`. Dentro de uma única transação em `READ COMMITTED`, o banco adquire a trava editorial, valida o lote novamente, grava as datas livres como `draft` e reconcilia as datas, versões e IDs gravados. A mesma invocação recupera reservas idênticas, mantendo os IDs.
 3. Execute `validate` de novo e confira 100 entradas em `reservations` e `issues: []`. Guarde a saída privadamente. Para reagendar ou cancelar um rascunho, chame `challenge_admin.revise_reservation(uuid, data_esperada, nova_data)` em sessão editorial. Use `NULL` como nova data para cancelar. O reagendamento mantém IDs e revalida os itens. Para trocar versões, cancele e reserve a composição autorizada em uma mesma transação se precisar evitar um intervalo sem reserva.
 4. Com autorização de publicação, use `challenge_admin.publish_challenge(uuid)` com os IDs reconciliados. A função existente exige `draft` e valida a composição sob a mesma trava. Publique vários IDs em uma transação quando a autorização for indivisível. Consulte a reconciliação após o commit, especialmente se a confirmação da transação se perder. Uma publicação já efetivada aparece como `published`. Para retirar uma publicação, use `challenge_admin.withdraw_challenge(uuid, motivo)`.
@@ -34,7 +34,7 @@ O planejador busca uma atribuição de raízes únicas por dificuldade e data. Q
 - A migração falha sem esperar quando as tabelas que precisam de DDL estão ocupadas. Se isso ocorrer, execute novamente em uma janela sem sessões editoriais concorrentes.
 - A operação padrão de testes PostgreSQL cria e remove seus próprios recursos Docker. A opção `npm run test:db -- --calendar-rehearsal <cópia-privada.json>` recebe JSON com `tables` e `plan`. A cópia contém linhas do catálogo e gabaritos e exige armazenamento privado. O teste restaura as linhas em um banco recém-criado, valida as versões, executa as rotinas com o login editorial e remove o banco junto com o volume descartável. [Suíte do ensaio](../../scripts/db-integration/calendar.mjs)
 
-## Ensaio de integração na etapa 4.9
+## Ensaio do frontend
 
 Prepare uma cópia autorizada do catálogo em JSON fora do repositório, com o
 objeto `tables` usado pelo [ensaio do calendário](../../scripts/db-integration/calendar.mjs).
@@ -62,4 +62,5 @@ reserva e publica só esse desafio. O Next.js recebe os logins efêmeros de
 leitura e correção. O teste verifica indisponibilidade, correção, retirada,
 virada simulada, figura e lousa. O executor encerra o frontend e remove o
 ambiente descartável ao terminar. As capturas contêm questões e resoluções e
-devem permanecer privadas. A materialização oficial fica para a Sprint 07.
+devem permanecer privadas. A autorização do calendário oficial é independente
+do ensaio.

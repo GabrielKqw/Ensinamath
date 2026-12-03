@@ -6,6 +6,7 @@ DECLARE
   managed_roles constant text[] := ARRAY['ensinamath_ingest', 'ensinamath_ingest_exec'];
 BEGIN
   PERFORM pg_catalog.set_config('search_path', 'pg_catalog, pg_temp', true);
+  PERFORM pg_catalog.set_config('createrole_self_grant', '', true);
   PERFORM pg_catalog.pg_advisory_xact_lock(1742401);
 
   FOREACH role_name IN ARRAY managed_roles LOOP
@@ -26,8 +27,13 @@ BEGIN
     JOIN pg_roles member ON member.oid = m.member JOIN pg_roles grantor ON grantor.oid = m.grantor
     WHERE (granted.rolname = ANY(managed_roles) OR member.rolname = ANY(managed_roles)
         OR grantor.rolname = ANY(managed_roles))
-      AND NOT (member.rolname = 'ensinamath_migrator' AND granted.rolname = 'ensinamath_ingest_exec'
-        AND m.set_option AND NOT m.inherit_option AND NOT m.admin_option AND grantor.rolsuper)
+      AND NOT ((member.rolname = 'ensinamath_migrator' AND granted.rolname = 'ensinamath_ingest_exec'
+        AND m.set_option AND NOT m.inherit_option AND NOT m.admin_option
+        AND (grantor.rolsuper OR grantor.rolname = current_user))
+        -- PostgreSQL 17 assigns ADMIN without SET or INHERIT to the role creator.
+        OR (granted.rolname = ANY(managed_roles) AND member.rolname = current_user
+          AND member.rolcreaterole AND grantor.oid = 10 AND m.admin_option
+          AND NOT m.set_option AND NOT m.inherit_option))
   ) OR (SELECT count(*) FROM pg_auth_members WHERE member = 'ensinamath_migrator'::regrole
     AND roleid = 'ensinamath_ingest_exec'::regrole) > 1 THEN
     RAISE EXCEPTION 'Incompatible ingestion role membership graph';
@@ -40,8 +46,10 @@ BEGIN
       WHERE d.refclassid = 'pg_authid'::regclass AND d.deptype = 'o'
         AND (d.refobjid = 'ensinamath_ingest'::regrole OR (d.refobjid = 'ensinamath_ingest_exec'::regrole
           AND (d.dbid = 0 OR (d.dbid = (SELECT oid FROM pg_database WHERE datname = current_database())
-            AND NOT (d.classid = 'pg_proc'::regclass AND d.objid = coalesce(
-              to_regprocedure('question_editorial.import_draft(jsonb,text)')::oid, 0::oid))
+            AND NOT EXISTS (SELECT FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+              WHERE d.classid = 'pg_proc'::regclass AND d.objid = p.oid
+                AND n.nspname = 'question_editorial' AND p.proname = 'import_draft' AND p.prokind = 'f'
+                AND p.pronargs = 2 AND p.proargtypes[0] = 'jsonb'::regtype AND p.proargtypes[1] = 'text'::regtype)
             AND NOT EXISTS (SELECT FROM pg_default_acl a WHERE d.classid = 'pg_default_acl'::regclass
               AND a.oid = d.objid AND a.defaclnamespace = 0 AND a.defaclrole = d.refobjid
               AND a.defaclacl::text[] = CASE a.defaclobjtype

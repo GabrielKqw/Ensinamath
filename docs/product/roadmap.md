@@ -24,9 +24,9 @@ As entregas seguem a [especificação de produto](specification.md). Os itens li
 - Políticas de segurança concluídas na tarefa 4.4, com a [auditoria integrada 4.4B.3 aprovada](../architecture/question-bank.md#auditoria-integrada-de-segurança-44b3).
 - Camada de acesso a dados concluída na tarefa 4.5, com a [auditoria integrada 4.5E aprovada](../architecture/question-bank.md#contratos-para-a-integração-45).
 - Políticas editoriais consolidadas na 4.6F, incluindo procedência, taxonomia, dificuldade, duplicidade e revisão. [Guia editorial](../editorial/README.md)
-- **4.7 concluída.** O acervo inicial tem 300 questões autorais aprovadas no catálogo local, com 100 por dificuldade. As 111 candidatas elegíveis excedentes ficam em reserva para expansão. [Encerramento da ingestão autoral](../development/ingestion.md#encerramento-da-47)
+- **4.7 concluída.** O acervo inicial tem 300 questões autorais aprovadas no catálogo local, com 100 por dificuldade. As 111 candidatas elegíveis excedentes ficam em reserva para expansão. [Acervo autoral](../development/ingestion.md#acervo-autoral)
 - **4.8 · Calendário concluído tecnicamente.** A migração está aplicada no banco local com as 300 versões aprovadas preservadas. O plano privado cobre 100 posições, com reserva e publicação verificadas em ambiente descartável. O calendário oficial fica para a Sprint 07. [Operação privada do calendário](../development/calendar.md)
-- **4.9 · Integração com o desafio concluída tecnicamente.** O frontend lê e corrige os itens do calendário no PostgreSQL, com credenciais separadas e disponibilização controlada das figuras. O ensaio descartável verificou três questões reais, incluindo E101, em desktop e largura móvel. A ativação oficial fica para a Sprint 07. [Ensaio do frontend](../development/calendar.md#ensaio-de-integração-na-etapa-49)
+- **4.9 · Integração com o desafio concluída tecnicamente.** O frontend lê e corrige os itens do calendário no PostgreSQL, com credenciais separadas e disponibilização controlada das figuras. O ensaio descartável verificou três questões reais, incluindo E101, em desktop e largura móvel. A ativação oficial fica para a Sprint 07. [Ensaio do frontend](../development/calendar.md#ensaio-do-frontend)
 - **4.10 · Revisão integrada concluída.** Catálogo conferido em modo somente leitura, plano de 100 dias validado e testes de segurança, migrações, concorrência, correção, virada e lousa aprovados. O catálogo persistente segue com zero reservas e publicações oficiais.
 
 ## Sprint 05 — Experiência e desempenho
@@ -52,14 +52,18 @@ A disponibilização pública das contas segue pendente de decisão. Elas podem 
 
 ## Sprint 07 — Refinamento visual e publicação
 
-- Cabeçalho horizontal.
-- Refinamento da interface e da usabilidade mobile.
-- Correção de contrastes.
+**Em andamento.** O refinamento e os ensaios locais avançaram. A publicação depende das etapas abaixo.
+
+- Cabeçalho horizontal com menu compacto e sequência atual.
+- Refinamento da interface móvel, foco visível, contraste dos campos, tabelas e posicionamento da lousa.
+- Metadados e favicon próprios. Indexação desativada por padrão, com liberação explícita da página inicial em produção.
+- Documentação pública revisada. [Procedimento de publicação](../development/release.md) e [informações para o aviso de privacidade](../development/privacy.md).
+- Ensaios locais descartáveis com questões aprovadas, E101 e Auth. Inspeção em 320, 360, 768 e 1440 px no Edge e verificação visual do desafio a 320 px no Firefox.
+
+**Pendências para a publicação**
+
 - Testes em dispositivos físicos e diferentes navegadores.
-- Acessibilidade.
-- CI e infraestrutura reproduzível de testes.
-- Auditoria de segurança.
-- Avaliação de proteção contra abuso.
+- CI, auditoria de segurança do ambiente definitivo e avaliação de proteção contra abuso.
 - Configuração do PostgreSQL hospedado e disponibilização durável dos recursos visuais autorizados.
 - Ativação editorial do calendário oficial. Definir a data de início, validar e reservar o plano aprovado e autorizar a publicação.
 - Publicação com lançamento discreto, priorizando hospedagem gratuita dentro dos limites e termos aplicáveis.

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import { AppShell } from "@/components/shell/app-shell";
 import { AccountSync } from "@/features/account/account-progress";
@@ -10,14 +10,18 @@ const geistSans = Geist({
   subsets: ["latin"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+const description = "Pratique matemática com três questões por dia e resoluções comentadas. Prepare-se para o ENEM e outros vestibulares.";
 
 export const metadata: Metadata = {
-  title: "EnsinaMath",
-  description: "Três questões. Um novo desafio a cada dia.",
+  title: { default: "EnsinaMath · Desafio diário de matemática", template: "%s · EnsinaMath" },
+  description,
+  openGraph: {
+    title: "EnsinaMath · Desafio diário de matemática",
+    description,
+    siteName: "EnsinaMath",
+    locale: "pt_BR",
+    type: "website",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -25,7 +29,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="pt-BR"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${geistSans.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>

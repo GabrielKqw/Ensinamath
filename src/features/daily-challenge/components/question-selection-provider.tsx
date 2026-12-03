@@ -64,7 +64,9 @@ export function QuestionSelectionProvider({ challenge, children }: { challenge: 
     const elapsedMs = elapsedForGrade(accountStorageKey(timerKey(identity), owner));
 
     try {
-      const result = await confirmAnswer(questionId, alternativeId, owner ? { owner, date, challengeId, elapsedMs } : undefined);
+      const result = owner
+        ? await confirmAnswer(questionId, alternativeId, { owner, date, challengeId, elapsedMs })
+        : await confirmAnswer(questionId, alternativeId);
       if (!active()) return;
       if (result.ok && result.itemId === questionId && result.alternativeId === alternativeId &&
           item.alternativeIds.includes(result.correctAlternativeId) &&

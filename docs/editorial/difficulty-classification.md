@@ -40,14 +40,14 @@ Os exemplos são autorais. As notas aparecem na ordem D1, D2, D3, D4 e D5.
 
 ## Processo de classificação
 
-1. A IA resolve as questões conforme a [política de resolução e revisão editorial](question-review.md) e as classifica pela rubrica. Registre na ficha editorial a resolução, o gabarito obtido, as notas justificadas por dimensão, a pontuação e o nível resultante.
+1. Obtenha uma resolução independente conforme a [política de resolução e revisão editorial](question-review.md) e classifique a questão pela rubrica. Registre na ficha editorial a resolução, o gabarito obtido, as notas justificadas por dimensão, a pontuação e o nível resultante.
 2. Após a resolução independente, confira o gabarito oficial conforme a política de revisão. Consulte as estatísticas por item quando disponíveis. Use parâmetros da Teoria de Resposta ao Item (TRI), especialmente o parâmetro B, e taxas de acerto como evidências complementares. Registre a fonte, a escala e a população de referência conforme os dados publicados. Interprete B na escala de proficiência da calibração original e a taxa de acerto no grupo avaliado. Evite comparações diretas entre escalas ou populações sem base para fazê-las. Registre lacunas sem inventar parâmetros ou taxas.
 3. Permita exceções fundamentadas à rubrica. Preserve o nível obtido pela pontuação e registre o nível adotado, a evidência e o motivo da exceção. Uma divergência entre o nível da rubrica e uma estatística merece análise do contexto antes de justificar uma exceção.
 4. Trate divergências matemáticas, ambiguidades e problemas materiais segundo a [política de validação matemática](question-review.md#validação-matemática-e-aprovação). A revisão humana da classificação de dificuldade por amostragem é opcional. O editor confirma a elegibilidade segundo a [política de procedência e autorização](question-provenance.md#triagem-e-aprovação) antes da aprovação da versão.
 
 ## Calibração e versionamento
 
-No [piloto da 4.7](README.md#preparação-da-47-e-piloto-de-30-questões), aplique a rubrica a cada item e registre dimensões de aplicação inconsistente e motivos de exceção. Se um nível estiver pouco representado, procure outras candidatas e preserve a classificação fundamentada de cada questão, mesmo que a distribuição final fique desigual.
+Na [calibração de um novo lote](README.md#preparação-de-novos-lotes), aplique a rubrica a cada item e registre dimensões de aplicação inconsistente e motivos de exceção. Se um nível estiver pouco representado, procure outras candidatas e preserve a classificação fundamentada de cada questão, mesmo que a distribuição final fique desigual.
 
 No futuro, evidências do desempenho real poderão embasar a recalibração da rubrica, dos pesos ou dos limites. Esta etapa se limita à política editorial, sem implementar coleta de dados ou TRI.
 

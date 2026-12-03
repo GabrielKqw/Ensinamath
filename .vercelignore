@@ -12,3 +12,6 @@
 /.codex/
 /.impeccable/
 /.weave/
+/.account-test-*/
+*.dump
+*.backup

@@ -193,9 +193,7 @@ async function responsive(page) {
   await drag(page, [.35, .56], [.61, .56]);
   const saved = await raster(page);
   assert.ok(saved.ink > 0);
-  await button(page, "Recolher barra lateral").click();
-  await button(page, "Expandir barra lateral").click();
-  assert.deepEqual(await raster(page), saved);
+  await page.getByRole("navigation", { name: "Navegação principal" }).getByRole("link", { name: "Desafio diário" }).waitFor();
   await button(page, "Configurações").click();
   await page.getByRole("radio", { name: "Escuro", exact: true }).check();
   await button(page, "Fechar configurações").click();
@@ -257,7 +255,7 @@ async function responsive(page) {
   await button(page, "Configurações").click();
   await page.setViewportSize({ width: 390, height: 760 });
   await modal(page).waitFor();
-  await page.locator("#desktop-sidebar dialog[open]").waitFor({ state: "detached" });
+  await page.getByRole("dialog", { name: "Configurações" }).waitFor({ state: "hidden" });
   assert.ok(await focused(button(page, "Voltar à questão")));
   await page.keyboard.press("Escape");
   await closed(page);

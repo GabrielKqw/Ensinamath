@@ -3,6 +3,10 @@
   overflow-wrap: anywhere;
 }
 
+table .math-text {
+  overflow-wrap: normal;
+}
+
 .math-expression {
   position: relative;
   max-inline-size: 100%;

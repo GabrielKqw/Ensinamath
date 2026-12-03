@@ -19,7 +19,7 @@ export function ContentTable({ headers, rows }: Omit<TableBlock, "kind">) {
           <tr>
             {headers.map((header, index) => (
               <th key={index} scope="col" className="min-w-16 border-b px-2 py-2 font-medium sm:px-3">
-                <MathText text={header} />
+                <MathText text={header} wrapSlashes />
               </th>
             ))}
           </tr>
@@ -36,7 +36,7 @@ export function ContentTable({ headers, rows }: Omit<TableBlock, "kind">) {
               <tr key={rowIndex} className="border-b">
                 {row.map((cell, cellIndex) => (
                   <td key={cellIndex} className="px-2 py-2 sm:px-3">
-                    <MathText text={cell} />
+                    <MathText text={cell} wrapSlashes />
                   </td>
                 ))}
               </tr>

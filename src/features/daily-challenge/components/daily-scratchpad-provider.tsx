@@ -5,6 +5,7 @@ import { accountReady, accountStorageKey, getAccountProgress, useAccountProgress
 import { createDailyScratchpad, restoreScratchpad, updateDailyScratchpad } from "../daily-scratchpad";
 import { isCurrentWorkDate, localKeys, readLocal, rememberWorkDate, removeLocal, writeLocal } from "../local-storage";
 import { timerPrefix } from "../student-progress";
+import { observeOfficialStudyDate } from "./use-student-progress";
 
 const prefix = "ensinamath:draft:";
 
@@ -18,6 +19,7 @@ export function useDailyWorkRetention(date?: string) {
   const owner = profile?.id ?? null;
   useEffect(() => {
     if (!date) return;
+    observeOfficialStudyDate(date);
     const latestDate = rememberWorkDate(date);
     for (const kind of [prefix, timerPrefix].map((key) => accountStorageKey(key, owner))) {
       for (const key of localKeys(kind) ?? []) {

@@ -1,6 +1,7 @@
 "use server";
 
 import { resolveContentImages } from "@/components/content/content-image";
+import { accountConfig } from "@/features/account/auth-server";
 import { parseElapsed, parseImport } from "@/features/account/progress-input";
 import { issueReceipt } from "@/features/account/progress-receipt";
 import { gradeItem } from "./challenge-access";
@@ -22,7 +23,7 @@ export async function confirmAnswer(
   if (result.status !== "ok") return { ok: false, reason: "connection" };
 
   const owner = progress?.owner;
-  const answer = progress && isUuid(owner) && parseImport([{
+  const answer = progress && isUuid(owner) && accountConfig() && parseImport([{
     itemId: questionId, alternativeId, correct: result.value.correct, challengeId: progress.challengeId,
     date: progress.date, elapsedMs: parseElapsed(progress.elapsedMs),
   }])?.[0];

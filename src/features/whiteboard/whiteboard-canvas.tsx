@@ -283,7 +283,7 @@ export function WhiteboardCanvas({ draft, history, dispatchHistory, settings, on
         compact={fillAvailableSpace}
       />
       {fillAvailableSpace ? (
-        <div className="flex min-h-36 flex-1 items-center justify-center [container-type:size]">{surface}</div>
+        <div className="flex min-h-36 flex-1 items-start justify-center [container-type:size]">{surface}</div>
       ) : surface}
     </div>
   );

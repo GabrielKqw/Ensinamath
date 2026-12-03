@@ -7,6 +7,7 @@ import { answerKey, answerPrefix, persistAnswer, validateSavedAnswer, type Saved
 
 const initial = { answers: new Map<string, SavedAnswer>(), ready: false, writeFailed: false };
 let snapshot = initial;
+let officialDate: string | undefined;
 const listeners = new Set<() => void>();
 const unpersisted = new Map<string, SavedAnswer>();
 
@@ -62,6 +63,16 @@ function subscribe(listener: () => void) {
 
 export function useAnonymousProgress() {
   return useSyncExternalStore(subscribe, () => snapshot, () => initial);
+}
+
+export function observeOfficialStudyDate(date: string) {
+  if (date === officialDate) return;
+  officialDate = date;
+  for (const listener of listeners) listener();
+}
+
+export function useOfficialStudyDate() {
+  return useSyncExternalStore(subscribe, () => officialDate, () => undefined);
 }
 
 export function useStudentProgress() {

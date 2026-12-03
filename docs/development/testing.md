@@ -4,6 +4,7 @@
 
 ```bash
 npm run lint
+node node_modules/typescript/bin/tsc --noEmit --incremental false
 npm test
 ```
 
@@ -48,7 +49,7 @@ terminal para inspecionar somente os recursos daquela execução.
 
 ## Testes no navegador
 
-O [ensaio do frontend](calendar.md#ensaio-de-integração-na-etapa-49) inicia o
+O [ensaio do frontend](calendar.md#ensaio-do-frontend) inicia o
 Next.js conectado ao banco descartável, publica um desafio real e executa
 os roteiros de desafio diário e lousa. Para rodar somente a lousa contra um
 frontend que já tenha um desafio de teste publicado, use
@@ -67,3 +68,7 @@ O ensaio também verifica respostas e resoluções após recarregar, concorrênc
 entre abas, dois desafios reais em datas distintas, ID curricular, estatísticas,
 cronômetro, falha de gravação e persistência dos rascunhos. As capturas privadas
 cobrem desktop, mobile e Estatísticas em 320 px no tema escuro.
+
+O [ensaio de contas](accounts.md#ensaio-local) usa Supabase Auth e Mailpit
+descartáveis para exercitar cadastro, correção, sincronização entre abas,
+troca de conta e exclusão. O banco de desenvolvimento fica fora do ensaio.

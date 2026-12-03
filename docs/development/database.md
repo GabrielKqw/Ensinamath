@@ -62,26 +62,28 @@ Brasília, a página informa que não há desafio disponível para hoje.
 | `DATABASE_GRADING_URL` | Correção no servidor, com o login `ensinamath_grading` e senha distinta da leitura. |
 | `DATABASE_MIGRATION_URL` | Referência para quem aplica migrações manualmente. Mantenha a credencial só no processo de migração. |
 
-As URLs de leitura e correção aceitam `postgres` ou `postgresql`, com usuário e
+No modo local, as URLs de leitura e correção aceitam `postgres` ou `postgresql`, com usuário e
 senha explícitos e destino exato `127.0.0.1:54322/postgres`, sem parâmetros ou
 fragmentos. Codifique caracteres reservados da senha com `encodeURIComponent`.
-O executor do [ensaio do frontend](calendar.md#ensaio-de-integração-na-etapa-49)
+O executor do [ensaio do frontend](calendar.md#ensaio-do-frontend)
 injeta as duas credenciais e o identificador efêmero do banco em `54323` apenas
 no processo Next.js do teste. A configuração exige o destino descartável exato
 para ambas as URLs quando esse identificador é informado.
 O destino local usa `ssl: false` em loopback. Para um destino hospedado,
-consulte os [requisitos de conexão e auditoria](../architecture/question-bank.md#auditoria-integrada-de-segurança-44b3).
+consulte o [procedimento de publicação](release.md) e os
+[requisitos de conexão e auditoria](../architecture/question-bank.md#auditoria-integrada-de-segurança-44b3).
 
 ## Provisionamento e migrações
 
 Use um banco dedicado e siga o [provisionamento e ownership](../architecture/question-bank.md#provisionamento-e-ownership-44b1).
 O fluxo fecha os privilégios padrão de `PUBLIC` no banco e no schema `public`,
 cria os papéis com [`provision-question-bank-roles.sql`](../../supabase/provision-question-bank-roles.sql)
-e atribui as senhas dos quatro logins. O administrador aplica as migrações
-até a de ownership, inclusive. As seguintes são aplicadas como `ensinamath_migrator`.
+e atribui as senhas dos quatro logins. O administrador aplica as seis
+migrações até a transferência de propriedade. Aplique as migrações de
+catálogo seguintes até `20261202120700` como `ensinamath_migrator`.
 
 No ambiente descartável, o [provisionamento da ingestão](../../supabase/provision-question-ingestion-roles.sql)
-cria os dois papéis dedicados antes da migração 4.7A. O executor de testes
+cria os dois papéis dedicados antes de `20261201120400`. O executor de testes
 é responsável por atribuir a senha efêmera ao login de importação.
 [Infraestrutura de ingestão](ingestion.md)
 
@@ -117,3 +119,11 @@ entre a estrutura e a ativação da taxonomia.
 | `20261201120300_activate_question_taxonomy` | Carga do vocabulário e classificação principal obrigatória |
 | `20261201120400_question_ingestion` | Escrita restrita e idempotente de rascunhos pela operação de ingestão |
 | `20261202120500_question_math_review_methods` | Modalidades de revisão matemática na validação, aprovação e ingestão de versões |
+| `20261202120600_daily_calendar_planning` | Inventário, planejamento e reservas editoriais |
+| `20261202120700_challenge_subject_projection` | ID curricular estável na projeção diária |
+| `20261203120000_study_answers` | Progresso por conta e item, com RLS e vínculo a `auth.users` |
+
+A última migração exige o administrador do banco integrado ao Supabase Auth.
+O ambiente local persistente usa apenas o catálogo. O
+[ensaio de contas](accounts.md#ensaio-local) aplica as 17 migrações em um
+ambiente descartável com Auth.

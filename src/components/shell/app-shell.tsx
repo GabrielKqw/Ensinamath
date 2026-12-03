@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChartNoAxesColumn, CalendarDays, CircleHelp, Pi, UserRound } from "lucide-react";
-import type { ReactNode } from "react";
+import { ChartNoAxesColumn, CalendarDays, CircleHelp, Flame, Pi, UserRound } from "lucide-react";
+import { useMemo, type ReactNode } from "react";
+import { useOfficialStudyDate, useStudentProgress } from "@/features/daily-challenge/components/use-student-progress";
+import { summarizeProgress } from "@/features/daily-challenge/student-progress";
 import { AppChrome } from "./app-chrome";
 import { AppearanceSettings } from "./appearance-settings";
 
@@ -14,15 +16,15 @@ const destinations = [
 ];
 
 const rowClass =
-  "flex min-h-11 w-full items-center gap-2.5 rounded-md px-3 text-left text-sm group-data-[collapsed=true]/sidebar:justify-center group-data-[collapsed=true]/sidebar:px-0";
+  "flex min-h-11 items-center gap-2 rounded-md px-2.5 text-sm md:whitespace-nowrap";
 
 function Brand() {
   return (
-    <div className="flex min-w-0 items-center gap-2.5">
+    <div className="flex shrink-0 items-center gap-2">
       <span className="grid size-8 shrink-0 place-items-center rounded-md bg-primary text-primary-foreground">
         <Pi size={19} aria-hidden="true" />
       </span>
-      <span className="font-semibold tracking-tight group-data-[collapsed=true]/sidebar:sr-only">
+      <span className="font-semibold tracking-tight">
         EnsinaMath
       </span>
     </div>
@@ -32,46 +34,63 @@ function Brand() {
 function Navigation() {
   const pathname = usePathname();
   return (
-    <>
-      <nav aria-label="Navegação principal" className="px-3 pt-5">
-        <ul className="space-y-1">
-          {destinations.map(({ href, label, Icon }) => (
-            <li key={href}>
-              <Link
-                href={href}
-                prefetch={false}
-                aria-current={pathname === href ? "page" : undefined}
-                title={label}
-                className={rowClass + " text-muted-foreground hover:bg-accent/80 aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-accent-foreground"}
-              >
-                <Icon size={18} className="shrink-0" aria-hidden="true" />
-                <span className="group-data-[collapsed=true]/sidebar:sr-only">{label}</span>
-              </Link>
-            </li>
-          ))}
-          <li>
-            <span role="link" aria-disabled="true" title="Como jogar · Em breve" className={rowClass + " text-muted-foreground"}>
-              <CircleHelp size={18} className="shrink-0" aria-hidden="true" />
-              <span className="group-data-[collapsed=true]/sidebar:sr-only">Como jogar</span>
-              <span className="ml-auto text-xs group-data-[collapsed=true]/sidebar:sr-only">Em breve</span>
-            </span>
+    <nav aria-label="Navegação principal">
+      <ul className="space-y-1 md:flex md:items-center md:gap-1 md:space-y-0">
+        {destinations.map(({ href, label, Icon }) => (
+          <li key={href}>
+            <Link
+              href={href}
+              prefetch={false}
+              aria-current={pathname === href ? "page" : undefined}
+              title={label}
+              className={rowClass + " text-muted-foreground hover:bg-accent/80 aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-accent-foreground"}
+            >
+              <Icon size={18} className="shrink-0 md:hidden lg:block" aria-hidden="true" />
+              <span>{label}</span>
+            </Link>
           </li>
-        </ul>
-      </nav>
-      <div className="mt-auto border-t p-3">
-        <AppearanceSettings triggerClassName={rowClass} />
-      </div>
-    </>
+        ))}
+        <li>
+          <span className={rowClass + " text-muted-foreground"}>
+            <CircleHelp size={18} className="shrink-0 md:hidden lg:block" aria-hidden="true" />
+            <span>Como jogar <span className="text-xs">(em breve)</span></span>
+          </span>
+        </li>
+      </ul>
+    </nav>
+  );
+}
+
+function CurrentStreak() {
+  const date = useOfficialStudyDate();
+  const { ready, answers } = useStudentProgress();
+  const days = useMemo(() => date && ready ? summarizeProgress(answers.values(), date).streak.current : 0, [answers, date, ready]);
+  if (!days) return null;
+  return (
+    <Link href="/estatisticas" prefetch={false} aria-label={`Sequência atual de ${days} ${days === 1 ? "dia" : "dias"}. Ver estatísticas`}
+      className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-md text-sm font-medium text-primary tabular-nums hover:bg-accent">
+      <Flame size={17} aria-hidden="true" />
+      {days}
+    </Link>
   );
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
   return (
-    <AppChrome brand={<Brand />} navigation={<Navigation />}>
+    <AppChrome
+      brand={<Brand />}
+      navigation={<Navigation />}
+      controls={
+        <>
+          <CurrentStreak />
+          <AppearanceSettings />
+        </>
+      }
+    >
       <main
         id="main-content"
         tabIndex={-1}
-        className="mx-auto w-full max-w-3xl px-5 pt-16 pb-16 sm:px-8 md:pt-24 lg:pt-28 has-[[data-daily-workspace]]:max-w-none"
+        className="mx-auto w-full max-w-3xl px-5 pt-8 pb-16 sm:px-8 sm:pt-12 lg:pt-16 has-[[data-daily-workspace]]:max-w-none"
       >
         {children}
       </main>
