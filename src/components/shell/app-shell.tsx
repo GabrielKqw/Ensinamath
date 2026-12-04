@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { ChartNoAxesColumn, CalendarDays, Flame, Pi, UserRound } from "lucide-react";
 import { useMemo, type ReactNode } from "react";
@@ -31,6 +31,16 @@ function Brand() {
   );
 }
 
+function NavigationLabel({ label }: { label: string }) {
+  const { pending } = useLinkStatus();
+  return (
+    <>
+      <span className={pending ? "underline underline-offset-4" : undefined}>{label}</span>
+      <span className="sr-only" role="status">{pending ? `Carregando ${label}…` : ""}</span>
+    </>
+  );
+}
+
 function Navigation() {
   const pathname = usePathname();
   return (
@@ -46,7 +56,7 @@ function Navigation() {
               className={rowClass + " text-muted-foreground hover:bg-accent/80 aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-accent-foreground"}
             >
               <Icon size={18} className="shrink-0 md:hidden lg:block" aria-hidden="true" />
-              <span>{label}</span>
+              <NavigationLabel label={label} />
             </Link>
           </li>
         ))}
@@ -84,7 +94,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <main
         id="main-content"
         tabIndex={-1}
-        className="mx-auto w-full max-w-3xl px-5 pt-8 pb-16 sm:px-8 sm:pt-12 has-[[data-daily-workspace]]:max-w-none has-[[data-study-page]]:max-w-[76rem]"
+        className="mx-auto w-full max-w-3xl grow px-5 pt-8 pb-16 sm:px-8 sm:pt-12 has-[[data-daily-workspace]]:max-w-none has-[[data-study-page]]:max-w-[76rem]"
       >
         {children}
       </main>
