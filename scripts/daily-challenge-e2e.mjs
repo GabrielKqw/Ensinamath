@@ -87,22 +87,22 @@ export async function testDailyChallenge({ base, date, figure, publish, withdraw
   };
   const stats = async (page, width, items) => {
     await openStats(page, width);
-    assert.equal(await metric(page, "Taxa de acertos").textContent(), "66,7%");
-    assert.equal(await metric(page, "Questões respondidas").textContent(), "3");
-    assert.equal(await metric(page, "Sequência atual (dias)").textContent(), "1");
+    const accuracy = section(page, "Precisão geral");
+    await accuracy.getByText("66,7%", { exact: true }).waitFor();
+    await accuracy.getByText("2 acertos em 3 questões", { exact: true }).waitFor();
+    assert.equal(await metric(page, "Sequência atual").innerText(), "1 dia");
     await page.getByRole("link", { name: "Sequência atual de 1 dia. Ver estatísticas" }).waitFor();
-    assert.equal(await metric(page, "Desafios com três acertos").textContent(), "0");
-    const subjects = section(page, "Por assunto");
+    assert.equal(await metric(page, "Desafios perfeitos").textContent(), "0");
+    const subjects = section(page, "Assuntos praticados");
     for (const subject of new Set(items.map((item) => item.subject))) {
       const relevant = items.filter((item) => item.subject === subject);
       const correct = relevant.filter((item) => item !== items[1]).length;
-      assert.match(await subjects.getByText(subject, { exact: true }).locator("..").locator("dd").textContent(),
-        new RegExp(`^${correct} de ${relevant.length} · `));
+      await metric(subjects, subject).getByText(`${correct}/${relevant.length}`, { exact: true }).waitFor();
     }
-    const dayRow = section(page, "Evolução e histórico").getByRole("row").filter({ hasText: "Concluído" });
+    const dayRow = section(page, "Histórico").getByRole("row").filter({ hasText: "Concluído" });
     await dayRow.getByText("2 de 3 · 66,7%", { exact: true }).waitFor();
-    await section(page, "Tempo de resolução").getByText("Nenhuma questão corrigida com tempo registrado.").waitFor();
-    await assertContrast(page.getByText("Seu progresso neste navegador."));
+    await section(page, "Tempo médio de resolução").getByText("Nenhuma questão corrigida com tempo registrado.").waitFor();
+    await assertContrast(page.getByText("Progresso armazenado neste navegador."));
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
     await page.screenshot({ path: join(evidence, `${width}-statistics.png`), fullPage: true });
   };
@@ -243,8 +243,8 @@ export async function testDailyChallenge({ base, date, figure, publish, withdraw
           localStorage.setItem(key, JSON.stringify(legacy));
         });
         await page.reload();
-        await section(page, "Por assunto").getByText("Respostas sem assunto registrado: 1.").waitFor();
-        assert.equal(await metric(page, "Taxa de acertos").textContent(), "66,7%");
+        await section(page, "Assuntos praticados").getByText("Respostas sem assunto registrado: 1.").waitFor();
+        await section(page, "Precisão geral").getByText("66,7%", { exact: true }).waitFor();
       }
       assert.deepEqual(errors, []);
       console.log(`Desafio real no navegador ${width}px: três dificuldades, E101, tabela, fórmula, correção e resolução.`);
@@ -387,16 +387,16 @@ export async function testDailyChallenge({ base, date, figure, publish, withdraw
         });
       }
       await openStats(reopened, 1440);
-      assert.equal(await metric(reopened, "Taxa de acertos").textContent(), "66,7%");
-      const time = section(reopened, "Tempo de resolução");
-      assert.equal(await metric(time, "Média geral").textContent(), "8 s");
-      assert.equal(await metric(time, "Questões cronometradas").textContent(), "2");
-      assert.equal(await metric(time, "Total registrado").textContent(), "16 s");
+      await section(reopened, "Precisão geral").getByText("66,7%", { exact: true }).waitFor();
+      const time = section(reopened, "Tempo médio de resolução");
+      await time.getByText("8 s", { exact: true }).waitFor();
+      await time.getByText("2 questões cronometradas", { exact: true }).waitFor();
+      assert.equal(await metric(time, "Total").textContent(), "16 s");
       assert.equal(await metric(time, "Fácil").textContent(), "6 s");
       assert.equal(await metric(time, "Média").textContent(), "10 s");
-      assert.equal(await metric(time, "Difícil").textContent(), "Sem medições");
-      assert.deepEqual(await time.locator("progress").evaluateAll((bars) =>
-        bars.map((bar) => [bar.value, bar.max])), [[6000, 10000], [10000, 10000]]);
+      assert.equal(await metric(time, "Difícil").getByText("Sem medições", { exact: true }).count(), 1);
+      assert.deepEqual(await section(reopened, "Desempenho por dificuldade").locator("progress").evaluateAll((bars) =>
+        bars.map((bar) => [bar.value, bar.max])), [[1, 1], [0, 1], [1, 1]]);
       await reopened.screenshot({ path: join(evidence, "1440-timed-statistics.png"), fullPage: true });
     } catch (error) {
       await firstTab.screenshot({ path: join(evidence, "timer-failure.png"), fullPage: true }).catch(() => {});
@@ -541,13 +541,13 @@ export async function testDailyChallenge({ base, date, figure, publish, withdraw
         await progress(late, index + 1);
       }
       await openStats(late, 360);
-      assert.equal(await metric(late, "Desafios com três acertos").textContent(), "1");
-      assert.equal(await metric(late, "Questões respondidas").textContent(), "4");
-      const evolution = section(late, "Evolução e histórico");
+      assert.equal(await metric(late, "Desafios perfeitos").textContent(), "1");
+      await section(late, "Precisão geral").getByText(/acertos em 4 questões$/).waitFor();
+      const evolution = section(late, "Histórico");
       await evolution.getByRole("row").filter({ hasText: "Parcial" }).getByText("1 de 1 · 100%").waitFor();
       await evolution.getByRole("row").filter({ hasText: "Concluído" }).getByText("3 de 3 · 100%").waitFor();
       await late.reload();
-      assert.equal(await metric(late, "Desafios com três acertos").textContent(), "1");
+      assert.equal(await metric(late, "Desafios perfeitos").textContent(), "1");
       await late.screenshot({ path: join(evidence, "360-two-days-statistics.png"), fullPage: true });
     });
     await late.close();
