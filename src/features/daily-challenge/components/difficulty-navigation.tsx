@@ -18,23 +18,26 @@ export function DifficultyNavigation({ active }: { active: QuestionDifficulty })
   const { challenge, responses } = useQuestionSelection();
   return (
     <nav aria-label="Dificuldade do desafio">
-      <ul className="flex gap-3 sm:gap-5">
-        {difficultyOptions.map(({ value, label }) => {
+      <ul className="grid grid-cols-3">
+        {difficultyOptions.map(({ value, label }, index) => {
           const item = challenge.items.find(({ difficulty }) => difficulty === value);
           const response = item && responses.get(item.itemId);
           const { Icon, text, color } = states[response?.status !== "graded" ? "pending" : response.result.correct ? "correct" : "incorrect"];
           return (
-          <li key={value}>
+          <li key={value} className="min-w-0">
             <Link
               href={{ pathname: "/", query: { difficulty: value } }}
               prefetch={false}
               scroll={false}
               aria-current={value === active ? "page" : undefined}
               aria-describedby={id + value}
-              className="-mb-px inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 border-b-2 border-transparent px-2 text-sm font-medium text-muted-foreground hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:font-semibold aria-[current=page]:text-primary focus-visible:outline-offset-[-3px] motion-safe:transition-colors sm:px-3"
+              className="group -mb-px flex min-h-13 items-center gap-2 border-b-[3px] border-transparent pt-3 pb-2.5 pe-2 text-sm font-medium text-muted-foreground hover:border-border hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground focus-visible:outline-offset-[-3px] motion-safe:transition-colors sm:gap-2.5"
             >
-              {label}
-              <Icon aria-hidden="true" className={"size-3.5 shrink-0 " + color} />
+              <span aria-hidden="true" className="font-display text-lg leading-none font-bold group-aria-[current=page]:text-primary sm:text-xl">
+                {String(index + 1).padStart(2, "0")}
+              </span>
+              <span className="truncate group-aria-[current=page]:font-semibold">{label}</span>
+              <Icon aria-hidden="true" className={"size-3.5 shrink-0 self-center " + color} />
             </Link>
             <span id={id + value} className="sr-only">{text}</span>
           </li>

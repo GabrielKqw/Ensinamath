@@ -22,15 +22,15 @@ export function DailyProgress({ summary = false }: { summary?: boolean }) {
   }
 
   return (
-    <section aria-label="Progresso do dia" className="rounded-md border bg-surface p-4 text-sm">
+    <section aria-label="Progresso do dia" className="border-t-2 border-rule pt-3 text-sm">
       <h2 className="font-semibold">Progresso do dia</h2>
       <div className="mt-3 flex items-baseline justify-between gap-2 text-xs tabular-nums text-muted-foreground">
         <span>{ready ? `${count} de ${total} questões` : "Carregando…"}</span>
         {ready && <span className="font-semibold text-foreground">{Math.round(count / total * 100)}%</span>}
       </div>
       <progress aria-label="Questões concluídas" max={total} value={ready ? count : undefined}
-        className="mt-2 block h-1.5 w-full appearance-none overflow-hidden rounded-full bg-border [&::-moz-progress-bar]:rounded-full [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-border [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-primary" />
-      <ul className="mt-3 divide-y divide-border">
+        className="mt-2 block h-1 w-full appearance-none overflow-hidden bg-border [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-border [&::-webkit-progress-value]:bg-primary" />
+      <ul className="mt-3 divide-y divide-border border-t border-border">
         {difficultyOptions.map(({ value, label }) => {
           const item = challenge.items.find(({ difficulty }) => difficulty === value);
           const response = item && responses.get(item.itemId);
@@ -39,7 +39,7 @@ export function DailyProgress({ summary = false }: { summary?: boolean }) {
           const Icon = graded ? (correct ? Check : X) : Circle;
           const color = graded ? (correct ? "text-success" : "text-destructive") : "text-muted-foreground";
           return (
-            <li key={value} className="flex items-center justify-between gap-2 py-2 last:pb-0">
+            <li key={value} className="flex items-center justify-between gap-2 py-2">
               <span className="flex items-center gap-2"><Icon className={"size-3.5 " + color} aria-hidden="true" />{label}</span>
               <span className={"text-xs " + color}>{ready ? (graded ? (correct ? "Correta" : "Incorreta") : "Em aberto") : "—"}</span>
             </li>

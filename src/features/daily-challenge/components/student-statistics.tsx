@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { SectionBand } from "@/components/shell/section-band";
 import { difficultyOptions } from "../difficulty";
 import { reviewCriteria, summarizeProgress } from "../student-progress";
 import { useDailyWorkRetention } from "./daily-scratchpad-provider";
@@ -9,7 +10,10 @@ import { useStudentProgress } from "./use-student-progress";
 
 const percentage = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 1 });
 const dateFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeZone: "UTC" });
-const metricLabel = "text-xs font-medium tracking-[0.16em] text-muted-foreground uppercase";
+// Painéis por grupo de informação; no celular ocupam a largura toda.
+const panel = "-mx-5 border-y bg-panel px-5 py-5 sm:mx-0 sm:rounded-lg sm:border sm:px-8 sm:py-6";
+const metricLabel = "text-sm font-semibold text-muted-foreground";
+const bar = "h-1 w-full appearance-none overflow-hidden bg-border [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-border [&::-webkit-progress-value]:bg-primary";
 const durationPlaceholder = <><span aria-hidden="true">—</span><span className="sr-only">Sem medições</span></>;
 
 function formatDuration(ms: number) {
@@ -25,7 +29,7 @@ function formatDuration(ms: number) {
 function StatsSection({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
     <section aria-labelledby={id}>
-      <h2 id={id} className="mb-2 text-lg font-semibold tracking-tight sm:text-xl">{title}</h2>
+      <h2 id={id} className="mb-2 font-display text-xl font-bold">{title}</h2>
       {children}
     </section>
   );
@@ -54,26 +58,6 @@ function RateDetails({ correct, total, compact }: { correct: number; total: numb
   );
 }
 
-function AccuracyRing({ accuracy, correct, total }: { accuracy: number; correct: number; total: number }) {
-  return (
-    <div aria-hidden="true" className="relative grid size-24 shrink-0 place-items-center sm:size-35">
-      <svg viewBox="0 0 100 100" fill="none" className="absolute inset-0 size-full -rotate-90">
-        <circle cx="50" cy="50" r="47" strokeWidth="5.5" className="stroke-border" />
-        {accuracy > 0 && (
-          <circle cx="50" cy="50" r="47" pathLength="100" strokeWidth="5.5"
-            strokeDasharray={accuracy * 100 + " 100"} className="stroke-primary" />
-        )}
-      </svg>
-      <div className="relative max-w-[80%] text-center">
-        <span className="block text-xl leading-tight font-semibold tracking-tight wrap-anywhere sm:text-[2rem]">
-          {correct}/{total}
-        </span>
-        <span className="text-xs sm:text-sm">Acertos</span>
-      </div>
-    </div>
-  );
-}
-
 export function StudentStatistics({ date }: { date: string }) {
   useDailyWorkRetention(date);
   const { answers, ready, writeFailed, account } = useStudentProgress();
@@ -92,67 +76,63 @@ export function StudentStatistics({ date }: { date: string }) {
   const scrollableHistory = summary.byDate.length > 8;
 
   return (
-    <div data-study-page="" className="tabular-nums sm:-mt-6">
-      <header className="grid items-start gap-x-6 gap-y-1 border-b pb-4 sm:grid-cols-[1fr_auto] sm:pb-3.5">
-        <div>
-          <h1 className="text-[2rem] leading-tight font-semibold tracking-tight sm:text-[2.375rem]">Estatísticas</h1>
-          <p className="text-sm leading-6 text-muted-foreground sm:text-base">Uma visão geral da sua prática.</p>
-        </div>
-        <time dateTime={date} className="text-sm text-muted-foreground sm:mt-1.5 sm:text-base">
-          {dateFormat.format(new Date(date))}
-        </time>
-      </header>
-      {account.profile && account.status !== "synced" && <p className="mt-3 text-sm text-muted-foreground" role="status">
+    <div data-study-page="" className="tabular-nums [--band-max:72rem]">
+      <SectionBand title="Estatísticas">
+        <time dateTime={date}>{dateFormat.format(new Date(date))}</time>
+      </SectionBand>
+      <div className="mx-auto mt-6 max-w-[72rem] sm:mt-8">
+      {account.profile && account.status !== "synced" && <p className="mb-3 text-sm text-muted-foreground" role="status">
         {account.status === "pending" ? "Sincronizando respostas…" : "Sincronização indisponível. O histórico pode estar incompleto."}
       </p>}
-      {imports > 0 && <p className="mt-3 text-sm text-muted-foreground">
+      {imports > 0 && <p className="mb-3 text-sm text-muted-foreground">
         {imports === 1 ? "1 resposta importada" : imports + " respostas importadas"} do navegador. Os indicadores da conta usam correções sincronizadas pelo servidor.
       </p>}
-      {writeFailed && <p className="mt-3 text-sm">Algumas respostas só estão disponíveis nesta aba.</p>}
+      {writeFailed && <p className="mb-3 text-sm">Algumas respostas só estão disponíveis nesta aba.</p>}
 
-      {!ready ? <p role="status" className="mt-6 text-sm text-muted-foreground">Carregando estatísticas…</p> : (
+      {!ready ? <p role="status" className="text-sm text-muted-foreground">Carregando estatísticas…</p> : (
         <>
-          <section aria-labelledby="accuracy-stats" className="flex min-h-36 items-center justify-between gap-3 border-b py-3 sm:min-h-40 sm:py-2.5 sm:pe-3">
+          <div className={panel}>
+          <section aria-labelledby="accuracy-stats" className="border-b pb-6 sm:pb-7">
             <div className="min-w-0">
               <h2 id="accuracy-stats" className={metricLabel}>Precisão geral</h2>
-              <p className="mt-1 text-5xl leading-none font-semibold tracking-[-0.04em] sm:text-[3.75rem]">
-                {accuracy === null ? <><span aria-hidden="true">—</span><span className="sr-only">Sem respostas</span></> : (
+              <p className="mt-2 font-display text-[4rem] leading-none font-bold sm:text-[5.5rem]">
+                {accuracy === null ? <><span aria-hidden="true" className="text-border">—</span><span className="sr-only">Sem respostas</span></> : (
                   <>{percentage.format(accuracy).slice(0, -1)}<span className="text-[0.64em]">%</span></>
                 )}
               </p>
-              <p className="mt-2 text-sm text-muted-foreground sm:text-base">
+              <p className="mt-3 text-sm text-muted-foreground sm:text-base">
                 {correct} {correct === 1 ? "acerto" : "acertos"} em {total} {total === 1 ? "questão" : "questões"}
               </p>
             </div>
-            {accuracy !== null && <AccuracyRing accuracy={accuracy} correct={correct} total={total} />}
           </section>
 
-          <dl className="grid grid-cols-2 border-b sm:grid-cols-4 sm:py-3.5">
+          <dl className="grid grid-cols-2 pt-2 sm:grid-cols-4 sm:pt-5">
             {metrics.map(({ label, value, unit }) => (
               <div key={label}
                 className="relative min-w-0 py-3 even:ps-4 nth-[n+3]:border-t sm:ps-4 sm:pe-3 sm:py-0 sm:nth-[n+3]:border-t-0 sm:not-first:before:absolute sm:not-first:before:inset-y-2.5 sm:not-first:before:start-0 sm:not-first:before:border-s sm:not-first:before:border-border">
                 <dt className="text-xs leading-snug text-muted-foreground sm:text-sm">{label}</dt>
-                <dd className="mt-1 text-2xl leading-none font-semibold tracking-tight wrap-anywhere sm:text-[1.75rem]">
-                  {value}{unit && <> <span className="ms-1 text-sm font-medium">{unit}</span></>}
+                <dd className="mt-1.5 font-display text-[1.75rem] leading-none font-bold wrap-anywhere">
+                  {value}{unit && <> <span className="ms-1 font-sans text-sm font-medium text-muted-foreground">{unit}</span></>}
                 </dd>
               </div>
             ))}
           </dl>
+          </div>
 
           {total === 0 ? (
-            <section aria-labelledby="empty-stats-title" className="border-b py-6">
-              <h2 id="empty-stats-title" className="text-xl font-semibold tracking-tight">
+            <section aria-labelledby="empty-stats-title" className={panel + " mt-4 sm:mt-5"}>
+              <h2 id="empty-stats-title" className="font-display text-xl font-bold">
                 {account.profile ? "Nenhuma correção sincronizada ainda" : "Nenhuma resposta ainda"}
               </h2>
               <p className="mt-2 text-sm leading-6 text-muted-foreground">Responda ao desafio para acompanhar seu desempenho.</p>
               <Link href="/" prefetch={false}
-                className="mt-4 inline-flex min-h-11 items-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary-hover motion-safe:transition-colors">
+                className="mt-4 inline-flex min-h-12 items-center rounded-md bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary-hover motion-safe:transition-colors">
                 Ver desafio diário
               </Link>
             </section>
           ) : (
             <>
-              <div className="grid gap-y-5 border-b py-5 lg:grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)] lg:gap-x-11 lg:py-6">
+              <div className={panel + " mt-4 grid gap-y-5 sm:mt-5 lg:grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)] lg:gap-x-11"}>
                 <div className="min-w-0">
                   <StatsSection id="difficulty-stats" title="Desempenho por dificuldade">
                     <ul className="space-y-2.5 pt-2" role="list">
@@ -169,7 +149,7 @@ export function StudentStatistics({ date }: { date: string }) {
                             </p>
                             {total > 0 && (
                               <progress aria-hidden="true" max={total} value={correct}
-                                className="col-start-1 mt-1 h-1.5 w-full appearance-none overflow-hidden rounded-full bg-border [&::-moz-progress-bar]:rounded-full [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-border [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-primary" />
+                                className={"col-start-1 mt-1.5 " + bar} />
                             )}
                           </li>
                         );
@@ -196,7 +176,7 @@ export function StudentStatistics({ date }: { date: string }) {
                 <div className="min-w-0 border-t pt-5 lg:border-s lg:border-t-0 lg:ps-11 lg:pt-0">
                   <section aria-labelledby="time-stats">
                     <h2 id="time-stats" className={metricLabel}>Tempo médio de resolução</h2>
-                    <p className="mt-1.5 text-3xl leading-none font-semibold tracking-tight wrap-anywhere sm:text-4xl">
+                    <p className="mt-1.5 font-display text-3xl leading-none font-bold wrap-anywhere sm:text-4xl">
                       {recorded ? <span>{formatDuration(time.total.totalMs / recorded)}</span> : durationPlaceholder}
                     </p>
                     <p className="mt-1 text-sm text-muted-foreground">
@@ -240,25 +220,25 @@ export function StudentStatistics({ date }: { date: string }) {
           )}
 
           {summary.byDate.length > 0 && (
-              <div className="mt-5 sm:mt-6">
+              <div className={panel + " mt-4 sm:mt-5"}>
                 <StatsSection id="participation-history" title="Histórico">
                   {scrollableHistory && <p id="history-scroll-hint" className="mb-2 text-sm text-muted-foreground">
                     Role a tabela para consultar dias anteriores.
                   </p>}
-                  <div className={"overflow-auto rounded-lg border" + (scrollableHistory ? " max-h-[26rem]" : "")}
+                  <div className={"overflow-auto border-y border-border" + (scrollableHistory ? " max-h-[26rem]" : "")}
                     tabIndex={scrollableHistory ? 0 : undefined}
                     role={scrollableHistory ? "region" : undefined}
                     aria-label={scrollableHistory ? "Tabela de atividade com rolagem" : undefined}
                     aria-describedby={scrollableHistory ? "history-scroll-hint" : undefined}>
                     <table aria-labelledby="participation-history" className="w-full text-left text-sm">
-                      <thead className="sticky top-0 bg-surface text-xs tracking-widest text-muted-foreground uppercase">
+                      <thead className="sticky top-0 bg-panel text-sm text-muted-foreground">
                         <tr>
                           <th scope="col" className="w-[44%] px-2.5 py-2 font-medium sm:w-1/2 sm:px-6">Data</th>
                           <th scope="col" className="px-1.5 py-2 font-medium sm:px-3">Resultado</th>
                           <th scope="col" className="px-2.5 py-2 text-right font-medium sm:px-6">Status</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-border/75 border-t bg-surface/45">
+                      <tbody className="divide-y divide-border/75 border-t">
                         {summary.byDate.map(({ date: day, correct, total, completed, imported }) => (
                           <tr key={day}>
                             <th scope="row" className="px-2.5 py-2.5 font-normal sm:px-6"><time dateTime={day}>{dateFormat.format(new Date(day))}</time></th>
@@ -284,6 +264,7 @@ export function StudentStatistics({ date }: { date: string }) {
       <p className="mt-6 text-xs leading-5 text-muted-foreground">
         {account.profile ? "Progresso vinculado à sua conta." : "Progresso armazenado neste navegador."}
       </p>
+      </div>
     </div>
   );
 }

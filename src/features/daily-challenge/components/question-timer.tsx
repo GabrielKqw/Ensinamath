@@ -129,20 +129,20 @@ export function QuestionTimer({ storageKey, generation, date, graded, submitting
   const ToggleIcon = running ? Pause : Play;
   const status = graded ? (finalMs === null ? "Sem tempo medido" : "Tempo final")
     : submitting ? "Aguardando correção" : running ? "Em andamento" : display ? "Em pausa" : "Pronto para iniciar";
-  const buttonClass = "inline-flex size-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-sm border text-xs font-medium hover:border-primary hover:text-primary disabled:cursor-default disabled:opacity-50 motion-safe:transition-colors min-[1000px]:w-auto min-[1000px]:px-3";
+  const buttonClass = "inline-flex size-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-sm border border-input text-xs font-medium hover:border-primary hover:text-primary disabled:cursor-default disabled:opacity-50 motion-safe:transition-colors min-[1000px]:w-auto min-[1000px]:px-3";
 
   return (
-    <div className="challenge-timer rounded-md border" aria-label="Cronômetro da questão" role="group">
+    <div className="challenge-timer rounded-sm border" aria-label="Cronômetro da questão" role="group">
       <div className="challenge-timer-dial relative shrink-0">
         <svg aria-hidden="true" viewBox="0 0 100 100" className="pointer-events-none absolute inset-0 size-full -rotate-90">
-          <circle cx="50" cy="50" r="46" fill="none" strokeWidth="2.5" className="stroke-input/50" />
+          <circle cx="50" cy="50" r="46" fill="none" strokeWidth="2.5" className="stroke-border" />
           {second > 0 && (
             <circle cx="50" cy="50" r="46" pathLength="60" fill="none" strokeWidth="2.5" strokeLinecap="round"
               strokeDasharray="60" strokeDashoffset={60 - second}
               className={"stroke-primary" + (second > 1 ? " motion-safe:transition-[stroke-dashoffset] motion-safe:duration-200" : "")} />
           )}
         </svg>
-        <span className="challenge-timer-value font-semibold tabular-nums">
+        <span className="challenge-timer-value font-display font-bold tabular-nums">
           <span className="sr-only">Tempo </span>{graded && finalMs === null ? "—" : formatted}
         </span>
       </div>

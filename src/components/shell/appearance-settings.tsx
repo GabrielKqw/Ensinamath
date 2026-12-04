@@ -23,24 +23,24 @@ export function AppearanceSettings() {
         title="Configurações"
         aria-haspopup="dialog"
         aria-controls={id}
-        className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+        className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground hover:bg-surface hover:text-foreground"
         onClick={() => {
           dialog.current?.showModal();
           setOpen(true);
         }}
       >
-        <Settings size={18} className="shrink-0" aria-hidden="true" />
-        <span className="sr-only lg:not-sr-only">Configurações</span>
+        <Settings size={20} className="shrink-0" aria-hidden="true" />
+        <span className="sr-only">Configurações</span>
       </button>
       <dialog
         id={id}
         ref={dialog}
         aria-labelledby={id + "-title"}
-        className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-sm rounded-lg border bg-popover p-4 text-popover-foreground backdrop:bg-overlay"
+        className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-sm rounded-md border bg-popover p-4 text-popover-foreground backdrop:bg-overlay"
         onClose={() => setOpen(false)}
       >
         <div className="flex items-center justify-between gap-2">
-          <h2 id={id + "-title"} className="text-lg font-semibold">Configurações</h2>
+          <h2 id={id + "-title"} className="font-display text-xl font-bold">Configurações</h2>
           <button
             type="button"
             aria-label="Fechar configurações"

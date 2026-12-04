@@ -24,46 +24,56 @@
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
+  --color-rule: var(--rule);
+  --color-panel: var(--panel);
   --font-sans: var(--font-geist-sans);
+  /* Títulos em Geist pesada (já carregada): sem nova fonte remota. */
+  --font-display: var(--font-geist-sans);
+  --font-display--font-feature-settings: "lnum" 1, "tnum" 1;
 }
 
+/* Branco puro, filetes finos e azul só em links, ações e estado ativo. */
 :root {
-  --radius: 0.625rem;
+  --radius: 0.5rem;
   --background: #ffffff;
-  --surface: #f8fafc;
-  --foreground: #0f172a;
-  --popover: var(--surface);
+  --panel: #ffffff;
+  --surface: #f5f7fa;
+  --foreground: #14181f;
+  --popover: var(--panel);
   --popover-foreground: var(--foreground);
-  --primary: #2563eb;
+  --primary: #1d4ed8;
   --primary-foreground: #ffffff;
-  --primary-hover: #1d4ed8;
+  --primary-hover: #1a3fae;
   --muted: var(--surface);
-  --muted-foreground: #64748b;
-  --accent: #dbeafe;
-  --accent-foreground: #1e3a8a;
-  --destructive: #b91c1c;
-  --success: #166534;
-  --border: #e2e8f0;
-  --input: #64748b;
+  --muted-foreground: #4f5866;
+  --accent: #e8eefc;
+  --accent-foreground: #173a9e;
+  --destructive: #a8231f;
+  --success: #17633a;
+  --border: #e0e4ea;
+  --rule: #b8c0cc;
+  --input: #7a8391;
   --ring: var(--primary);
-  --overlay: #0f172a66;
+  --overlay: #14181f66;
 }
 
 .dark {
-  --background: #0c0e12;
-  --surface: #151922;
-  --foreground: #f1f5f9;
-  --muted-foreground: #94a3b8;
-  --primary: #60a5fa;
-  --primary-foreground: #0c0e12;
-  --primary-hover: #93c5fd;
-  --accent: #1e3a5f;
-  --accent-foreground: #dbeafe;
-  --destructive: #f87171;
-  --success: #86efac;
-  --border: #272d38;
-  --input: #64748b;
-  --overlay: #00000099;
+  --background: #0e1116;
+  --panel: #161a21;
+  --surface: #1d222b;
+  --foreground: #e7eaef;
+  --muted-foreground: #a3abb7;
+  --primary: #8fb0ff;
+  --primary-foreground: #0d1426;
+  --primary-hover: #b3c9ff;
+  --accent: #1f2b48;
+  --accent-foreground: #d3dfff;
+  --destructive: #ff9a92;
+  --success: #7fd5a0;
+  --border: #2d343f;
+  --rule: #4a5260;
+  --input: #7f8896;
+  --overlay: #000000a6;
 }
 
 @layer base {
@@ -91,5 +101,6 @@
 
   body {
     @apply bg-background font-sans text-foreground;
+    font-variant-numeric: tabular-nums;
   }
 }

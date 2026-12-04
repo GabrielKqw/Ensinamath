@@ -42,7 +42,7 @@ export function ScratchpadDialog({ id, onDismiss, children }: {
             <ArrowLeft className="size-4 shrink-0" aria-hidden="true" />
             Voltar à questão
           </button>
-          <h2 id={titleId} className="pr-2 text-base font-semibold tracking-tight">Rascunho</h2>
+          <h2 id={titleId} className="pr-2 font-display text-lg font-bold">Rascunho</h2>
         </header>
         {children}
       </div>

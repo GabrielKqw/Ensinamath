@@ -12,11 +12,11 @@ export function QuestionAlternatives({
   alternatives: DailyChallengeItem["alternatives"];
 }) {
   return (
-    <fieldset className="mt-6 min-w-0">
-      <legend className="mb-2 text-sm font-semibold">
+    <fieldset className="mt-7 min-w-0">
+      <legend className="mb-2 text-sm font-semibold text-muted-foreground">
         Alternativas
       </legend>
-      <ol role="list" className="space-y-1">
+      <ol role="list" className="border-t border-border">
         {alternatives.map((alternative, index) => (
           <QuestionAlternativeOption
             key={alternative.id}

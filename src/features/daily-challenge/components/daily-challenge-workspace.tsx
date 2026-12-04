@@ -18,9 +18,8 @@ function focusCurrentDifficulty(workspace: HTMLDivElement | null) {
   workspace?.querySelector<HTMLAnchorElement>('nav a[aria-current="page"]')?.focus();
 }
 
-export function DailyChallengeWorkspace({ questionId, intro, navigation, timer, progress, children }: {
+export function DailyChallengeWorkspace({ questionId, navigation, timer, progress, children }: {
   questionId: string;
-  intro: ReactNode;
   navigation: ReactNode;
   timer: ReactNode;
   progress: ReactNode;
@@ -113,10 +112,6 @@ export function DailyChallengeWorkspace({ questionId, intro, navigation, timer, 
       onFocusCapture={(event) => { lastFocusInPanel.current = !!event.target.closest("[data-scratchpad-view]"); }}
     >
       <div className="challenge-layout" data-scratchpad-open={desktopOpen || undefined}>
-        <div className="challenge-intro">
-          {intro}
-          <div className="mt-4 border-b border-border sm:mt-5">{navigation}</div>
-        </div>
         <aside className="challenge-sidebar" aria-label="Ferramentas do desafio">
           <div className="challenge-controls">
             {timer}
@@ -127,7 +122,7 @@ export function DailyChallengeWorkspace({ questionId, intro, navigation, timer, 
               aria-haspopup={presentation === "modal" ? "dialog" : undefined}
               aria-expanded={open}
               aria-controls={panelId}
-              className="challenge-scratchpad-button cursor-pointer rounded-md border text-sm font-medium hover:border-primary hover:text-primary aria-expanded:border-primary aria-expanded:text-primary motion-safe:transition-colors"
+              className="challenge-scratchpad-button cursor-pointer rounded-sm border border-input text-sm font-medium hover:border-primary hover:text-primary aria-expanded:border-primary aria-expanded:bg-accent aria-expanded:text-accent-foreground motion-safe:transition-colors"
               onClick={toggleScratchpad}
             >
               <NotebookPen className="size-[1.125rem] shrink-0" aria-hidden="true" />
@@ -142,7 +137,7 @@ export function DailyChallengeWorkspace({ questionId, intro, navigation, timer, 
               className="min-w-0 space-y-2 [--whiteboard-height:clamp(16rem,52dvh,28rem)]"
             >
               <header className="flex items-center justify-between">
-                <h2 className="text-lg font-semibold tracking-tight">Rascunho</h2>
+                <h2 className="font-display text-xl font-bold">Rascunho</h2>
                 <button
                   ref={closeButtonRef}
                   type="button"
@@ -159,7 +154,12 @@ export function DailyChallengeWorkspace({ questionId, intro, navigation, timer, 
           ) : null}
           <div className="challenge-progress">{progress}</div>
         </aside>
-        <div className="challenge-question">{children}</div>
+        <div className="challenge-question">
+          <div className="challenge-panel">
+            <div className="challenge-panel-tabs">{navigation}</div>
+            <div className="challenge-panel-body">{children}</div>
+          </div>
+        </div>
         {!desktopOpen && (open
           ? <ScratchpadDialog id={panelId} onDismiss={dismissScratchpad}>{whiteboard}</ScratchpadDialog>
           : <div id={panelId} hidden />)}

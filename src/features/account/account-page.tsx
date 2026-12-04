@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import localFont from "next/font/local";
 import { useEffect, useState, type FormEvent } from "react";
 import { useAnonymousProgress } from "@/features/daily-challenge/components/use-student-progress";
 import { accountRequest, announceAccountChange, getAccountProgress, leaveAccount, refreshAccountProgress, useAccountProgress } from "./account-progress";
@@ -26,7 +25,8 @@ const messages: Record<string, string> = {
 
 const primary = "min-h-11 w-fit rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground enabled:hover:bg-primary-hover disabled:cursor-default disabled:opacity-50 motion-safe:transition-colors";
 const linkButton = "inline-flex min-h-11 items-center text-sm font-medium text-primary underline underline-offset-4 hover:text-primary-hover";
-const googleButtonFont = localFont({ src: "./roboto-medium.woff2", weight: "500", display: "swap" });
+// Roboto local quando instalada; sem arquivo de fonte empacotado.
+const googleButtonFont = "font-[Roboto,Arial,sans-serif]";
 const sectionTitle = "text-lg font-semibold tracking-tight sm:text-xl";
 const sectionCopy = "mt-2 max-w-prose text-sm leading-6 text-muted-foreground";
 
@@ -230,7 +230,7 @@ export function AccountPage({ notice }: { notice?: string }) {
                   <li><span className="font-medium text-foreground">Desempenho</span> acompanhado ao longo do tempo</li>
                 </ul>
                 <button type="button" disabled={busy} onClick={() => void submit("google")}
-                  className={googleButtonFont.className + " mt-5 inline-flex min-h-11 items-center justify-center gap-[10px] rounded-md border border-[#747775] bg-white px-3 text-sm font-medium text-[#1f1f1f] enabled:hover:bg-[#f2f2f2] disabled:opacity-60 dark:border-[#8e918f] dark:bg-[#131314] dark:text-[#e3e3e3] dark:enabled:hover:bg-[#252526]"}>
+                  className={googleButtonFont + " mt-5 inline-flex min-h-11 items-center justify-center gap-[10px] rounded-md border border-[#747775] bg-white px-3 text-sm font-medium text-[#1f1f1f] enabled:hover:bg-[#f2f2f2] disabled:opacity-60 dark:border-[#8e918f] dark:bg-[#131314] dark:text-[#e3e3e3] dark:enabled:hover:bg-[#252526]"}>
                   <Image src="/google-g.png" width={18} height={18} alt="" unoptimized />
                   Continuar com Google
                 </button>

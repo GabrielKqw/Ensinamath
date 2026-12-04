@@ -53,12 +53,12 @@ export function QuestionConfirmation({
   }
 
   return (
-    <footer className="mt-5 space-y-3 sm:mt-6">
+    <footer className="mt-6 space-y-4 sm:mt-7">
       <button
         type="button"
         disabled={!ready && !unavailable}
         onClick={() => unavailable ? router.refresh() : void confirm(questionId)}
-        className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-3 rounded-md border border-transparent bg-primary px-4 text-sm font-semibold text-primary-foreground enabled:hover:bg-primary-hover disabled:cursor-default disabled:border-border disabled:bg-surface disabled:text-muted-foreground motion-safe:transition-colors"
+        className="inline-flex min-h-12 cursor-pointer items-center justify-center gap-3 rounded-sm border border-transparent bg-primary px-5 text-sm font-semibold text-primary-foreground enabled:hover:bg-primary-hover disabled:cursor-default disabled:border-border disabled:bg-transparent disabled:text-muted-foreground motion-safe:transition-colors"
       >
         {submitting ? "Enviando…" : graded ? "Resposta confirmada" : unavailable ? "Atualizar desafio" : "Confirmar resposta"}
         {ready && <ArrowRight className="size-4" aria-hidden="true" />}
@@ -119,14 +119,14 @@ function CommentedResolution({ cacheKey, questionId, alternativeId, saved, corre
   }
 
   return (
-    <details className="group rounded-md border bg-surface px-4" onToggle={(event) => {
+    <details className="group border-t-2 border-b border-t-rule border-b-border" onToggle={(event) => {
       if (event.currentTarget.open) void refreshPresentation();
     }}>
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 py-3 text-sm font-semibold text-primary [&::-webkit-details-marker]:hidden">
         Ver resolução comentada
         <ChevronDown className="size-4 shrink-0 group-open:rotate-180 motion-safe:transition-transform" aria-hidden="true" />
       </summary>
-      <div className="space-y-4 border-t border-border py-4">
+      <div className="space-y-4 border-t border-border pt-4 pb-5">
         <h3 className="sr-only">Resolução comentada</h3>
         {presentation ? (
           <>
