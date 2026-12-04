@@ -1,13 +1,14 @@
 import { isUuid, parseGradeItemInput, parseGradeItemPayload } from "./challenge-contracts.ts";
 import type { DailyItemGrade } from "./challenge-models.ts";
 import { difficultyOptions } from "./difficulty.ts";
-import { decodeLocal, localObject, writeLocal } from "./local-storage.ts";
+import { decodeLocal, localObject, readLocal, writeLocal } from "./local-storage.ts";
 import type { QuestionDifficulty } from "./question.ts";
 
 type ResolutionImage = { src: string; width: number; height: number };
 export type ResolutionImages = Readonly<Record<string, ResolutionImage | null>>;
 
 export type SavedGrade = DailyItemGrade & { images: ResolutionImages };
+export type ResolutionPresentation = Pick<SavedGrade, "solution" | "images">;
 type StudySubject = { id: string; label: string };
 export type LocalChallenge = {
   challengeId: string;
@@ -37,6 +38,27 @@ export function answerKey({ date, challengeId, itemId }: Pick<SavedAnswer, "date
 
 export function timerKey(identity: Parameters<typeof answerKey>[0]) {
   return timerPrefix + answerKey(identity).slice(answerPrefix.length);
+}
+
+export function resolutionKey(identity: Parameters<typeof answerKey>[0], alternativeId: string, correctAlternativeId: string) {
+  return "ensinamath:resolution:" + JSON.stringify([answerKey(identity), alternativeId, correctAlternativeId]);
+}
+
+export function readResolution(key: string, saved: SavedGrade, storage?: Parameters<typeof readLocal>[1]) {
+  const entry = localObject(readLocal(key, storage));
+  if (!entry || !isElapsedMs(entry.updatedAt)) return null;
+  const grade = parseGradeItemPayload({
+    correct: saved.correct, correctAlternativeId: saved.correctAlternativeId, solution: entry.solution,
+  });
+  const images = grade.status === "ok" ? readResolutionImages(grade.value.solution, entry.images) : null;
+  if (grade.status !== "ok" || !images) return null;
+  return { updatedAt: entry.updatedAt, solution: grade.value.solution, images };
+}
+
+export function cacheResolution(key: string, { solution, images }: ResolutionPresentation, storage?: Parameters<typeof writeLocal>[2]) {
+  const entry = { updatedAt: Date.now(), solution, images };
+  writeLocal(key, entry, storage);
+  return entry;
 }
 
 function civilDay(date: string) {
@@ -75,10 +97,20 @@ export function validateSavedAnswer(key: string, raw: unknown): SavedAnswer | nu
   const grade = parseGradeItemPayload({ correct, correctAlternativeId, solution });
   if (grade.status !== "ok" || correct !== (correctAlternativeId === input.value.alternativeId)) return null;
 
-  const rawImages = localObject(result.images);
+  const images = readResolutionImages(grade.value.solution, result.images);
+  if (!images) return null;
+
+  const subject = readSubject(answer.subject);
+  return { challengeId, date, itemId, difficulty: option.value, alternativeId: input.value.alternativeId,
+    elapsedMs: isElapsedMs(elapsedMs) ? elapsedMs : null, ...(subject ? { subject } : {}),
+    result: { ...grade.value, images } };
+}
+
+function readResolutionImages(solution: SavedGrade["solution"], raw: unknown) {
+  const rawImages = localObject(raw);
   if (!rawImages) return null;
   const images: Record<string, ResolutionImage | null> = {};
-  for (const block of grade.value.solution) {
+  for (const block of solution) {
     if (block.kind !== "image") continue;
     const image = localObject(rawImages[block.assetId]);
     const { width, height } = block.resource;
@@ -87,10 +119,7 @@ export function validateSavedAnswer(key: string, raw: unknown): SavedAnswer | nu
       ? { src: image.src, width, height } : null;
   }
 
-  const subject = readSubject(answer.subject);
-  return { challengeId, date, itemId, difficulty: option.value, alternativeId: input.value.alternativeId,
-    elapsedMs: isElapsedMs(elapsedMs) ? elapsedMs : null, ...(subject ? { subject } : {}),
-    result: { ...grade.value, images } };
+  return images;
 }
 
 export function decodeAnswer(key: string, raw: string | null) {

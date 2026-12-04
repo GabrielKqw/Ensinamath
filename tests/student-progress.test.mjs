@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { answerKey, decodeAnswer, persistAnswer, summarizeProgress } from "../src/features/daily-challenge/student-progress.ts";
+import { answerKey, cacheResolution, decodeAnswer, persistAnswer, readResolution, resolutionKey, summarizeProgress } from "../src/features/daily-challenge/student-progress.ts";
 import { isCurrentWorkDate, readLocal, rememberWorkDate, writeLocal } from "../src/features/daily-challenge/local-storage.ts";
 
 const id = (value) => `00000000-0000-0000-0000-${String(value).padStart(12, "0")}`;
@@ -10,6 +10,25 @@ const day = (date, challenge, size = 3) => difficulties.slice(0, size).map((diff
   alternativeId: "A", elapsedMs: null,
   result: { correct: index !== 1, correctAlternativeId: index === 1 ? "B" : "A", solution: [{ kind: "text", text: "Resolução" }], images: {} },
 }));
+
+test("reutiliza a apresentação por item e alternativa sem alterar a tentativa", () => {
+  const [answer, otherItem] = day("2026-12-02", 1);
+  answer.elapsedMs = 3200;
+  const values = new Map();
+  const storage = () => ({ getItem: (key) => values.get(key), setItem: (key, value) => values.set(key, value) });
+  const key = resolutionKey(answer, answer.alternativeId, answer.result.correctAlternativeId);
+  assert.equal(persistAnswer(answer, storage), true);
+  const attempt = values.get(answerKey(answer));
+  const formatted = { ...answer.result, solution: [{ kind: "math", latex: "x^2=4" }] };
+  const entry = cacheResolution(key, formatted, storage);
+  assert.deepEqual(readResolution(key, answer.result, storage), entry);
+  assert.equal(readResolution(resolutionKey(otherItem, "A", "A"), answer.result, storage), null);
+  assert.equal(readResolution(resolutionKey(answer, "B", "A"), answer.result, storage), null);
+  assert.equal(values.get(answerKey(answer)), attempt);
+  assert.equal(Object.hasOwn(entry, "correctAlternativeId"), false);
+  writeLocal(key, { ...entry, solution: [{ kind: "math", latex: null }] }, storage);
+  assert.equal(readResolution(key, answer.result, storage), null);
+});
 
 test("recupera apenas registros válidos e vinculados à chave do item e do dia", () => {
   const [answer] = day("2026-12-02", 1);

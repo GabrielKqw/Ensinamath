@@ -4,13 +4,15 @@ import { createContext, useContext, useLayoutEffect, useRef, useState, type Reac
 import { accountStorageKey, getAccountProgress, queueAccountAnswer } from "@/features/account/account-progress";
 import { confirmAnswer } from "../confirm-answer";
 import { updateQuestionResponse, type QuestionResponses } from "../question-selection";
-import { responsesFor, timerKey, type LocalChallenge } from "../student-progress";
+import { cacheResolution, resolutionKey, responsesFor, timerKey, type LocalChallenge } from "../student-progress";
 import { elapsedForGrade } from "./question-timer";
 import { getAnonymousProgress, saveAnswer, useStudentProgress } from "./use-student-progress";
 
 const QuestionSelectionContext = createContext<{
   responses: QuestionResponses;
   challenge: LocalChallenge;
+  owner: string | null;
+  generation: number;
   ready: boolean;
   choose: (questionId: string, alternativeId: string) => void;
   confirm: (questionId: string) => Promise<void>;
@@ -21,6 +23,8 @@ export function QuestionSelectionProvider({ challenge, children }: { challenge: 
   const latest = useRef(responses);
   const activeChallenge = useRef<LocalChallenge | null>(null);
   const progress = useStudentProgress();
+  const owner = progress.account.profile?.id ?? null;
+  const generation = progress.account.generation;
   const current = new Map(responses);
   for (const { itemId, alternativeId, result } of responsesFor(progress.solutions, challenge)) {
     current.set(itemId, { status: "graded", alternativeId, result });
@@ -52,8 +56,6 @@ export function QuestionSelectionProvider({ challenge, children }: { challenge: 
     const alternativeId = latest.current.get(questionId)?.alternativeId;
     if (!progress.ready || !item || !alternativeId || !item.alternativeIds.includes(alternativeId)) return;
     const { date, challengeId } = challenge;
-    const owner = progress.account.profile?.id ?? null;
-    const generation = progress.account.generation;
     const identity = { date, challengeId, itemId: questionId };
     const active = () => getAccountProgress().generation === generation && (activeChallenge.current?.items.some((current) => current.itemId === questionId &&
       current.difficulty === item.difficulty && item.alternativeIds.length === current.alternativeIds.length &&
@@ -76,7 +78,10 @@ export function QuestionSelectionProvider({ challenge, children }: { challenge: 
         const answer = { ...identity, difficulty: item.difficulty, subject: item.subject, alternativeId, elapsedMs, result: grade };
         if (owner) await queueAccountAnswer(owner, answer, result.receipt ?? null);
         else await saveAnswer(answer, item.alternativeIds, active);
-        if (active()) dispatch(questionId, { type: "clear" });
+        if (active()) {
+          cacheResolution(accountStorageKey(resolutionKey(identity, alternativeId, correctAlternativeId), owner), grade);
+          dispatch(questionId, { type: "clear" });
+        }
       } else {
         dispatch(questionId, { type: "failed", reason: result.ok ? "connection" : result.reason });
       }
@@ -86,7 +91,7 @@ export function QuestionSelectionProvider({ challenge, children }: { challenge: 
   }
 
   return (
-    <QuestionSelectionContext.Provider value={{ responses: current, challenge, ready: progress.ready, choose, confirm }}>
+    <QuestionSelectionContext.Provider value={{ responses: current, challenge, owner, generation, ready: progress.ready, choose, confirm }}>
       {children}
     </QuestionSelectionContext.Provider>
   );

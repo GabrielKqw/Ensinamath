@@ -2,15 +2,17 @@
 
 import { ArrowRight, Check, ChevronDown, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import dynamic from "next/dynamic";
 import { useRef, useState } from "react";
+import { ContentBlocks } from "@/components/content/content-blocks";
+import { accountStorageKey, getAccountProgress } from "@/features/account/account-progress";
 import { confirmAnswer } from "../confirm-answer";
 import { getAlternativeLabel } from "../question-selection";
-import type { SavedGrade } from "../student-progress";
+import { cacheResolution, readResolution, resolutionKey, type SavedGrade } from "../student-progress";
 import { useQuestionSelection } from "./question-selection-provider";
 import { getResolutionBlocks } from "./resolution-presentation";
 
-const Resolution = dynamic(() => import("@/components/content/content-blocks").then(({ ContentBlocks }) => ContentBlocks));
+const presentationMaxAge = 15 * 60 * 1000;
+const retryDelay = 30_000;
 
 const failureMessages = {
   validation: "Não foi possível validar a resposta. Confira a alternativa e tente novamente.",
@@ -25,7 +27,7 @@ export function QuestionConfirmation({
   questionId: string;
   alternativeIds: readonly string[];
 }) {
-  const { responses, confirm, ready: restored } = useQuestionSelection();
+  const { responses, confirm, challenge, owner, generation, ready: restored } = useQuestionSelection();
   const router = useRouter();
   const response = responses.get(questionId);
   const submitting = response?.status === "submitting";
@@ -34,29 +36,9 @@ export function QuestionConfirmation({
   const unavailable = response?.status === "failed" && response.reason === "unavailable";
   const ready = restored && response !== undefined &&
     !submitting && !graded && !unavailable && alternativeIds.includes(response.alternativeId);
-  const [updated, setUpdated] = useState<{ saved: SavedGrade; presentation: SavedGrade } | null>(null);
-  const pending = useRef<SavedGrade | null>(null);
-  const saved = graded ? response.result : null;
-  const presentation = updated && updated.saved === saved ? updated.presentation : saved;
-
-  async function refreshPresentation() {
-    if (response?.status !== "graded" || updated?.saved === response.result || pending.current === response.result) return;
-    const { alternativeId, result: saved } = response;
-    pending.current = saved;
-    try {
-      // Reuse the confirmation boundary without sending progress or rewriting the attempt.
-      const result = await confirmAnswer(questionId, alternativeId);
-      if (pending.current === saved && result.ok && result.itemId === questionId &&
-          result.alternativeId === alternativeId && result.correctAlternativeId === saved.correctAlternativeId &&
-          result.correct === saved.correct) {
-        setUpdated({ saved, presentation: result });
-      }
-    } catch {
-      // The authorized local snapshot remains usable offline.
-    } finally {
-      if (pending.current === saved) pending.current = null;
-    }
-  }
+  const cacheKey = graded ? accountStorageKey(
+    resolutionKey({ ...challenge, itemId: questionId }, response.alternativeId, response.result.correctAlternativeId), owner,
+  ) : null;
 
   let message = "";
   let messageColor = "text-muted-foreground";
@@ -85,23 +67,76 @@ export function QuestionConfirmation({
         {graded && (response.result.correct ? <Check className="size-4" aria-hidden="true" /> : <X className="size-4" aria-hidden="true" />)}
         {message}
       </p>
-      {presentation && (
-        <details key={questionId} className="group rounded-md border bg-surface px-4" onToggle={(event) => {
-          if (event.currentTarget.open) void refreshPresentation();
-        }}>
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 py-3 text-sm font-semibold text-primary [&::-webkit-details-marker]:hidden">
-            Ver resolução comentada
-            <ChevronDown className="size-4 shrink-0 group-open:rotate-180 motion-safe:transition-transform" aria-hidden="true" />
-          </summary>
-          <div className="space-y-4 border-t border-border py-4">
-            <h3 className="sr-only">Resolução comentada</h3>
-            <Resolution blocks={getResolutionBlocks(presentation.solution, correctLabel)} images={presentation.images} />
-            <p className="text-sm font-semibold">
-              Alternativa correta: {correctLabel}.
-            </p>
-          </div>
-        </details>
+      {graded && cacheKey && (
+        <CommentedResolution key={cacheKey} cacheKey={cacheKey} questionId={questionId}
+          alternativeId={response.alternativeId} saved={response.result} correctLabel={correctLabel} generation={generation} />
       )}
     </footer>
+  );
+}
+
+function CommentedResolution({ cacheKey, questionId, alternativeId, saved, correctLabel, generation }: {
+  cacheKey: string;
+  questionId: string;
+  alternativeId: string;
+  saved: SavedGrade;
+  correctLabel: string;
+  generation: number;
+}) {
+  const [updated, setUpdated] = useState(() => readResolution(cacheKey, saved));
+  const [failed, setFailed] = useState(false);
+  const pending = useRef(false);
+  const retryAfter = useRef(0);
+  const presentation = updated ?? (failed ? saved : null);
+
+  async function refreshPresentation() {
+    const now = Date.now();
+    if (pending.current || (updated && now - updated.updatedAt < presentationMaxAge)) return;
+    const cached = readResolution(cacheKey, saved);
+    if (cached && (!updated || cached.updatedAt > updated.updatedAt)) {
+      setUpdated(cached);
+      if (now - cached.updatedAt < presentationMaxAge) return;
+    }
+    if (now < retryAfter.current) return;
+
+    pending.current = true;
+    try {
+      // Keep presentation refreshes on the existing grading boundary, without progress metadata.
+      const result = await confirmAnswer(questionId, alternativeId);
+      if (getAccountProgress().generation !== generation) return;
+      if (result.ok && result.itemId === questionId && result.alternativeId === alternativeId &&
+          result.correctAlternativeId === saved.correctAlternativeId && result.correct === saved.correct) {
+        setUpdated(cacheResolution(cacheKey, result));
+        return;
+      }
+    } catch {
+      // The saved attempt remains available when the request fails.
+    } finally {
+      pending.current = false;
+    }
+    retryAfter.current = Date.now() + retryDelay;
+    setFailed(true);
+  }
+
+  return (
+    <details className="group rounded-md border bg-surface px-4" onToggle={(event) => {
+      if (event.currentTarget.open) void refreshPresentation();
+    }}>
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 py-3 text-sm font-semibold text-primary [&::-webkit-details-marker]:hidden">
+        Ver resolução comentada
+        <ChevronDown className="size-4 shrink-0 group-open:rotate-180 motion-safe:transition-transform" aria-hidden="true" />
+      </summary>
+      <div className="space-y-4 border-t border-border py-4">
+        <h3 className="sr-only">Resolução comentada</h3>
+        {presentation ? (
+          <>
+            <ContentBlocks blocks={getResolutionBlocks(presentation.solution, correctLabel)} images={presentation.images} />
+            <p className="text-sm font-semibold">Alternativa correta: {correctLabel}.</p>
+          </>
+        ) : (
+          <p role="status" className="text-sm text-muted-foreground">Carregando resolução…</p>
+        )}
+      </div>
+    </details>
   );
 }
