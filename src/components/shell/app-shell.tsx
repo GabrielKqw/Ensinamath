@@ -67,8 +67,9 @@ function Navigation() {
 
 function CurrentStreak() {
   const date = useOfficialStudyDate();
-  const { ready, answers } = useStudentProgress();
-  const days = useMemo(() => date && ready ? summarizeProgress(answers.values(), date).streak.current : 0, [answers, date, ready]);
+  const { ready, answers, account } = useStudentProgress();
+  const scope = account.profile ? "account" : "local";
+  const days = useMemo(() => date && ready ? summarizeProgress(answers.values(), date, scope).streak.current : 0, [answers, date, ready, scope]);
   if (!days) return null;
   return (
     <Link href="/estatisticas" prefetch={false} aria-label={`Sequência atual de ${days} ${days === 1 ? "dia" : "dias"}. Ver estatísticas`}

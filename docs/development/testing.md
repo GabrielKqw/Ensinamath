@@ -69,6 +69,7 @@ entre abas, dois desafios reais em datas distintas, ID curricular, estatísticas
 cronômetro, falha de gravação e persistência dos rascunhos. As capturas privadas
 cobrem desktop, mobile e Estatísticas em 320 px no tema escuro.
 
-O [ensaio de contas](accounts.md#ensaio-local) usa Supabase Auth e Mailpit
-descartáveis para exercitar cadastro, correção, sincronização entre abas,
-troca de conta e exclusão. O banco de desenvolvimento fica fora do ensaio.
+O [ensaio de contas](accounts.md#ensaio-local) usa Supabase Auth descartável
+com identidades Google sintéticas para exercitar PKCE, correção, sincronização
+entre abas, troca de conta e exclusão. O banco de desenvolvimento fica fora
+do ensaio.

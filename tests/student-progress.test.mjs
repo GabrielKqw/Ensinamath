@@ -56,6 +56,22 @@ test("deduplica respostas e dias, inclui participação parcial e calcula a taxa
   assert.equal(summarizeProgress([...complete, ...day("2026-11-30", 8)], "2026-11-30").completed, 1);
 });
 
+test("indicadores da conta usam correções sincronizadas e mantêm as importações no histórico", () => {
+  const date = "2026-12-02";
+  const [first, second, third] = day(date, 1);
+  const imported = { ...second, origin: "imported", elapsedMs: 1, result: { ...second.result, correct: true } };
+  const pending = { ...third, elapsedMs: 1 };
+  const verified = { ...first, origin: "server", elapsedMs: 3200 };
+  const history = summarizeProgress([imported, pending, verified, imported], date, "account");
+  assert.equal(history.total, 1);
+  assert.equal(history.correct, 1);
+  assert.equal(history.completed, 0);
+  assert.equal(history.perfectChallenges, 0);
+  assert.equal(history.streak.current, 0);
+  assert.deepEqual(history.time.total, { count: 1, totalMs: 3200 });
+  assert.deepEqual(history.byDate, [{ date, total: 1, correct: 1, completed: false, imported: 1 }]);
+});
+
 test("sequências cruzam meses e se encerram depois de uma lacuna oficial", () => {
   const answers = [...day("2026-11-30", 1), ...day("2026-12-01", 2), ...day("2026-12-04", 3)];
   assert.deepEqual(summarizeProgress(answers, "2026-12-02").streak, { current: 2, best: 2 });

@@ -6,7 +6,7 @@ import { localKeys, localObject, readLocal, removeLocal, writeLocal } from "../d
 import { answerKey, validateSavedAnswer, type SavedAnswer, type StudyAnswer } from "../daily-challenge/student-progress";
 import type { AccountAnswer } from "./progress-input";
 
-type Profile = { id: string; email: string; recovery: boolean };
+type Profile = { id: string; email: string; deletionVerified: boolean };
 type Snapshot = {
   status: "checking" | "disabled" | "anonymous" | "expired" | "synced" | "pending" | "unavailable";
   profile: Profile | null;
@@ -86,7 +86,8 @@ export function useAccountProgress() {
 }
 
 export function accountReady() {
-  return snapshot.status !== "checking";
+  return snapshot.status !== "checking" &&
+    (snapshot.status !== "unavailable" || !isUuid(readLocal(ownerKey)));
 }
 
 function clearScope(owner: string, keepPending = false) {

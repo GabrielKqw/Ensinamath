@@ -142,14 +142,14 @@ export function responsesFor(answers: ReadonlyMap<string, SavedAnswer>, challeng
   });
 }
 
-export function summarizeProgress(answers: Iterable<StudyAnswer>, officialDate: string) {
+export function summarizeProgress(answers: Iterable<StudyAnswer>, officialDate: string, scope: "local" | "account" = "local") {
   const byDifficulty = {
     easy: { total: 0, correct: 0 },
     medium: { total: 0, correct: 0 },
     hard: { total: 0, correct: 0 },
   };
   const seen = new Set<string>();
-  const dates = new Map<string, { date: string; total: number; correct: number; completed: boolean }>();
+  const dates = new Map<string, { date: string; total: number; correct: number; completed: boolean; imported?: number }>();
   const challenges = new Map<string, { date: string; results: Map<QuestionDifficulty, boolean> }>();
   const subjects = new Map<string, { key: string; label: string; date: string; total: number; correct: number }>();
   const time = {
@@ -161,22 +161,29 @@ export function summarizeProgress(answers: Iterable<StudyAnswer>, officialDate: 
     },
   };
   let correct = 0;
+  let total = 0;
   let withoutSubject = 0;
   for (const answer of answers) {
     if (answer.date > officialDate) continue;
+    if (scope === "account" && !answer.origin) continue;
     const key = answerKey(answer);
     if (seen.has(key)) continue;
     seen.add(key);
     const { date, difficulty, result, subject, elapsedMs } = answer;
+    const daily = dates.get(date) ?? { date, total: 0, correct: 0, completed: false };
+    dates.set(date, daily);
+    if (answer.origin === "imported") {
+      daily.imported = (daily.imported ?? 0) + 1;
+      continue;
+    }
     const hit = Number(result.correct);
+    total++;
     correct += hit;
     byDifficulty[difficulty].total++;
     byDifficulty[difficulty].correct += hit;
 
-    const daily = dates.get(date) ?? { date, total: 0, correct: 0, completed: false };
     daily.total++;
     daily.correct += hit;
-    dates.set(date, daily);
 
     const dayKey = date + ":" + answer.challengeId;
     const challenge = challenges.get(dayKey) ?? { date, results: new Map() };
@@ -236,8 +243,8 @@ export function summarizeProgress(answers: Iterable<StudyAnswer>, officialDate: 
     previous = day;
   }
 
-  return { completed: completed.length, perfectChallenges: perfectDates.size, total: seen.size, correct,
-    accuracy: seen.size ? correct / seen.size : null, byDifficulty, bySubject, withoutSubject, byDate,
+  return { completed: completed.length, perfectChallenges: perfectDates.size, total, correct,
+    accuracy: total ? correct / total : null, byDifficulty, bySubject, withoutSubject, byDate,
     time, streak: { current, best } };
 }
 

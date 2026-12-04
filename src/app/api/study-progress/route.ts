@@ -18,7 +18,7 @@ export async function GET() {
       const owner = account.owner();
       return privateJson(owner ? { status: "expired", owner } : { status: "anonymous" });
     }
-    const profile = { id: user.id, email: user.email ?? "", recovery: await account.recoveryAllowed() };
+    const profile = { id: user.id, email: user.email ?? "", deletionVerified: await account.deletionAllowed() };
     const answers: AccountAnswer[] = [];
     let cursor: string | undefined;
     for (;;) {

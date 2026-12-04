@@ -8,7 +8,6 @@ import { Client } from "pg";
 
 export const site = "http://127.0.0.1:3116";
 export const api = "http://127.0.0.1:55431";
-export const mailbox = "http://127.0.0.1:55434";
 const persistentCluster = "7713820720946737181";
 
 function token(secret, role) {
@@ -48,11 +47,7 @@ export async function createStack({ storage = false } = {}) {
     location /auth/v1/ { proxy_pass http://auth:9999/; }
     location /rest/v1/ { proxy_pass http://rest:3000/; }
     ${storage ? "location /storage/v1/ { proxy_pass http://storage:5000/; }" : ""}
-    location /templates/ { alias /templates/; }
   }`);
-  for (const [file, type, label] of [["confirmation", "email", "Confirmar e-mail"], ["recovery", "recovery", "Redefinir senha"]]) {
-    writeFileSync(join(dir, file + ".html"), `<a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=${type}">${label}</a>`);
-  }
   writeFileSync(join(dir, "compose.json"), JSON.stringify({
     name: project,
     services: {
@@ -68,11 +63,7 @@ export async function createStack({ storage = false } = {}) {
           GOTRUE_DB_DRIVER: "postgres", GOTRUE_DB_DATABASE_URL: dbUrl("supabase_auth_admin", password, "db:5432"),
           GOTRUE_SITE_URL: site, GOTRUE_JWT_SECRET: jwt, GOTRUE_JWT_EXP: 20, GOTRUE_JWT_ADMIN_ROLES: "service_role",
           GOTRUE_JWT_AUD: "authenticated", GOTRUE_JWT_DEFAULT_GROUP_NAME: "authenticated",
-          GOTRUE_EXTERNAL_EMAIL_ENABLED: "true", GOTRUE_MAILER_AUTOCONFIRM: "false", GOTRUE_PASSWORD_MIN_LENGTH: 8,
-          GOTRUE_SMTP_HOST: "mail", GOTRUE_SMTP_PORT: 1025, GOTRUE_SMTP_ADMIN_EMAIL: "conta@ensinamath.test",
-          GOTRUE_SMTP_MAX_FREQUENCY: "1s", GOTRUE_RATE_LIMIT_EMAIL_SENT: 120, GOTRUE_LOG_LEVEL: "error",
-          GOTRUE_MAILER_TEMPLATES_CONFIRMATION: "http://gateway:8000/templates/confirmation.html",
-          GOTRUE_MAILER_TEMPLATES_RECOVERY: "http://gateway:8000/templates/recovery.html",
+          GOTRUE_EXTERNAL_EMAIL_ENABLED: "false", GOTRUE_LOG_LEVEL: "error",
         },
       },
       rest: {
@@ -90,11 +81,9 @@ export async function createStack({ storage = false } = {}) {
           TENANT_ID: project, REGION: "local", ENABLE_IMAGE_TRANSFORMATION: "false",
         },
       } } : {}),
-      mail: { image: "axllent/mailpit:v1.27.8", ports: ["127.0.0.1:55434:8025"] },
       gateway: {
         image: "nginx:1.29-alpine", ports: ["127.0.0.1:55431:8000"],
-        volumes: ["./nginx.conf:/etc/nginx/conf.d/default.conf:ro",
-          "./confirmation.html:/templates/confirmation.html:ro", "./recovery.html:/templates/recovery.html:ro"],
+        volumes: ["./nginx.conf:/etc/nginx/conf.d/default.conf:ro"],
       },
     },
     volumes: { db: {} },
@@ -109,7 +98,7 @@ export async function createStack({ storage = false } = {}) {
   const close = async () => {
     await admin.end();
     compose("down", "--volumes");
-    for (const name of ["compose.json", "nginx.conf", "confirmation.html", "recovery.html"]) unlinkSync(join(dir, name));
+    for (const name of ["compose.json", "nginx.conf"]) unlinkSync(join(dir, name));
     rmdirSync(dir);
   };
   const sql = (file) => readFileSync(file, "utf8");
@@ -163,7 +152,7 @@ export async function createStack({ storage = false } = {}) {
     }
     for (const name of migrations.slice(authMigration)) await migrate(name);
     await admin.query("NOTIFY pgrst, 'reload schema'");
-    console.log("Auth e captura de e-mail ativos. Migrações curriculares e de progresso aplicadas no descartável.");
+    console.log("Auth ativo. Migrações curriculares e de progresso aplicadas no descartável.");
     return { admin, close, compose, publicKey, env: {
       DATABASE_RUNTIME: "local", DATABASE_AUTH_TEST: "1", DATABASE_READ_URL: dbUrl("ensinamath_read", reader),
       DATABASE_GRADING_URL: dbUrl("ensinamath_grading", grader), SUPABASE_AUTH_URL: api, ACCOUNTS_ENABLED: "1",

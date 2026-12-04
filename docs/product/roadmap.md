@@ -100,3 +100,12 @@ A [manutenção programada](../development/release.md#manutenção-após-a-publi
 
 - A taxonomia v1.1 e a retificação por item passaram pela validação em PostgreSQL 17 descartável. A reutilização de questões afetadas requer uma versão corrigida e aprovada da mesma raiz. [Operação do calendário](../development/calendar.md#gate-obrigatório-de-reutilização)
 - A publicação editorial permanece pendente de autorização explícita e escolha da data oficial de corte. A publicação visual, a habilitação de contas e a indexação seguem suas decisões próprias.
+
+## Sprint 09 — Contas de usuário e sincronização
+
+**Implementação concluída e validada localmente. Ativação pública pendente de autorização.**
+
+- A infraestrutura da Sprint 06 atende login e cadastro automático por Google OAuth com PKCE, saída, exclusão e sincronização entre dispositivos. O desafio e as estatísticas locais continuam disponíveis sem cadastro.
+- As importações consentidas aparecem no histórico por data. Os indicadores da conta usam correções sincronizadas pelo servidor. Uma falha ao restaurar uma sessão já vinculada preserva o isolamento do estudo anônimo.
+- O ensaio passou com Supabase Auth, PostgreSQL e PostgREST descartáveis. Usou identidades Google sintéticas para testar PKCE, retorno inválido, exclusão reconfirmada, RLS, concorrência, recuperação da fila e KaTeX. O fluxo de conta foi exercitado no Edge em desktop e mobile nos dois temas.
+- O [procedimento de ativação](../development/accounts.md#configuração-para-ativação-autorizada) descreve o Google Cloud, o Supabase, as variáveis da Vercel, o ensaio com credenciais reais e a reversão.

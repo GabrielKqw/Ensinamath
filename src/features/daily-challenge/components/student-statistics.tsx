@@ -77,7 +77,7 @@ function AccuracyRing({ accuracy, correct, total }: { accuracy: number; correct:
 export function StudentStatistics({ date }: { date: string }) {
   useDailyWorkRetention(date);
   const { answers, ready, writeFailed, account } = useStudentProgress();
-  const summary = summarizeProgress(answers.values(), date);
+  const summary = summarizeProgress(answers.values(), date, account.profile ? "account" : "local");
   const { accuracy, correct, total, time } = summary;
   const imports = [...answers.values()].filter(({ origin }) => origin === "imported").length;
   const metrics = [
@@ -106,7 +106,7 @@ export function StudentStatistics({ date }: { date: string }) {
         {account.status === "pending" ? "Sincronizando respostas…" : "Sincronização indisponível. O histórico pode estar incompleto."}
       </p>}
       {imports > 0 && <p className="mt-3 text-sm text-muted-foreground">
-        {imports === 1 ? "1 resposta importada" : imports + " respostas importadas"} do navegador com resultado informado no histórico local.
+        {imports === 1 ? "1 resposta importada" : imports + " respostas importadas"} do navegador. Os indicadores da conta usam correções sincronizadas pelo servidor.
       </p>}
       {writeFailed && <p className="mt-3 text-sm">Algumas respostas só estão disponíveis nesta aba.</p>}
 
@@ -141,8 +141,10 @@ export function StudentStatistics({ date }: { date: string }) {
 
           {total === 0 ? (
             <section aria-labelledby="empty-stats-title" className="border-b py-6">
-              <h2 id="empty-stats-title" className="text-xl font-semibold tracking-tight">Nenhuma resposta ainda</h2>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">Seu histórico começa com a primeira resposta corrigida.</p>
+              <h2 id="empty-stats-title" className="text-xl font-semibold tracking-tight">
+                {account.profile ? "Nenhuma correção sincronizada ainda" : "Nenhuma resposta ainda"}
+              </h2>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">Responda ao desafio para acompanhar seu desempenho.</p>
               <Link href="/" prefetch={false}
                 className="mt-4 inline-flex min-h-11 items-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary-hover motion-safe:transition-colors">
                 Ver desafio diário
@@ -234,6 +236,10 @@ export function StudentStatistics({ date }: { date: string }) {
                 </div>
               </div>
 
+            </>
+          )}
+
+          {summary.byDate.length > 0 && (
               <div className="mt-5 sm:mt-6">
                 <StatsSection id="participation-history" title="Histórico">
                   {scrollableHistory && <p id="history-scroll-hint" className="mb-2 text-sm text-muted-foreground">
@@ -253,12 +259,17 @@ export function StudentStatistics({ date }: { date: string }) {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border/75 border-t bg-surface/45">
-                        {summary.byDate.map(({ date: day, correct, total, completed }) => (
+                        {summary.byDate.map(({ date: day, correct, total, completed, imported }) => (
                           <tr key={day}>
                             <th scope="row" className="px-2.5 py-2.5 font-normal sm:px-6"><time dateTime={day}>{dateFormat.format(new Date(day))}</time></th>
-                            <td className="px-1.5 py-2.5 font-semibold sm:px-3"><RateDetails correct={correct} total={total} /></td>
+                            <td className="px-1.5 py-2.5 sm:px-3">
+                              {total > 0 && <div className="font-semibold"><RateDetails correct={correct} total={total} /></div>}
+                              {imported && <span className="text-xs text-muted-foreground">
+                                {imported} {imported === 1 ? "importada" : "importadas"}
+                              </span>}
+                            </td>
                             <td className={"px-2.5 py-2.5 text-right font-medium sm:px-6 " + (completed ? "text-success" : "text-muted-foreground")}>
-                              {completed ? "Concluído" : "Parcial"}
+                              {completed ? "Concluído" : total ? "Parcial" : "Importado"}
                             </td>
                           </tr>
                         ))}
@@ -267,7 +278,6 @@ export function StudentStatistics({ date }: { date: string }) {
                   </div>
                 </StatsSection>
               </div>
-            </>
           )}
         </>
       )}

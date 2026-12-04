@@ -49,7 +49,9 @@ export function DailyProgress({ summary = false }: { summary?: boolean }) {
       {writeFailed && <p className="mt-2">O navegador não conseguiu salvar uma resposta. Ela fica disponível nesta aba enquanto a página estiver aberta.</p>}
       {(account.status === "pending" || account.status === "unavailable") && (
         <p className="mt-1 text-muted-foreground" role="status">{account.status === "pending"
-          ? "Sincronizando respostas…" : "Sincronização indisponível. Você pode continuar estudando."}</p>
+          ? "Sincronizando respostas…" : ready
+            ? "Sincronização indisponível. Você pode continuar estudando."
+            : "Não foi possível verificar sua sessão. Tente novamente após reconectar."}</p>
       )}
     </section>
   );

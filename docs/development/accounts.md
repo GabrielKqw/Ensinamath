@@ -1,82 +1,129 @@
-# Contas opcionais e sincronização
+# Contas opcionais com Google
 
-O desafio, as resoluções, as estatísticas locais, o cronômetro e a lousa
-funcionam sem cadastro. A página **Conta** oferece cadastro por e-mail,
-confirmação, login, recuperação de senha, importação do histórico e exclusão.
-A disponibilização pública ainda depende de decisão de produto.
+Em **Conta**, **Continuar com Google** entra na conta ou cria o cadastro
+automaticamente no primeiro acesso. O Google fornece apenas os escopos de
+identidade `openid`, `email` e `profile`. O desafio, as resoluções, a lousa
+e as estatísticas locais continuam disponíveis para visitantes.
 
 ## Ensaio local
 
-Use Docker Desktop no contexto `desktop-linux`, faça o build e execute
-`node scripts/account-integration/run.mjs`. O ensaio cria e remove uma
-instância Supabase descartável com as imagens indicadas no
-[provisionamento do teste](../../scripts/account-integration/stack.mjs).
-Baixe essas imagens públicas previamente. Configure `PLAYWRIGHT_MODULE`
-com o caminho absoluto do Playwright disponível no seu ambiente e
-`PLAYWRIGHT_BROWSER` com o executável do navegador, se necessário.
+Com Docker Desktop no contexto `desktop-linux`, execute `npm run build` e
+`node scripts/account-integration/run.mjs`. Use as imagens do
+[provisionamento descartável](../../scripts/account-integration/stack.mjs).
+Defina `PLAYWRIGHT_MODULE` e `PLAYWRIGHT_BROWSER` com caminhos absolutos caso
+o Playwright e o navegador estejam fora do projeto.
 
-O ensaio usa `127.0.0.1:3116` para o Next.js, `55431` para Auth e REST,
-`55432` para PostgreSQL e `55434` para a caixa de e-mail Mailpit.
-Confirmação e recuperação entregam mensagens apenas ao Mailpit.
-O cluster de teste recebe a sequência completa de migrações e questões sintéticas.
-Os volumes existentes e a instância de desenvolvimento em `54322`
-permanecem fora desse fluxo.
+O Next.js usa `127.0.0.1:3116`, o Supabase Auth e a Data API usam `55431` e
+o PostgreSQL de teste usa `55432`. O ensaio intercepta a ida ao Google e cria
+um código e identidades sintéticas no Auth descartável. O Supabase verifica
+o PKCE real e emite a sessão. O navegador testa cancelamento, código inválido,
+reuso do callback, isolamento, sincronização e exclusão. O teste automatizado
+funciona sem credenciais do Google, e a pilha remove seu próprio volume ao
+terminar.
 
-## Configuração
+Com credenciais reais em um projeto Supabase separado de produção, teste o
+seletor de contas, a tela de consentimento, o primeiro cadastro, o retorno
+do Google, a reentrada mantendo o mesmo histórico e a reconfirmação para
+exclusão. Para testar com o Next.js local, adicione
+`http://127.0.0.1:3116/auth/callback` à lista de redirecionamentos do
+Supabase de teste e use `ACCOUNT_SITE_URL=http://127.0.0.1:3116`. O callback
+registrado no Google continua sendo o do projeto Supabase de teste.
 
-Para habilitar as contas, defina `ACCOUNTS_ENABLED=1` no servidor e preencha
-as variáveis do [modelo de ambiente](../../.env.example). O padrão é fechado.
+## Configuração para ativação autorizada
 
-| Variável | Uso |
+### 1. Google Cloud
+
+1. No [Google Auth Platform](https://console.cloud.google.com/auth/overview),
+   selecione um projeto e preencha **Branding** com o nome RoadMath, e-mails
+   de suporte e contato, página inicial e aviso de privacidade. Adicione
+   o domínio autorizado da implantação e comprove a propriedade se o
+   console exigir.
+2. Em **Audience**, use **External** para contas Google fora de uma organização.
+   Durante o ensaio, mantenha **Testing** e cadastre os usuários de teste
+   quando solicitado pelo console. Publique a audiência somente quando a
+   abertura pública estiver autorizada.
+3. Em **Data Access**, configure apenas `openid`,
+   `https://www.googleapis.com/auth/userinfo.email` e
+   `https://www.googleapis.com/auth/userinfo.profile`. Os dois últimos são
+   os equivalentes de `email` e `profile` exibidos no console.
+4. Em **Clients → Create client**, selecione **Web application**. Em
+   **Authorized JavaScript origins**, informe a origem autorizada, por exemplo
+   `https://roadmath.vercel.app`. Em **Authorized redirect URIs**, copie
+   exatamente o **Callback URL** mostrado pelo provedor Google no Supabase,
+   normalmente `https://<project-ref>.supabase.co/auth/v1/callback`.
+   Guarde o **Client ID** e o **Client secret** para o próximo passo.
+
+[Configurar o Google com Supabase](https://supabase.com/docs/guides/auth/social-sign-in/auth-google) ·
+[Escopos de identidade do Google](https://developers.google.com/identity/openid-connect/openid-connect#scope-param) ·
+[Audiência e publicação](https://support.google.com/cloud/answer/15549945)
+
+### 2. Supabase
+
+1. Em **Authentication → Sign In / Providers → Google**, habilite Google
+   e preencha **Client ID** e **Client Secret**. Mantenha a criação de novos
+   usuários permitida para o primeiro login. Desabilite o provedor de e-mail,
+   telefone, login anônimo do Supabase e os demais provedores. O modo
+   visitante do RoadMath usa o armazenamento do navegador.
+2. Em **Authentication → URL Configuration**, use
+   `https://roadmath.vercel.app` como **Site URL** e adicione
+   `https://roadmath.vercel.app/auth/callback` a **Redirect URLs**.
+   Cadastre o endereço exato de cada ambiente autorizado, sem curingas.
+   O callback `/auth/v1/callback` recebe o Google no Supabase. O callback
+   `/auth/callback` recebe o código PKCE no RoadMath.
+3. Confirme que `public.study_answers` e `auth.users` estão no mesmo projeto
+   e que o RLS libera apenas a leitura do titular. A tabela usa a migração
+   existente `20261203120000_study_answers`. Mantenha os schemas editoriais
+   fora da Data API e siga o [guia de banco](release.md#preparar-o-banco).
+
+[Redirecionamentos do Supabase](https://supabase.com/docs/guides/auth/redirect-urls) ·
+[PKCE](https://supabase.com/docs/guides/auth/sessions/pkce-flow)
+
+### 3. Vercel
+
+Em **Project → Settings → Environment Variables**, configure as variáveis
+de servidor com escopo **Production**. Use ambientes e chaves independentes
+para prévias. Veja o [modelo de ambiente](../../.env.example).
+
+| Variável | Valor |
 |---|---|
-| `ACCOUNT_SITE_URL` | Origem fixa do aplicativo. Use `https://roadmath.vercel.app` em produção e HTTPS fora do loopback. |
-| `SUPABASE_AUTH_URL` | Origem da API Supabase que atende Auth e PostgREST. |
-| `SUPABASE_AUTH_KEY` | Chave publicável da instância ou chave legada `anon`. |
-| `SUPABASE_AUTH_ADMIN_KEY` | Chave administrativa usada exclusivamente para excluir uma conta reautenticada. |
-| `ACCOUNT_PROGRESS_SECRET` | 32 bytes aleatórios em hexadecimal para assinar os comprovantes de correção. Preserve o valor enquanto houver respostas pendentes. |
+| `ACCOUNTS_ENABLED` | `0` até a autorização. Use `1` no deploy aprovado. |
+| `ACCOUNT_SITE_URL` | `https://roadmath.vercel.app`, sem barra final. |
+| `SUPABASE_AUTH_URL` | Origem da API Supabase, por exemplo `https://<project-ref>.supabase.co`, sem barra final. |
+| `SUPABASE_AUTH_KEY` | Chave publicável do projeto ou chave legada `anon`. |
+| `SUPABASE_AUTH_ADMIN_KEY` | Chave secreta ou legada `service_role`, usada na exclusão de uma conta reconfirmada. |
+| `ACCOUNT_PROGRESS_SECRET` | 32 bytes aleatórios em hexadecimal. Assina comprovantes de correção e confirmações de exclusão, com contextos distintos. |
 
-Use as credenciais de leitura e correção do mesmo banco que contém
-`auth.users`. A migração `20261203120000_study_answers` exige o administrador
-do banco integrado ao Auth, pois cria a tabela e a referência a `auth.users`.
-As três migrações da revisão editorial v1.1 vêm em seguida e são aplicadas por
-`ensinamath_migrator`.
-O Auth precisa exigir a confirmação de e-mail. Configure o endereço do site
-e os modelos para apontarem a
-`{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email`
-no cadastro e `type=recovery` na recuperação. O callback valida o token
-com o Auth e usa destinos fixos no aplicativo. Em um proxy de entrada,
-omita a query string do callback dos logs de acesso.
+Mantenha os segredos fora de `NEXT_PUBLIC_`. As credenciais do Google ficam
+no Supabase. Preserve o segredo de progresso enquanto houver correções
+pendentes e use o mesmo projeto Supabase nas conexões de Auth, leitura e
+correção.
 
-## Como o progresso é sincronizado
+Após autorização e revisão do [aviso de privacidade](privacy.md), faça um
+deploy novo e repita o roteiro com credenciais reais. Evite registrar
+os parâmetros do callback. Para reverter, volte a `ACCOUNTS_ENABLED=0` em
+um novo deploy. Para fechar também o acesso direto, siga o
+[procedimento de reversão](release.md#configurar-ou-reverter-contas).
 
-- As rotas do Next.js usam o cliente oficial `@supabase/ssr` para ler e
-  renovar cookies HttpOnly. Nessas rotas é possível gravar cookies durante
-  as requisições. Operações privadas verificam a identidade com
-  `getUser()` e respondem com `Cache-Control: private, no-store`.
-- O corretor devolve um comprovante assinado para a fila local. A escrita
-  da conta valida o comprovante e atribui o proprietário à identidade da
-  sessão verificada. A fila reenvia ao voltar a conexão. Duas confirmações
-  para a mesma conta e item conservam a primeira inserção aceita no banco.
-- A importação exige confirmação e valida o desafio, a data oficial e a
-  alternativa de cada registro. O catálogo fornece dificuldade e assunto.
-  A tabela identifica o resultado autorrelatado como `imported`. A
-  importação conserva registros existentes e pode ser repetida.
-- O histórico guarda a alternativa, o resultado, a identidade do item e
-  o tempo voluntário disponível. Sequências e estatísticas são derivadas.
-  A retomada da resolução usa apenas o corretor do dia para itens já
-  registrados na conta. Gabaritos e resoluções passadas ou futuras ficam
-  fora da API de progresso.
-- A política RLS libera apenas a leitura dos próprios registros. Rotas
-  privadas não aceitam um proprietário arbitrário. O papel de correção
-  pode inserir somente pela função restrita da migração.
-- Lousa, rascunhos e cronômetro em andamento ficam no dispositivo. O
-  progresso anônimo continua independente. Ao sair ou trocar de conta,
-  o navegador tenta sincronizar a fila, incluindo respostas de outras abas.
-  Se houver pendências ou a fila de outra aba não puder ser conferida, é
-  possível cancelar ou confirmar o descarte.
-  A saída limpa os dados privados locais e invalida as respostas em trânsito.
-  Se a sessão expirar, a fila fica oculta e pode ser retomada ao entrar
-  novamente na mesma conta.
-- A exclusão exige confirmação e senha atual. Ela descarta a fila e remove
-  o histórico em cascata. Tokens residuais ficam sem acesso aos registros
-  da conta excluída.
+[Variáveis de ambiente da Vercel](https://vercel.com/docs/environment-variables)
+
+## Sessão, sincronização e exclusão
+
+- O servidor usa `@supabase/ssr` para iniciar PKCE e trocar o código por uma
+  sessão Supabase em cookies `HttpOnly`, `SameSite=Lax` e `Secure` em HTTPS.
+  O callback redireciona sempre para **Conta** na origem configurada. O
+  RoadMath guarda os tokens da própria sessão Supabase e descarta os tokens
+  de acesso do Google.
+- O progresso remoto usa `getUser()`, RLS de leitura por titular e escrita
+  restrita ao servidor. A fila local reenvia comprovantes de correção após
+  reconexão. O primeiro registro aceito por conta e item é preservado.
+- A importação exige confirmação e valida o desafio, a data publicada e a
+  alternativa. O histórico mostra as importações por data. Os indicadores
+  da conta usam as correções sincronizadas pelo servidor. Lousa, rascunhos
+  e cronômetro em andamento permanecem no dispositivo.
+- Na saída, o navegador tenta sincronizar a fila de todas as abas. Se
+  houver pendências, o usuário pode cancelar ou confirmar o descarte.
+  Após expiração da sessão, a mesma conta pode recuperar sua fila.
+- A exclusão exige voltar pelo Google com a mesma conta e depois confirmar
+  a ação no RoadMath. A confirmação vale cinco minutos e é vinculada à
+  nova sessão. A remoção exclui a conta do RoadMath e seu progresso
+  sincronizado em cascata.

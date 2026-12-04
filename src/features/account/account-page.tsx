@@ -1,57 +1,45 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useEffect, useState, type FormEvent } from "react";
 import { useAnonymousProgress } from "@/features/daily-challenge/components/use-student-progress";
 import { accountRequest, announceAccountChange, getAccountProgress, leaveAccount, refreshAccountProgress, useAccountProgress } from "./account-progress";
 import { importLimit, parseElapsed } from "./progress-input";
 
-type Mode = "login" | "register" | "recover";
-
-const views = {
-  login: { title: "Entrar", button: "Entrar" },
-  register: { title: "Criar conta", button: "Criar conta" },
-  recover: { title: "Recuperar senha", button: "Enviar link de recuperação" },
-};
 const messages: Record<string, string> = {
-  email_requested: "Se o endereço puder receber essa solicitação, enviaremos um link por e-mail.",
-  credentials: "Não foi possível entrar com essas credenciais. Confira os dados e a confirmação do e-mail.",
   unavailable: "O serviço está indisponível. Tente novamente em instantes.",
   invalid: "Confira os dados informados e tente novamente.",
   session: "Sua sessão mudou ou expirou. Entre novamente para continuar.",
-  password: "Escolha uma senha diferente com pelo menos 8 caracteres.",
-  password_changed: "Senha atualizada.",
   deleted: "Sua conta e o histórico sincronizado foram excluídos.",
   signed_out: "Você saiu da conta.",
-  leave_first: "Encerre a sessão anterior nesta página antes de entrar em outra conta.",
-  "link-outra-conta": "Encerre a sessão anterior nesta página e solicite um novo link.",
-  confirmado: "E-mail confirmado.",
-  "link-invalido": "O link expirou ou já foi utilizado. Solicite um novo acesso.",
-  "link-indisponivel": "Não foi possível abrir o link agora. Tente novamente.",
+  verify_delete: "A confirmação expirou. Confirme sua identidade com Google novamente.",
+  "oauth-outra-conta": "Escolha a mesma conta do Google ou saia antes de trocar de conta.",
+  "oauth-cancelado": "A autorização no Google foi cancelada. Você pode tentar novamente.",
+  "oauth-invalido": "A autorização expirou ou já foi usada. Inicie o acesso de novo nesta página.",
+  "oauth-indisponivel": "Não foi possível concluir a autorização com Google. Tente novamente.",
+  "exclusao-verificada": "Identidade confirmada. Você pode excluir sua conta agora.",
   imported: "Histórico do navegador importado.",
   references: "O histórico contém respostas que não correspondem a desafios publicados. As respostas já importadas foram preservadas.",
 };
 
-const fieldClass = "mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 text-base focus-visible:outline-2 focus-visible:outline-primary";
 const primary = "min-h-11 w-fit rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground enabled:hover:bg-primary-hover disabled:cursor-default disabled:opacity-50 motion-safe:transition-colors";
 const linkButton = "inline-flex min-h-11 items-center text-sm font-medium text-primary underline underline-offset-4 hover:text-primary-hover";
 
 export function AccountPage({ notice }: { notice?: string }) {
   const account = useAccountProgress();
   const anonymous = useAnonymousProgress();
-  const [mode, setMode] = useState<Mode>("login");
-  const [message, setMessage] = useState(notice ? messages[notice] ?? "" : "");
+  const [message, setMessage] = useState(notice && Object.hasOwn(messages, notice) ? messages[notice] : "");
   const [busy, setBusy] = useState(false);
   const [confirmExit, setConfirmExit] = useState<string | null>(null);
   const [importGeneration, setImportGeneration] = useState<number | null>(null);
   const importConfirmed = importGeneration === account.generation;
   const profile = account.profile;
   const departingOwner = profile?.id ?? account.expiredOwner;
-  const current = views[mode];
 
   useEffect(() => {
-    if (notice === "confirmado" || notice === "redefinir") {
-      announceAccountChange();
+    if (notice) {
+      if (notice === "conectado" || notice === "exclusao-verificada") announceAccountChange();
       window.history.replaceState(null, "", "/conta");
     }
   }, [notice]);
@@ -65,7 +53,6 @@ export function AccountPage({ notice }: { notice?: string }) {
       setConfirmExit(status === "pending" ? departingOwner : null);
       setMessage(messages[status] ?? "");
       if (status === "session") void refreshAccountProgress();
-      if (status === "signed_out") setMode("login");
     } catch {
       setMessage(messages.unavailable);
     } finally {
@@ -73,25 +60,24 @@ export function AccountPage({ notice }: { notice?: string }) {
     }
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>, action: Mode | "reset" | "delete") {
-    event.preventDefault();
+  async function submit(action: "google" | "verify_delete" | "delete", confirmed = false) {
     if (busy) return;
-    const form = event.currentTarget;
-    const data = new FormData(form);
     const generation = account.generation;
     setBusy(true);
     setMessage("");
     try {
       const response = await accountRequest("/api/account", {
-        action, email: data.get("email"), password: data.get("password"),
-        expected: departingOwner, confirmed: data.get("confirm") === "on",
+        action, expected: departingOwner, confirmed,
       });
-      const { status } = await response.json();
+      const { status, url } = await response.json();
       if (getAccountProgress().generation !== generation) return;
+      if (response.ok && status === "redirect" && typeof url === "string") {
+        window.location.assign(url);
+        return;
+      }
       setMessage(messages[status] ?? "");
-      if (response.ok) form.reset();
-      if (status === "signed_in" || status === "deleted") announceAccountChange(status === "deleted" ? profile?.id : undefined);
-      else if (status === "password_changed" || status === "session") void refreshAccountProgress();
+      if (status === "deleted") announceAccountChange(profile?.id);
+      else if (status === "session" || status === "verify_delete") void refreshAccountProgress();
     } catch {
       if (getAccountProgress().generation === generation) setMessage(messages.unavailable);
     } finally {
@@ -151,11 +137,10 @@ export function AccountPage({ notice }: { notice?: string }) {
   return (
     <div data-study-page="">
       <h1 className="text-[2rem] leading-tight font-semibold tracking-tight sm:text-[2.75rem]">
-        {profile?.recovery ? "Redefinir senha" : profile ? "Sua conta" : account.status === "disabled" || account.status === "checking" ? "Conta" : current.title}
+        {profile ? "Sua conta" : account.status === "disabled" || account.status === "checking" ? "Conta" : "Entrar"}
       </h1>
       <p className="mt-3 leading-7 text-muted-foreground [overflow-wrap:anywhere]">
-        {profile?.recovery ? "Escolha uma nova senha para voltar a acessar sua conta."
-          : profile ? profile.email : account.status === "disabled" || account.status === "checking" ? null
+        {profile ? profile.email : account.status === "disabled" || account.status === "checking" ? null
             : "Sincronize seu progresso entre dispositivos. Você também pode estudar sem conta."}
       </p>
       <div className="mt-6 max-w-lg border-t">
@@ -166,12 +151,7 @@ export function AccountPage({ notice }: { notice?: string }) {
         </p>}
         {account.status === "checking" ? <p className="mt-5 text-sm" role="status">Verificando sessão…</p>
           : account.status === "disabled" ? <p className="mt-5 text-sm">Contas indisponíveis neste ambiente.</p>
-          : profile?.recovery ? (
-            <form className="mt-6 grid gap-4" onSubmit={(event) => void submit(event, "reset")}>
-              <Password label="Nova senha" fresh />
-              <button className={primary} disabled={busy}>Salvar nova senha</button>
-            </form>
-          ) : profile ? (
+          : profile ? (
             <>
               <p className="mt-5 text-sm text-muted-foreground" role="status">
                 {account.status === "synced" ? "Progresso sincronizado." : account.status === "pending"
@@ -185,7 +165,7 @@ export function AccountPage({ notice }: { notice?: string }) {
                   <h2 id="import-title" className="text-lg font-semibold">Importar histórico deste navegador</h2>
                   <p className="mt-2 text-sm leading-6 text-muted-foreground">
                     Você tem {anonymous.answers.size} {anonymous.answers.size === 1 ? "resposta" : "respostas"} de estudos sem conta.
-                    A importação preserva o histórico já salvo na conta e identifica esses resultados como importados.
+                    Respostas importadas aparecem no histórico. Os indicadores da conta usam correções sincronizadas pelo servidor.
                   </p>
                   <form className="mt-4 grid gap-3" onSubmit={(event) => void importHistory(event)}>
                     <label className="flex min-h-11 items-center gap-2 text-sm">
@@ -198,39 +178,35 @@ export function AccountPage({ notice }: { notice?: string }) {
                 </section>
               )}
               {exitControls}
-              <details className="mt-5 border-t border-border pt-3">
+              <details className="mt-5 border-t border-border pt-3" open={profile.deletionVerified || undefined}>
                 <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium">Excluir conta</summary>
                 <p className="mb-4 text-sm leading-6 text-muted-foreground">A exclusão é permanente e remove o histórico sincronizado e as respostas pendentes desta conta.</p>
-                <form className="grid gap-4" onSubmit={(event) => void submit(event, "delete")}>
-                  <Password label="Senha atual" />
-                  <label className="flex min-h-11 items-center gap-2 text-sm">
-                    <input name="confirm" type="checkbox" required />
-                    Confirmo a exclusão da minha conta.
-                  </label>
-                  <button className="min-h-11 w-fit rounded-md border border-border px-4 py-2 text-sm font-medium hover:bg-accent disabled:opacity-50"
-                    disabled={busy}>Excluir minha conta</button>
-                </form>
+                {profile.deletionVerified ? (
+                  <form className="grid gap-4" onSubmit={(event) => {
+                    event.preventDefault();
+                    void submit("delete", new FormData(event.currentTarget).get("confirm") === "on");
+                  }}>
+                    <label className="flex min-h-11 items-center gap-2 text-sm">
+                      <input name="confirm" type="checkbox" required />
+                      Confirmo a exclusão da minha conta.
+                    </label>
+                    <button className="min-h-11 w-fit rounded-md border border-border px-4 py-2 text-sm font-medium hover:bg-accent disabled:opacity-50"
+                      disabled={busy}>Excluir minha conta</button>
+                  </form>
+                ) : (
+                  <button type="button" className={linkButton} disabled={busy} onClick={() => void submit("verify_delete")}>
+                    Confirmar identidade com Google
+                  </button>
+                )}
               </details>
             </>
           ) : (
             <>
-              <form key={mode} className="mt-6 grid gap-4" onSubmit={(event) => void submit(event, mode)}>
-                <label className="block text-sm font-medium">
-                  E-mail
-                  <input className={fieldClass} type="email" name="email" autoComplete="email" required maxLength={254} />
-                </label>
-                {mode !== "recover" && <Password label="Senha" fresh={mode === "register"} />}
-                <button className={primary} disabled={busy}>{current.button}</button>
-              </form>
-              <div className="mt-4 flex flex-wrap gap-x-5">
-                {(["login", "register", "recover"] as const).filter((target) => target !== mode &&
-                  (target !== "register" || account.status !== "expired")).map((target) => (
-                  <button key={target} type="button" className={linkButton} disabled={busy}
-                    onClick={() => { setMode(target); setMessage(""); }}>
-                    {target === "recover" ? "Esqueci a senha" : views[target].title}
-                  </button>
-                ))}
-              </div>
+              <button type="button" disabled={busy} onClick={() => void submit("google")}
+                className="mt-6 inline-flex min-h-11 items-center justify-center gap-[10px] rounded-md border border-[#747775] bg-white px-3 text-sm font-medium text-[#1f1f1f] [font-family:Roboto,Arial,sans-serif] enabled:hover:bg-[#f2f2f2] disabled:opacity-60 dark:border-[#8e918f] dark:bg-[#131314] dark:text-[#e3e3e3] dark:enabled:hover:bg-[#252526]">
+                <Image src="/google-g.png" width={18} height={18} alt="" unoptimized />
+                Continuar com Google
+              </button>
               {exitControls}
             </>
           )}
@@ -238,16 +214,5 @@ export function AccountPage({ notice }: { notice?: string }) {
         <Link href="/" prefetch={false} className={linkButton + " mt-5"}>Voltar ao desafio</Link>
       </div>
     </div>
-  );
-}
-
-function Password({ label, fresh = false }: { label: string; fresh?: boolean }) {
-  return (
-    <label className="block text-sm font-medium">
-      {label}
-      <input className={fieldClass} type="password" name="password" autoComplete={fresh ? "new-password" : "current-password"}
-        required minLength={fresh ? 8 : 1} maxLength={72} />
-      {fresh && <span className="mt-1 block text-sm font-normal text-muted-foreground">Use pelo menos 8 caracteres.</span>}
-    </label>
   );
 }
