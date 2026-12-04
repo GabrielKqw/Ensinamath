@@ -320,6 +320,13 @@ export async function testDailyChallenge({ base, date, figure, publish, withdraw
       const rivalFinished = rival.waitForResponse((response) => isAction(response.request()));
       await confirm(rival).click();
       await rivalGraded.promise;
+      const mediumTimer = secondTab.getByRole("group", { name: "Cronômetro da questão" });
+      await visibility("visible", secondTab);
+      await mediumTimer.getByRole("button", { name: "Iniciar cronômetro" }).click();
+      await advanceTimer(10_000, secondTab);
+      await mediumTimer.getByText("Tempo 0:10").waitFor();
+      await mediumTimer.getByRole("button", { name: "Pausar cronômetro" }).click();
+      await advanceTimer(5_000, secondTab);
       await Promise.all([choose(firstTab, items[0], true), choose(secondTab, items[1], false)]);
       const allowTimedGrade = Promise.withResolvers();
       const holdGrade = async (route) => {
@@ -343,6 +350,7 @@ export async function testDailyChallenge({ base, date, figure, publish, withdraw
       await (await rivalFinished).finished();
       await status(rival).getByText("Você errou.", { exact: true }).waitFor();
       await rival.close();
+      await mediumTimer.getByText("Tempo 0:10").waitFor();
       await advanceTimer(5_000);
       await timer.getByText("Tempo 0:06").waitFor();
       assert.equal(await timer.getByRole("button").count(), 0);
@@ -367,20 +375,28 @@ export async function testDailyChallenge({ base, date, figure, publish, withdraw
       for (const record of shape) assert.deepEqual(record, [1,
         ["alternativeId", "challengeId", "date", "difficulty", "elapsedMs", "itemId", "result", "subject"],
         ["id", "label"], ["correct", "correctAlternativeId", "images", "solution"]]);
-      const classifications = await reopened.evaluate(() => Object.keys(localStorage).filter((key) =>
+      const persisted = await reopened.evaluate(() => Object.keys(localStorage).filter((key) =>
         key.startsWith("ensinamath:answer:")).map((key) => {
         const { value } = JSON.parse(localStorage.getItem(key));
-        return [value.itemId, value.subject];
+        return [value.itemId, { subject: value.subject, elapsedMs: value.elapsedMs, correct: value.result.correct }];
       }));
-      const savedSubjects = new Map(classifications);
-      for (const { itemId, subject, subjectId } of items) assert.deepEqual(savedSubjects.get(itemId), { id: subjectId, label: subject });
+      const savedAnswers = new Map(persisted);
+      for (const [index, { itemId, subject, subjectId }] of items.entries()) {
+        assert.deepEqual(savedAnswers.get(itemId), {
+          subject: { id: subjectId, label: subject }, elapsedMs: [6000, 10000, null][index], correct: index !== 1,
+        });
+      }
       await openStats(reopened, 1440);
       assert.equal(await metric(reopened, "Taxa de acertos").textContent(), "66,7%");
       const time = section(reopened, "Tempo de resolução");
-      assert.equal(await metric(time, "Total registrado").textContent(), "6 s");
-      assert.equal(await metric(time, "Média geral").textContent(), "6 s · 1 medição");
-      assert.equal(await metric(time, "Fácil").textContent(), "6 s · 1 medição");
-      assert.equal(await metric(time, "Média").textContent(), "Sem medições");
+      assert.equal(await metric(time, "Média geral").textContent(), "8 s");
+      assert.equal(await metric(time, "Questões cronometradas").textContent(), "2");
+      assert.equal(await metric(time, "Total registrado").textContent(), "16 s");
+      assert.equal(await metric(time, "Fácil").textContent(), "6 s");
+      assert.equal(await metric(time, "Média").textContent(), "10 s");
+      assert.equal(await metric(time, "Difícil").textContent(), "Sem medições");
+      assert.deepEqual(await time.locator("progress").evaluateAll((bars) =>
+        bars.map((bar) => [bar.value, bar.max])), [[6000, 10000], [10000, 10000]]);
       await reopened.screenshot({ path: join(evidence, "1440-timed-statistics.png"), fullPage: true });
     } catch (error) {
       await firstTab.screenshot({ path: join(evidence, "timer-failure.png"), fullPage: true }).catch(() => {});

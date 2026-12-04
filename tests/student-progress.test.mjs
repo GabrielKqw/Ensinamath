@@ -110,7 +110,9 @@ test("calcula tempo por dificuldade apenas sobre medições voluntárias válida
   const [nextEasy, nextMedium, hard] = day("2026-12-02", 2);
   const summary = summarizeProgress([
     { ...easy, elapsedMs: 10_000 }, medium,
-    { ...nextEasy, elapsedMs: 30_000 }, { ...nextMedium, elapsedMs: 0 }, { ...hard, elapsedMs: Infinity },
+    { ...nextEasy, elapsedMs: 30_000, result: { ...nextEasy.result, correct: false, correctAlternativeId: "B" } },
+    { ...nextEasy, elapsedMs: 100_000 },
+    { ...nextMedium, elapsedMs: 0 }, { ...hard, elapsedMs: Infinity },
   ], "2026-12-02");
   assert.deepEqual(summary.time.total, { count: 3, totalMs: 40_000 });
   assert.deepEqual(summary.time.byDifficulty, {
@@ -124,6 +126,28 @@ test("exige amostra de três questões e taxa estritamente abaixo de 60% para su
   assert.equal(summarizeProgress(answers, "2026-12-02").bySubject[0].review, false);
   assert.equal(summarizeProgress(answers.slice(0, 2), "2026-12-02").bySubject[0].review, false);
   assert.equal(summarizeProgress(answers.slice(1), "2026-12-02").bySubject[0].review, true);
+});
+
+test("usa o assunto gravado por tentativa ao combinar histórico e itens retificados", () => {
+  const original = { id: "plane_geometry", label: "Geometria plana" };
+  const rectified = { id: "analytic_geometry", label: "Geometria analítica" };
+  const [historical] = day("2026-12-02", 1, 1);
+  const [correct, wrong] = day("2026-12-04", 2, 2);
+  const [, anotherWrong] = day("2026-12-05", 3, 2);
+  const records = [
+    { ...historical, subject: original },
+    ...[correct, wrong, anotherWrong].map((answer) => ({ ...answer, subject: rectified })),
+  ];
+  const restored = records.map((answer) =>
+    decodeAnswer(answerKey(answer), JSON.stringify({ version: 1, value: answer })));
+  assert.deepEqual(restored, records);
+  const summary = summarizeProgress(restored, "2026-12-05");
+  assert.equal(summary.total, 4);
+  assert.equal(summary.correct, 2);
+  assert.deepEqual(summary.bySubject.map(({ key, total, correct, review }) => ({ key, total, correct, review })), [
+    { key: "analytic_geometry", total: 3, correct: 1, review: true },
+    { key: "plane_geometry", total: 1, correct: 1, review: false },
+  ]);
 });
 
 test("se a figura exceder a cota, conserva a correção e o conteúdo da resolução", () => {

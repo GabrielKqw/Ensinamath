@@ -48,8 +48,9 @@ export async function testMigrationsAndTap({ run, admin, workdir, cli, assertTar
   const historyRows = async (client) => (await client.query("SELECT version, name, statements FROM supabase_migrations.schema_migrations ORDER BY version")).rows;
   const history = async (client = admin) => (await client.query("SELECT to_regclass('supabase_migrations.schema_migrations') AS ledger"))
     .rows[0].ledger ? (await historyRows(client)).map(({ version, name }) => `${version}_${name}.sql`) : [];
+  // This comparison follows the historical pre-Auth migration window. The managed runner checks later migrations.
   const definitive = readdirSync(migrationsPath).filter((file) => file.endsWith(".sql")
-    && !file.endsWith("_study_answers.sql")).sort();
+    && file < "20261203120000_study_answers.sql").sort();
   requireLocal(definitive.length === 16 && definitive.every((file) => /^\d{14}_[a-z0-9_]+\.sql$/.test(file)),
     "Os arquivos de migração definitivos estão ausentes ou têm nomes inválidos.");
   const legacy = definitive.slice(0, 5);

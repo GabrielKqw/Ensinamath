@@ -20,6 +20,14 @@ O planejador busca uma atribuição de raízes únicas por dificuldade e data. Q
 
 ## Autorizar, reservar e publicar
 
+### Gate obrigatório de reutilização
+
+Antes de reservar uma nova composição e novamente antes de publicar, o operador deve confrontar as versões do plano com o inventário privado autorizado de correções editoriais. A regra vale também para correções decididas em itens históricos e para rascunhos preparados antes da decisão. Uma retificação por item cobre apenas a composição à qual o item pertence.
+
+- Para cada raiz afetada, exija uma nova versão aprovada da mesma questão, com número superior, mesma raiz, dificuldade, enunciado, apoio, alternativas e gabarito. Aplique nela os vínculos corrigidos e, quando houver, o texto corrigido da resolução. Revalide fontes, permissões e evidências pelo fluxo normal de aprovação. A ingestão de uma nova raiz não substitui esse processo. [Política de revisão de versões](../editorial/question-review.md)
+- Antes de reservar ou publicar, fixe o SHA-256 do plano e guarde a conferência privada da versão corrigida, dos vínculos, da resolução e dos hashes do material protegido. Aprovação do lote e conferência da reutilização precisam se referir às mesmas versões. Divergência ou falta de nova versão bloqueia a operação. O gate é obrigatório no procedimento editorial. Os comandos normais de calendário, executados isoladamente, não consultam o inventário privado.
+- Execute também a validação habitual de elegibilidade e antirrepetição. Uma versão nova continua consumindo o uso da mesma raiz na janela de 100 dias. Para rascunhos, use as operações editoriais de reserva. Para publicações, preserve IDs e versões históricas.
+
 1. Confirme a identidade do destino e consulte a disponibilidade com o login editorial. Após o proprietário escolher a data inicial, gere o plano datado, confira a cobertura das 300 versões e registre o SHA-256 exibido pelo CLI. Para um destino hospedado, consulte o [procedimento de publicação](release.md).
 2. Execute `validate` no destino e obtenha autorização editorial para reservar o arquivo identificado pelo seu SHA-256. Execute `node scripts/calendar/cli.mjs reserve <arquivo-privado.json> <sha256-autorizado>`. Dentro de uma única transação em `READ COMMITTED`, o banco adquire a trava editorial, valida o lote novamente, grava as datas livres como `draft` e reconcilia as datas, versões e IDs gravados. A mesma invocação recupera reservas idênticas, mantendo os IDs.
 3. Execute `validate` de novo e confira 100 entradas em `reservations` e `issues: []`. Guarde a saída privadamente. Para reagendar ou cancelar um rascunho, chame `challenge_admin.revise_reservation(uuid, data_esperada, nova_data)` em sessão editorial. Use `NULL` como nova data para cancelar. O reagendamento mantém IDs e revalida os itens. Para trocar versões, cancele e reserve a composição autorizada em uma mesma transação se precisar evitar um intervalo sem reserva.

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { getAlternativeLabel } from "../question-selection";
 import { useQuestionSelection } from "./question-selection-provider";
+import { getResolutionBlocks } from "./resolution-presentation";
 
 const Resolution = dynamic(() => import("@/components/content/content-blocks").then(({ ContentBlocks }) => ContentBlocks));
 
@@ -26,6 +27,7 @@ export function QuestionConfirmation({
   const response = responses.get(questionId);
   const submitting = response?.status === "submitting";
   const graded = response?.status === "graded";
+  const correctLabel = graded ? getAlternativeLabel(alternativeIds.indexOf(response.result.correctAlternativeId)) : "";
   const unavailable = response?.status === "failed" && response.reason === "unavailable";
   const ready = restored && response !== undefined &&
     !submitting && !graded && !unavailable && alternativeIds.includes(response.alternativeId);
@@ -65,9 +67,9 @@ export function QuestionConfirmation({
           </summary>
           <div className="space-y-4 border-t border-border py-4">
             <h3 className="sr-only">Resolução comentada</h3>
-            <Resolution blocks={response.result.solution} images={response.result.images} />
+            <Resolution blocks={getResolutionBlocks(response.result.solution, correctLabel)} images={response.result.images} />
             <p className="text-sm font-semibold">
-              Alternativa correta: {getAlternativeLabel(alternativeIds.indexOf(response.result.correctAlternativeId))}.
+              Alternativa correta: {correctLabel}.
             </p>
           </div>
         </details>

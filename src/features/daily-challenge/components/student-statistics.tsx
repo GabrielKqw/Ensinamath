@@ -43,14 +43,18 @@ function StatRow({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function RateRow({ label, correct, total }: { label: string; correct: number; total: number }) {
+function BarStatRow({ label, children, bar }: {
+  label: string;
+  children: ReactNode;
+  bar?: { value: number; max: number };
+}) {
   return (
-    <div className={"relative grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 pt-3.5 text-sm " + (total ? "pb-7" : "pb-3.5")}>
+    <div className={"relative grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 pt-3.5 text-sm " + (bar ? "pb-7" : "pb-3.5")}>
       <dt className="font-medium wrap-anywhere">{label}</dt>
       <dd className="text-right text-xs tabular-nums text-muted-foreground sm:text-sm">
-        {formatRate(correct, total)}
-        {total > 0 && (
-          <progress aria-hidden="true" max={total} value={correct}
+        {children}
+        {bar && (
+          <progress aria-hidden="true" max={bar.max} value={bar.value}
             className="absolute inset-x-0 bottom-3 h-1.5 w-full appearance-none overflow-hidden rounded-full bg-border [&::-moz-progress-bar]:rounded-full [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-border [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-primary" />
         )}
       </dd>
@@ -71,6 +75,11 @@ export function StudentStatistics({ date }: { date: string }) {
   ] as const;
   const review = summary.bySubject.filter((subject) => subject.review);
   const recorded = summary.time.total.count;
+  const averageByDifficulty = difficultyOptions.map(({ value, label }) => {
+    const { count, totalMs } = summary.time.byDifficulty[value];
+    return { value, label, averageMs: count ? totalMs / count : null };
+  });
+  const longestAverage = Math.max(1, ...averageByDifficulty.map(({ averageMs }) => averageMs ?? 0));
   const scrollableHistory = summary.byDate.length > 8;
 
   return (
@@ -120,7 +129,9 @@ export function StudentStatistics({ date }: { date: string }) {
                   {difficultyOptions.map(({ value, label }) => {
                     const { total, correct } = summary.byDifficulty[value];
                     return (
-                      <RateRow key={value} label={label} correct={correct} total={total} />
+                      <BarStatRow key={value} label={label} bar={total ? { value: correct, max: total } : undefined}>
+                        {formatRate(correct, total)}
+                      </BarStatRow>
                     );
                   })}
                 </dl>
@@ -129,7 +140,9 @@ export function StudentStatistics({ date }: { date: string }) {
                 {summary.bySubject.length ? (
                   <dl className="divide-y border-y">
                     {summary.bySubject.map(({ key, label, correct, total }) => (
-                      <RateRow key={key} label={label} correct={correct} total={total} />
+                      <BarStatRow key={key} label={label} bar={{ value: correct, max: total }}>
+                        {formatRate(correct, total)}
+                      </BarStatRow>
                     ))}
                   </dl>
                 ) : <p className="text-sm text-muted-foreground">Nenhuma resposta com assunto registrado.</p>}
@@ -155,19 +168,26 @@ export function StudentStatistics({ date }: { date: string }) {
                 {recorded ? (
                   <>
                     <dl className="divide-y divide-border">
+                      <StatRow label="Média geral">{formatDuration(summary.time.total.totalMs / recorded)}</StatRow>
+                      <StatRow label="Questões cronometradas">{recorded}</StatRow>
                       <StatRow label="Total registrado">{formatDuration(summary.time.total.totalMs)}</StatRow>
-                      <StatRow label="Média geral">{formatDuration(summary.time.total.totalMs / recorded)} · {measurementCount(recorded)}</StatRow>
                     </dl>
                     <h3 className="mt-5 text-sm font-semibold">Média por dificuldade</h3>
-                    <dl className="mt-1 divide-y divide-border">
-                      {difficultyOptions.map(({ value, label }) => {
-                        const { count, totalMs } = summary.time.byDifficulty[value];
-                        return <StatRow key={value} label={label}>{count
-                          ? `${formatDuration(totalMs / count)} · ${measurementCount(count)}` : "Sem medições"}</StatRow>;
-                      })}
+                    <dl className="mt-1 divide-y border-y">
+                      {averageByDifficulty.map(({ value, label, averageMs }) => (
+                        <BarStatRow key={value} label={label}
+                          bar={averageMs === null ? undefined : { value: averageMs, max: longestAverage }}>
+                          {averageMs === null ? "Sem medições" : formatDuration(averageMs)}
+                        </BarStatRow>
+                      ))}
                     </dl>
                   </>
-                ) : <p className="text-sm text-muted-foreground">Nenhuma questão corrigida com tempo registrado.</p>}
+                ) : (
+                  <div className="space-y-1 text-sm text-muted-foreground">
+                    <p>Nenhuma questão corrigida com tempo registrado.</p>
+                    <p>Inicie o cronômetro antes de confirmar a resposta.</p>
+                  </div>
+                )}
               </StatsSection>
             </div>
           </div>
@@ -209,8 +229,3 @@ export function StudentStatistics({ date }: { date: string }) {
     </div>
   );
 }
-
-function measurementCount(count: number) {
-  return count === 1 ? "1 medição" : `${count} medições`;
-}
-

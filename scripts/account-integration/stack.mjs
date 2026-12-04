@@ -149,7 +149,9 @@ export async function createStack({ storage = false } = {}) {
         `\nINSERT INTO supabase_migrations.schema_migrations (version, name) VALUES ('${version}', '${entry}'); COMMIT`); }
       catch (error) { throw new Error(`Migração ${name}: ${error.code} ${error.message}`); }
     };
-    for (const name of migrations.slice(0, -1)) await migrate(name);
+    const authMigration = migrations.indexOf("20261203120000_study_answers.sql");
+    assert.ok(authMigration > 0, "Migração de progresso autenticado ausente.");
+    for (const name of migrations.slice(0, authMigration)) await migrate(name);
     compose("up", "-d", "--pull", "never");
     try {
       await ready(async () => (await fetch(api + "/auth/v1/health", { signal: AbortSignal.timeout(1500) })).ok);
@@ -159,8 +161,7 @@ export async function createStack({ storage = false } = {}) {
       console.error([password, jwt, publicKey, adminKey].reduce((output, secret) => output.replaceAll(secret, "[redigido]"), logs));
       throw error;
     }
-    assert.equal(migrations.at(-1), "20261203120000_study_answers.sql");
-    await migrate(migrations.at(-1));
+    for (const name of migrations.slice(authMigration)) await migrate(name);
     await admin.query("NOTIFY pgrst, 'reload schema'");
     console.log("Auth e captura de e-mail ativos. Migrações curriculares e de progresso aplicadas no descartável.");
     return { admin, close, compose, publicKey, env: {

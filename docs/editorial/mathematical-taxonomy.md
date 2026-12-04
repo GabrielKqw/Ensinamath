@@ -1,6 +1,6 @@
 # Taxonomia matemática do RoadMath
 
-O vocabulário v1.0 é a versão editorial inicial. A migração de ativação carrega o catálogo e torna obrigatória a classificação principal. A cobertura curricular exaustiva e a validação sistemática com o acervo permanecem pendentes. [Vocabulário editorial v1.0](mathematical-taxonomy-v1.0.json) · [Migração de ativação](../../supabase/migrations/20261201120300_activate_question_taxonomy.sql) · [Arquitetura do banco](../architecture/question-bank.md)
+O vocabulário v1.0 é a versão editorial inicial. A migração de ativação carrega o catálogo e torna obrigatória a classificação principal. A v1.1 acrescenta 12 subassuntos aos 17 assuntos e 111 subassuntos históricos. A cobertura curricular exaustiva permanece pendente. [Vocabulário editorial v1.0](mathematical-taxonomy-v1.0.json) · [Vocabulário editorial v1.1](mathematical-taxonomy-v1.1.json) · [Migração de ativação](../../supabase/migrations/20261201120300_activate_question_taxonomy.sql) · [Migração aditiva v1.1](../../supabase/migrations/20261204120000_question_taxonomy_v11.sql) · [Arquitetura do banco](../architecture/question-bank.md)
 
 ## Regras editoriais aprovadas
 
@@ -11,6 +11,13 @@ O vocabulário v1.0 é a versão editorial inicial. A migração de ativação c
 - O editor confirma a classificação temática na aprovação editorial, conforme a [política de revisão](question-review.md#validação-matemática-e-aprovação). Uma sugestão de ingestão pode integrar um rascunho quando o armazenamento estiver permitido, conforme a [política de procedência e autorização](question-provenance.md#triagem-e-aprovação).
 - O vocabulário evolui por revisão editorial e migrações versionadas. Preservar os IDs históricos e os rótulos das versões aprovadas. Uma categoria desativada continua consultável para referências históricas e fica indisponível para novas classificações.
 - A transição de versões legadas é excepcional. Atribuir apenas o novo vínculo temático por meio de mapeamento humano aprovado e preservar conteúdo, evidências, identidade e rótulos.
+
+## Evolução aditiva do vocabulário v1.1
+
+- **Inequações trigonométricas** classifica a determinação de regiões em que uma desigualdade trigonométrica é válida, inclusive a interseção de intervalos. Equações trigonométricas continua a classificar a determinação dos ângulos em que ocorre igualdade.
+- **Equações funcionais** classifica a determinação ou a caracterização de uma função desconhecida a partir de uma relação entre seus valores. Composição e inversão continua a abranger operações com funções dadas.
+- Na classificação principal, preservar o objeto matemático pedido. Usar como secundário apenas o conceito que contribua de forma independente para a solução. Uma técnica de desenvolvimento algébrico ou uma representação auxiliar não é suficiente.
+- A migração v1.1 usa a trava editorial de escrita existente e só acrescenta termos. Os IDs, pais, rótulos e significados da v1.0 continuam válidos e classificações históricas conservam seus vínculos.
 
 ## Validação do vocabulário v1.0
 
@@ -154,10 +161,12 @@ permissões antes da estrutura, do preenchimento e da ativação.
 | `ensinamath_editor` | `SELECT` no vocabulário e nas classificações secundárias. A leitura da classificação principal acompanha a versão. Escritas continuam fora do DML direto desse papel. |
 | `ensinamath_editor_exec` | `SELECT` em `subjects(id, label, deactivated_at)`, `subtopics(id, subject_id, label, deactivated_at)` e `question_version_secondary_topics(version_id, subtopic_id)`. `EXECUTE` no auxiliar privado de atividade. |
 | `ensinamath_read`, `ensinamath_grading` | Apenas as entradas públicas de cada papel já autorizadas. |
-| `ensinamath_read_exec`, `ensinamath_grading_exec` | A leitura usa os rótulos da versão e o ID do assunto principal. A correção permanece independente do vocabulário. |
+| `ensinamath_read_exec`, `ensinamath_grading_exec` | O executor de leitura consulta a classificação efetiva e o executor de correção consulta a resolução efetiva. Cada papel preserva seu escopo. |
 | `PUBLIC`, `anon`, `authenticated`, `service_role` | Sem grants nos objetos da taxonomia. |
 
-Confira propriedade, ACLs por tabela, coluna e rotina e privilégios padrão dos criadores existentes. `read_today()` projeta os rótulos `subject` e `subtopic`. A [projeção curricular](../../supabase/migrations/20261202120700_challenge_subject_projection.sql) acrescenta `subjectId` com a identidade do assunto principal. `grade_item()` mantém resultado, gabarito do item e solução. As estatísticas usam a classificação principal da versão vinculada à tentativa e conservam a associação mesmo quando versões posteriores alteram o tema ou o rótulo. [Matriz operacional vigente](../architecture/question-bank.md#acesso-operacional-44b2)
+Confira propriedade, ACLs por tabela, coluna e rotina e privilégios padrão dos criadores existentes. `read_today()` projeta os rótulos `subject` e `subtopic` e a identidade `subjectId`. A mesma decisão vale para o assunto gravado junto à resposta, com os rótulos históricos da versão como fallback. `grade_item()` mantém o resultado e o gabarito originais e só projeta a resolução depois de validar o item e a alternativa. As estatísticas usam a classificação registrada em cada tentativa. [Projeção dos itens retificados](../../supabase/migrations/20261204120200_project_item_rectifications.sql)
+
+As retificações se aplicam à data oficial do item publicado e exigem aprovação operacional antes da abertura dessa data. Uma retificação de classificação mantém um conjunto próprio de vínculos. Uma retificação de resolução substitui apenas um bloco de texto existente. A reversão cria uma nova revisão e preserva o histórico. [Registro de retificações](../../supabase/migrations/20261204120100_item_editorial_rectifications.sql)
 
 ## Critérios de validação e auditoria
 

@@ -122,8 +122,12 @@ entre a estrutura e a ativação da taxonomia.
 | `20261202120600_daily_calendar_planning` | Inventário, planejamento e reservas editoriais |
 | `20261202120700_challenge_subject_projection` | ID curricular estável na projeção diária |
 | `20261203120000_study_answers` | Progresso por conta e item, com RLS e vínculo a `auth.users` |
+| `20261204120000_question_taxonomy_v11` | Doze subassuntos adicionais e preservação do vocabulário histórico |
+| `20261204120100_item_editorial_rectifications` | Revisões de classificação e resolução com histórico e vigência por item |
+| `20261204120200_project_item_rectifications` | Projeção das retificações na leitura, na correção e no assunto registrado |
 
-A última migração exige o administrador do banco integrado ao Supabase Auth.
+A migração `20261203120000_study_answers` exige o administrador do banco
+integrado ao Supabase Auth. As posteriores seguem o fluxo de `ensinamath_migrator`.
 O ambiente local persistente usa apenas o catálogo. O
-[ensaio de contas](accounts.md#ensaio-local) aplica as 17 migrações em um
+[ensaio de contas](accounts.md#ensaio-local) aplica a sequência completa em um
 ambiente descartável com Auth.

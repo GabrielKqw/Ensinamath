@@ -25,3 +25,25 @@ test("the candidate preserves the two-level taxonomy and includes the approved r
     id === "absolute_value_equations_and_inequalities" && label === "Equações e inequações modulares"));
   assert.ok(subtopicsOf("solid_geometry").some(({ id }) => id === "polyhedra"));
 });
+
+test("v1.1 keeps the historical vocabulary and exactly matches the additive migration", () => {
+  const legacy = JSON.parse(readFileSync(new URL("../docs/editorial/mathematical-taxonomy-v1.0.json", import.meta.url), "utf8"));
+  const taxonomy = JSON.parse(readFileSync(new URL("../docs/editorial/mathematical-taxonomy-v1.1.json", import.meta.url), "utf8"));
+  const migration = readFileSync(new URL("../supabase/migrations/20261204120000_question_taxonomy_v11.sql", import.meta.url), "utf8");
+  const bySubject = new Map(taxonomy.map((subject) => [subject.id, subject]));
+  assert.equal(bySubject.size, taxonomy.length);
+  assert.equal(taxonomy.length, legacy.length);
+  const additions = [];
+  for (const { id, label, subtopics } of legacy) {
+    const current = bySubject.get(id);
+    assert.equal(current.label, label);
+    assert.deepEqual(current.subtopics.slice(0, subtopics.length), subtopics);
+    for (const term of current.subtopics.slice(subtopics.length)) additions.push([term.id, id, term.label]);
+  }
+  assert.equal(additions.length, 12);
+  assert.equal(new Set(taxonomy.flatMap(({ id, subtopics }) => [id, ...subtopics.map((term) => term.id)])).size, 140);
+  assert.deepEqual(additions.sort(), [...migration.matchAll(/\('([a-z_]+)', '([a-z_]+)', '([^']+)'\)/g)]
+    .map(([, id, parent, label]) => [id, parent, label]).sort());
+  assert.ok(additions.some(([id, parent]) => id === "trigonometric_inequalities" && parent === "trigonometry"));
+  assert.ok(additions.some(([id, parent]) => id === "functional_equations" && parent === "functions"));
+});

@@ -1,0 +1,227 @@
+[
+  {
+    "id": "basic_mathematics",
+    "label": "Matemática básica",
+    "subtopics": [
+      { "id": "arithmetic_operations", "label": "Operações numéricas" },
+      { "id": "fractions_and_decimals", "label": "Frações e decimais" },
+      { "id": "repeating_decimals", "label": "Dízimas periódicas" },
+      { "id": "powers_and_roots", "label": "Potenciação e radiciação" },
+      { "id": "scientific_notation", "label": "Notação científica" },
+      { "id": "divisibility", "label": "Divisibilidade" },
+      { "id": "lcm_and_gcd", "label": "MMC e MDC" },
+      { "id": "prime_numbers", "label": "Números primos" },
+      { "id": "numeral_systems", "label": "Sistemas de numeração" },
+      { "id": "modular_arithmetic_and_congruences", "label": "Aritmética modular e congruências" }
+    ]
+  },
+  {
+    "id": "ratio_and_proportion",
+    "label": "Razão e proporcionalidade",
+    "subtopics": [
+      { "id": "ratios_and_proportions", "label": "Razões e proporções" },
+      { "id": "simple_rule_of_three", "label": "Regra de três simples" },
+      { "id": "compound_rule_of_three", "label": "Regra de três composta" },
+      { "id": "proportional_quantities", "label": "Grandezas proporcionais" },
+      { "id": "scales", "label": "Escalas" },
+      { "id": "percentages", "label": "Porcentagem" }
+    ]
+  },
+  {
+    "id": "quantities_and_measurements",
+    "label": "Grandezas e medidas",
+    "subtopics": [
+      { "id": "unit_conversion", "label": "Conversão de unidades" },
+      { "id": "dimensional_measurements", "label": "Comprimento, área e volume" },
+      { "id": "time_measurement", "label": "Tempo" },
+      { "id": "mass_and_capacity", "label": "Massa e capacidade" },
+      { "id": "derived_quantities", "label": "Grandezas derivadas" }
+    ]
+  },
+  {
+    "id": "sets",
+    "label": "Conjuntos",
+    "subtopics": [
+      { "id": "number_sets", "label": "Conjuntos numéricos" },
+      { "id": "set_operations", "label": "Operações com conjuntos" },
+      { "id": "venn_diagrams", "label": "Diagramas de Venn" },
+      { "id": "real_intervals", "label": "Intervalos reais" }
+    ]
+  },
+  {
+    "id": "algebra",
+    "label": "Álgebra",
+    "subtopics": [
+      { "id": "algebraic_expressions", "label": "Expressões algébricas" },
+      { "id": "algebraic_identities", "label": "Produtos notáveis" },
+      { "id": "factorization", "label": "Fatoração" },
+      { "id": "linear_equations", "label": "Equações do primeiro grau" },
+      { "id": "quadratic_equations", "label": "Equações do segundo grau" },
+      { "id": "polynomial_equations", "label": "Equações polinomiais" },
+      { "id": "radical_equations", "label": "Equações irracionais" },
+      { "id": "equation_systems", "label": "Sistemas de equações" },
+      { "id": "algebraic_inequalities", "label": "Inequações algébricas" },
+      { "id": "polynomials", "label": "Polinômios" },
+      { "id": "constrained_optimization", "label": "Otimização com restrições" }
+    ]
+  },
+  {
+    "id": "functions",
+    "label": "Funções",
+    "subtopics": [
+      { "id": "function_properties", "label": "Conceitos e propriedades" },
+      { "id": "domain_and_range", "label": "Domínio e imagem" },
+      { "id": "function_graphs", "label": "Gráficos e transformações" },
+      { "id": "linear_functions", "label": "Função afim" },
+      { "id": "quadratic_functions", "label": "Função quadrática" },
+      { "id": "absolute_value_functions", "label": "Função modular" },
+      { "id": "absolute_value_equations_and_inequalities", "label": "Equações e inequações modulares" },
+      { "id": "exponential_functions", "label": "Função exponencial" },
+      { "id": "logarithmic_functions", "label": "Função logarítmica" },
+      { "id": "rational_functions", "label": "Função racional" },
+      { "id": "function_composition_and_inverse", "label": "Composição e inversão" },
+      { "id": "piecewise_functions", "label": "Funções definidas por partes" },
+      { "id": "exponential_equations_and_inequalities", "label": "Equações e inequações exponenciais" },
+      { "id": "logarithmic_equations_and_inequalities", "label": "Equações e inequações logarítmicas" },
+      { "id": "functional_equations", "label": "Equações funcionais" }
+    ]
+  },
+  {
+    "id": "sequences_and_progressions",
+    "label": "Sequências e progressões",
+    "subtopics": [
+      { "id": "sequence_patterns", "label": "Sequências e padrões" },
+      { "id": "arithmetic_progressions", "label": "Progressão aritmética" },
+      { "id": "geometric_progressions", "label": "Progressão geométrica" },
+      { "id": "geometric_series", "label": "Séries geométricas" },
+      { "id": "recurrences", "label": "Recorrências" }
+    ]
+  },
+  {
+    "id": "financial_mathematics",
+    "label": "Matemática financeira",
+    "subtopics": [
+      { "id": "simple_interest", "label": "Juros simples" },
+      { "id": "compound_interest", "label": "Juros compostos" },
+      { "id": "financial_discounts_and_increases", "label": "Descontos e acréscimos financeiros" },
+      { "id": "inflation_and_indices", "label": "Inflação e índices" },
+      { "id": "installments_and_financing", "label": "Parcelamentos e financiamentos" }
+    ]
+  },
+  {
+    "id": "plane_geometry",
+    "label": "Geometria plana",
+    "subtopics": [
+      { "id": "angles_and_lines", "label": "Ângulos e retas" },
+      { "id": "plane_transformations", "label": "Transformações geométricas" },
+      { "id": "triangles", "label": "Triângulos" },
+      { "id": "similarity_and_congruence", "label": "Semelhança e congruência" },
+      { "id": "metric_relations", "label": "Relações métricas" },
+      { "id": "quadrilaterals", "label": "Quadriláteros" },
+      { "id": "polygons", "label": "Polígonos" },
+      { "id": "circles", "label": "Circunferência e círculo" },
+      { "id": "areas_and_perimeters", "label": "Áreas e perímetros" }
+    ]
+  },
+  {
+    "id": "solid_geometry",
+    "label": "Geometria espacial",
+    "subtopics": [
+      { "id": "spatial_positions", "label": "Geometria de posição" },
+      { "id": "polyhedra", "label": "Poliedros" },
+      { "id": "prisms", "label": "Prismas" },
+      { "id": "pyramids", "label": "Pirâmides" },
+      { "id": "cylinders", "label": "Cilindros" },
+      { "id": "cones", "label": "Cones" },
+      { "id": "spheres", "label": "Esferas" },
+      { "id": "composite_solids", "label": "Sólidos compostos" },
+      { "id": "solid_nets", "label": "Planificação de sólidos" },
+      { "id": "inscribed_and_circumscribed_solids", "label": "Inscrição e circunscrição" },
+      { "id": "solid_cross_sections", "label": "Secções planas de sólidos" },
+      { "id": "cavalieri_principle", "label": "Princípio de Cavalieri" }
+    ]
+  },
+  {
+    "id": "analytic_geometry",
+    "label": "Geometria analítica",
+    "subtopics": [
+      { "id": "coordinate_points_and_distances", "label": "Pontos e distâncias" },
+      { "id": "analytic_lines", "label": "Estudo da reta" },
+      { "id": "analytic_circles", "label": "Circunferência" },
+      { "id": "conic_sections", "label": "Cônicas" },
+      { "id": "analytic_intersections", "label": "Posições relativas e interseções" },
+      { "id": "analytic_cartesian_transformations", "label": "Transformações no plano cartesiano" },
+      { "id": "vectors_and_dot_product", "label": "Vetores e produto escalar" }
+    ]
+  },
+  {
+    "id": "trigonometry",
+    "label": "Trigonometria",
+    "subtopics": [
+      { "id": "right_triangle_trigonometry", "label": "Triângulo retângulo" },
+      { "id": "unit_circle", "label": "Ciclo trigonométrico" },
+      { "id": "trigonometric_identities", "label": "Identidades trigonométricas" },
+      { "id": "trigonometric_functions", "label": "Funções trigonométricas" },
+      { "id": "trigonometric_equations", "label": "Equações trigonométricas" },
+      { "id": "sine_and_cosine_laws", "label": "Lei dos senos e dos cossenos" },
+      { "id": "trigonometric_inequalities", "label": "Inequações trigonométricas" }
+    ]
+  },
+  {
+    "id": "combinatorics",
+    "label": "Análise combinatória",
+    "subtopics": [
+      { "id": "counting_principles", "label": "Princípios de contagem" },
+      { "id": "permutations", "label": "Permutações" },
+      { "id": "ordered_selections", "label": "Arranjos" },
+      { "id": "combinations", "label": "Combinações" },
+      { "id": "binomial_theorem", "label": "Binômio de Newton" },
+      { "id": "constrained_counting", "label": "Contagem com restrições" },
+      { "id": "symmetry_counting", "label": "Contagem por simetrias" }
+    ]
+  },
+  {
+    "id": "probability",
+    "label": "Probabilidade",
+    "subtopics": [
+      { "id": "classical_probability", "label": "Probabilidade clássica" },
+      { "id": "event_operations", "label": "Operações com eventos" },
+      { "id": "conditional_probability", "label": "Probabilidade condicional" },
+      { "id": "independent_events", "label": "Independência de eventos" },
+      { "id": "geometric_probability", "label": "Probabilidade geométrica" },
+      { "id": "total_probability_and_bayes", "label": "Probabilidade total e teorema de Bayes" }
+    ]
+  },
+  {
+    "id": "statistics",
+    "label": "Estatística",
+    "subtopics": [
+      { "id": "statistical_charts_and_tables", "label": "Gráficos e tabelas" },
+      { "id": "frequency_distributions", "label": "Distribuições de frequência" },
+      { "id": "central_tendency", "label": "Medidas de tendência central" },
+      { "id": "dispersion_measures", "label": "Medidas de dispersão" },
+      { "id": "sampling", "label": "Amostragem" },
+      { "id": "critical_data_interpretation", "label": "Interpretação crítica de dados" }
+    ]
+  },
+  {
+    "id": "matrices_and_determinants",
+    "label": "Matrizes e determinantes",
+    "subtopics": [
+      { "id": "matrix_properties", "label": "Conceitos de matrizes" },
+      { "id": "matrix_operations", "label": "Operações matriciais" },
+      { "id": "determinants", "label": "Determinantes" }
+    ]
+  },
+  {
+    "id": "complex_numbers",
+    "label": "Números complexos",
+    "subtopics": [
+      { "id": "complex_algebraic_form", "label": "Forma algébrica" },
+      { "id": "complex_operations", "label": "Operações" },
+      { "id": "complex_plane", "label": "Plano complexo" },
+      { "id": "complex_polar_form", "label": "Forma trigonométrica" },
+      { "id": "complex_powers_and_roots", "label": "Potenciação e radiciação" }
+    ]
+  }
+]

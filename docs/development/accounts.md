@@ -18,7 +18,7 @@ com o caminho absoluto do Playwright disponível no seu ambiente e
 O ensaio usa `127.0.0.1:3116` para o Next.js, `55431` para Auth e REST,
 `55432` para PostgreSQL e `55434` para a caixa de e-mail Mailpit.
 Confirmação e recuperação entregam mensagens apenas ao Mailpit.
-O cluster de teste recebe as 17 migrações e questões sintéticas.
+O cluster de teste recebe a sequência completa de migrações e questões sintéticas.
 Os volumes existentes e a instância de desenvolvimento em `54322`
 permanecem fora desse fluxo.
 
@@ -36,9 +36,10 @@ as variáveis do [modelo de ambiente](../../.env.example). O padrão é fechado.
 | `ACCOUNT_PROGRESS_SECRET` | 32 bytes aleatórios em hexadecimal para assinar os comprovantes de correção. Preserve o valor enquanto houver respostas pendentes. |
 
 Use as credenciais de leitura e correção do mesmo banco que contém
-`auth.users`. As 16 migrações do catálogo seguem o procedimento existente.
-A migração `20261203120000_study_answers` exige o administrador do banco
-integrado ao Auth, pois cria a tabela e a referência a `auth.users`.
+`auth.users`. A migração `20261203120000_study_answers` exige o administrador
+do banco integrado ao Auth, pois cria a tabela e a referência a `auth.users`.
+As três migrações da revisão editorial v1.1 vêm em seguida e são aplicadas por
+`ensinamath_migrator`.
 O Auth precisa exigir a confirmação de e-mail. Configure o endereço do site
 e os modelos para apontarem a
 `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email`

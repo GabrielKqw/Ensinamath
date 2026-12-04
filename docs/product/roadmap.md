@@ -84,6 +84,7 @@ A [manutenção programada](../development/release.md#manutenção-após-a-publi
 ### Sprint 08.2 — Estatísticas e Conta
 
 - Estatísticas prioriza respostas, taxa de acertos e sequências. Barras ajudam a comparar dificuldade e assunto, e o histórico mantém os totais e as datas em uma tabela.
+- O tempo de resolução mostra a média geral, a quantidade de questões cronometradas e as médias por dificuldade. A medição voluntária fica associada à primeira resposta aceita, inclusive quando incorreta.
 - Conta apresenta o estudo sem cadastro e o progresso local enquanto a autenticação estiver desabilitada. Os fluxos de conta configurados para ambientes autorizados permanecem disponíveis.
 
 ### Sprint 08.3 — Lousa digital
@@ -93,3 +94,9 @@ A [manutenção programada](../development/release.md#manutenção-após-a-publi
 ### Sprint 08.4 — Polimento geral
 
 - O aviso de privacidade acompanha a escala de título e o alinhamento vertical das demais páginas. A revisão final inclui desafio, estatísticas, conta, privacidade, navegação e lousa aberta em desktop e mobile, nos dois temas.
+- A resolução apresenta uma única indicação oficial quando o último bloco editorial repete a mesma alternativa. Referências necessárias ao raciocínio são preservadas.
+
+### Fechamento editorial
+
+- A taxonomia v1.1 e a retificação por item passaram pela validação em PostgreSQL 17 descartável. A reutilização de questões afetadas requer uma versão corrigida e aprovada da mesma raiz. [Operação do calendário](../development/calendar.md#gate-obrigatório-de-reutilização)
+- A publicação editorial permanece pendente de autorização explícita e escolha da data oficial de corte. A publicação visual, a habilitação de contas e a indexação seguem suas decisões próprias.
