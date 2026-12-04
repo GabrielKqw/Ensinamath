@@ -38,7 +38,7 @@ export function AppChrome({ brand, navigation, controls, children }: {
         Pular para o conteúdo
       </a>
       <header ref={header} className="sticky top-0 z-10 border-b bg-background">
-        <div className="mx-auto flex min-h-14 max-w-7xl items-center gap-2 px-2 sm:px-5 md:gap-4">
+        <div className="mx-auto flex min-h-14 max-w-[90rem] items-center gap-2 px-2 sm:px-5 md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:gap-4 lg:px-8">
           <button
             type="button"
             ref={menuToggle}
