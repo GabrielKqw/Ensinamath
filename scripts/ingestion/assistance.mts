@@ -64,7 +64,7 @@ function envelope<T extends { version: number }>(input: T) {
   return { ...input, requestSha256: digest(JSON.stringify(input)) };
 }
 
-export function parseIndependent(value: unknown, requestSha256: string, candidate: ExtractedItemV1) {
+function parseIndependent(value: unknown, requestSha256: string, candidate: ExtractedItemV1) {
   const reply = record(value);
   fields(reply, "version requestSha256 runRef outcome alternativeId solution optionChecks taxonomy difficulty pending");
   requireValue(reply.version === 1 && reply.requestSha256 === requestSha256 && identifier(reply.runRef));

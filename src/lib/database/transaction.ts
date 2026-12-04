@@ -1,7 +1,7 @@
 import type { Pool, PoolClient, QueryResult, QueryResultRow } from "pg";
 import { DatabaseError } from "./errors.ts";
 
-export type DatabaseQuery = <Row extends QueryResultRow>(text: string, values?: unknown[]) => Promise<QueryResult<Row>>;
+type DatabaseQuery = <Row extends QueryResultRow>(text: string, values?: unknown[]) => Promise<QueryResult<Row>>;
 
 async function executeQuery<Row extends QueryResultRow>(
   client: PoolClient,

@@ -1,6 +1,6 @@
 import type { Point, Size } from "./whiteboard";
 
-export interface SurfaceTransform {
+interface SurfaceTransform {
   readonly scale: number;
   readonly offset: Point;
 }

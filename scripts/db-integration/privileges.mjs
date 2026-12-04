@@ -305,18 +305,27 @@ export async function testQuestionBankPrivileges(admin, destinations, inventory,
     const owner = role === owners[0];
     const editor = role === logins[1];
     const executor = role === owners[1];
+    const readExecutor = role === owners[2];
     const importer = role === owners[4];
     const canReadTerms = owner || editor || executor || importer;
     for (const [sql, allowed] of [
       ["SELECT id, label, deactivated_at FROM question_catalog.subjects LIMIT 0", canReadTerms],
+      ["SELECT id, subject_id FROM question_catalog.subtopics LIMIT 0", canReadTerms || readExecutor],
       ["SELECT id, subject_id, label, deactivated_at FROM question_catalog.subtopics LIMIT 0", canReadTerms],
       ["SELECT version_id, subtopic_id FROM question_editorial.question_version_secondary_topics LIMIT 0", canReadTerms],
       ["SELECT position FROM question_editorial.question_version_secondary_topics LIMIT 0", owner || editor || importer],
-      ["SELECT primary_subtopic_id FROM question_catalog.question_versions LIMIT 0", canReadTerms],
+      ["SELECT primary_subtopic_id FROM question_catalog.question_versions LIMIT 0", canReadTerms || readExecutor],
       ["SELECT question_editorial.require_active_subtopic(NULL::text)", owner || executor || importer],
     ]) {
       if (allowed) await client.query(sql);
       else await assert.rejects(client.query(sql), { code: "42501" }, sql);
+    }
+    if (readExecutor || role === logins[2] || role === logins[3]) {
+      for (const sql of [
+        "SELECT * FROM question_catalog.question_versions LIMIT 0",
+        "SELECT provenance_reviewer_ref FROM question_editorial.question_sources LIMIT 0",
+        "SELECT correct_alternative_id, solution FROM question_grading.question_answers LIMIT 0",
+      ]) await assert.rejects(client.query(sql), { code: "42501" }, sql);
     }
     const tables = await rows(client, `
       SELECT n.nspname || '.' || c.relname AS relation,

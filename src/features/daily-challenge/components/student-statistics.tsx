@@ -87,6 +87,7 @@ export function StudentStatistics({ date }: { date: string }) {
     { label: "Desafios perfeitos", value: summary.perfectChallenges },
   ];
   const review = summary.bySubject.filter((subject) => subject.review);
+  const hasReviewSample = summary.bySubject.some(({ total }) => total >= reviewCriteria.minimumAnswers);
   const recorded = time.total.count;
   const scrollableHistory = summary.byDate.length > 8;
 
@@ -222,7 +223,9 @@ export function StudentStatistics({ date }: { date: string }) {
                             <StatRow key={key} label={label}><RateDetails correct={correct} total={total} compact /></StatRow>
                           ))}
                         </dl>
-                      ) : <p className="text-sm text-muted-foreground">Nenhum assunto atende ao critério de revisão.</p>}
+                      ) : <p className="text-sm text-muted-foreground">
+                        {hasReviewSample ? "Nenhum assunto atende ao critério de revisão." : "Ainda não há respostas suficientes por assunto."}
+                      </p>}
                       <p className="mt-1 text-sm text-muted-foreground">
                         Pelo menos {reviewCriteria.minimumAnswers} respostas e menos de {reviewCriteria.accuracyPercent}% de acertos.
                       </p>

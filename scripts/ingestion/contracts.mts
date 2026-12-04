@@ -6,7 +6,7 @@ import { splitMathText } from "../../src/components/math/split-math-text.ts";
 import { parseGradeItemInput } from "../../src/features/daily-challenge/challenge-contracts.ts";
 import type { MathBlock, QuestionDifficulty, TableBlock, TextBlock } from "../../src/features/daily-challenge/question.ts";
 
-export type Evidence = { evidence: string; reviewer: string; reviewedAt: string };
+type Evidence = { evidence: string; reviewer: string; reviewedAt: string };
 const mathReviewMethods = ["human", "ai_assisted", "computational"] as const;
 type MathReviewMethod = typeof mathReviewMethods[number];
 type MathReview = (Evidence & { methods?: MathReviewMethod[] }) | {
@@ -73,7 +73,7 @@ type Asset = PublicationEvidence & {
   sourceLabel: string;
   sourceUrl?: string;
 };
-export type DifficultyScore = 0 | 1 | 2 | 3;
+type DifficultyScore = 0 | 1 | 2 | 3;
 
 export interface ReviewedItemV1 {
   version: 1;
@@ -104,7 +104,7 @@ export interface ReviewedItemV1 {
 }
 
 const failureCodes = ["invalid_package", "invalid_asset", "import_conflict", "database_error", "unsafe_path"] as const;
-export type IngestionErrorCode = typeof failureCodes[number];
+type IngestionErrorCode = typeof failureCodes[number];
 
 export class IngestionError extends Error {
   readonly code: IngestionErrorCode;

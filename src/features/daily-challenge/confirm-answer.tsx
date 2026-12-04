@@ -8,7 +8,7 @@ import { gradeItem } from "./challenge-access";
 import { isUuid } from "./challenge-contracts";
 import type { SavedGrade } from "./student-progress";
 
-export type ConfirmedAnswer = SavedGrade & { ok: true; itemId: string; alternativeId: string; receipt?: string };
+type ConfirmedAnswer = SavedGrade & { ok: true; itemId: string; alternativeId: string; receipt?: string };
 export type ConfirmationFailure = "connection" | "validation" | "unavailable";
 
 export async function confirmAnswer(

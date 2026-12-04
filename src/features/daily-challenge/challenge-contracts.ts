@@ -10,10 +10,7 @@ import type {
 } from "./challenge-models.ts";
 import type { QuestionDifficulty } from "./question.ts";
 
-export type ReadTodayPayload = DailyChallengePresentation;
-export type GradeItemPayload = DailyItemGrade;
-
-export interface GradeItemInput {
+interface GradeItemInput {
   itemId: string;
   alternativeId: string;
 }
@@ -218,7 +215,7 @@ function parseSqlPayload<T>(raw: unknown, parse: (value: unknown) => T): SqlPayl
   }
 }
 
-export function parseReadTodayPayload(raw: unknown): SqlPayloadResult<ReadTodayPayload> {
+export function parseReadTodayPayload(raw: unknown): SqlPayloadResult<DailyChallengePresentation> {
   return parseSqlPayload(raw, (value) => {
     const payload = objectValue(value);
     requireKeys(payload, ["challengeId", "date", "items"]);
@@ -232,7 +229,7 @@ export function parseReadTodayPayload(raw: unknown): SqlPayloadResult<ReadTodayP
   });
 }
 
-export function parseGradeItemPayload(raw: unknown): SqlPayloadResult<GradeItemPayload> {
+export function parseGradeItemPayload(raw: unknown): SqlPayloadResult<DailyItemGrade> {
   return parseSqlPayload(raw, (value) => {
     const payload = objectValue(value);
     requireKeys(payload, ["correct", "correctAlternativeId", "solution"]);

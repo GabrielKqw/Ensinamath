@@ -6,8 +6,8 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { isUuid } from "../daily-challenge/challenge-contracts";
 
-export const sessionCookie = "ensinamath-auth";
-export const recoveryCookie = "ensinamath-recovery";
+const sessionCookie = "ensinamath-auth";
+const recoveryCookie = "ensinamath-recovery";
 const ownerCookie = "ensinamath-account-owner";
 export const privateHeaders = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
 

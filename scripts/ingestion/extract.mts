@@ -14,7 +14,7 @@ const maxPages = 400;
 const tool = "pdfplumber-0.11.11";
 type Bounds = [number, number, number, number];
 type Region = { kind: "questions" | "answers"; bounds: Bounds };
-export type Warning = "missing_question" | "repeated_question" | "out_of_scope" | "page_error" |
+type Warning = "missing_question" | "repeated_question" | "out_of_scope" | "page_error" |
   "column_boundary" | "figure_review" | "table_review" | "math_review" | "answer_boundary" |
   "alternative_order" | "incomplete" | "invalid_content" | "unassigned_fragment" | "solution_review";
 type Glyph = { text: string; bounds: Bounds };
@@ -28,7 +28,7 @@ type Page = { page: number; error: "page_error" } | {
   clipped?: boolean;
   regions: { kind: Region["kind"]; index: number; events: Event[] }[];
 };
-export type Located = { page: number; region: number; event: Event };
+type Located = { page: number; region: number; event: Event };
 interface Profile {
   regions: Region[];
   pages: Record<string, Region[]>;

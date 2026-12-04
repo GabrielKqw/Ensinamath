@@ -83,7 +83,7 @@ A [manutenção programada](../development/release.md#manutenção-após-a-publi
 
 ### Sprint 08.2 — Estatísticas e Conta
 
-- Estatísticas prioriza respostas, taxa de acertos e sequências. Barras ajudam a comparar dificuldade e assunto, e o histórico mantém os totais e as datas em uma tabela.
+- Estatísticas destaca a taxa de acertos e as sequências. Barras comparam o desempenho por dificuldade, linhas mostram os resultados por assunto e a tabela mantém os totais por dia.
 - O tempo de resolução mostra a média geral, a quantidade de questões cronometradas e as médias por dificuldade. A medição voluntária fica associada à primeira resposta aceita, inclusive quando incorreta.
 - Conta apresenta o estudo sem cadastro e o progresso local enquanto a autenticação estiver desabilitada. Os fluxos de conta configurados para ambientes autorizados permanecem disponíveis.
 

@@ -1,6 +1,6 @@
 # Ambiente de desenvolvimento
 
-O [README](../../README.md#rodar-localmente) mostra os comandos para instalar as
+O [README](../../README.md#desenvolvimento) mostra os comandos para instalar as
 dependências e iniciar a interface. Configure as credenciais restritas do
 [PostgreSQL local](database.md#configuração-privada) para usar o catálogo real.
 Para navegar pelas três questões sem publicar no catálogo persistente, use o

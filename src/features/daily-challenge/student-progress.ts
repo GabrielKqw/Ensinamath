@@ -4,7 +4,7 @@ import { difficultyOptions } from "./difficulty.ts";
 import { decodeLocal, localObject, writeLocal } from "./local-storage.ts";
 import type { QuestionDifficulty } from "./question.ts";
 
-export type ResolutionImage = { src: string; width: number; height: number };
+type ResolutionImage = { src: string; width: number; height: number };
 export type ResolutionImages = Readonly<Record<string, ResolutionImage | null>>;
 
 export type SavedGrade = DailyItemGrade & { images: ResolutionImages };
