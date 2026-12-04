@@ -3,7 +3,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { setTimeout as wait } from "node:timers/promises";
-import { assertTaxonomy, publishedSnapshot, saveHistoricAnswer, testItemRectifications } from "./rectifications.mjs";
+import { assertTaxonomy, publishedSnapshot, saveHistoricAnswer, testItemRectifications, testSolutionPresentation } from "./rectifications.mjs";
 
 const container = "ensinamath-managed-test-" + randomBytes(8).toString("hex");
 const image = "public.ecr.aws/supabase/postgres:17.12.0.002@sha256:0b64586fb84124b9070525a6528616594a1aa84a75d84cd4c3d43acc8de3ba92";
@@ -120,10 +120,12 @@ try {
     assert.match(postgres(provisionAsAdmin + sql).stderr, /Incompatible .*role membership graph/);
     execute(provisionAsAdmin + release(executor));
   }
-  assert.equal(migrations.length, 20);
+  assert.equal(migrations.length, 21);
   assert.equal(migrations[5], "20261130150500_question_bank_ownership.sql");
   assert.equal(migrations[16], "20261203120000_study_answers.sql");
-  const extensions = migrations.slice(17);
+  const extensions = migrations.slice(17, 20);
+  const variants = migrations[20];
+  assert.equal(variants, "20261204120300_solution_presentation_variants.sql");
   assert.deepEqual(extensions, [
     "20261204120000_question_taxonomy_v11.sql",
     "20261204120100_item_editorial_rectifications.sql",
@@ -145,12 +147,17 @@ try {
   assertTaxonomy(execute, vocabulary);
   await testItemRectifications({ execute, postgres, openPostgres, baseline, historical });
   assert.equal(execute("SELECT count(*) FROM supabase_migrations.schema_migrations;"), "20");
+  migrateWithRole(variants);
+  assert.equal(execute("SELECT count(*) FROM supabase_migrations.schema_migrations;"), "21");
+  testSolutionPresentation({ execute, postgres, baseline });
   execute(provisionAsAdmin + provision[1]);
 
   installManagedBase(cleanDatabase);
   for (const file of extensions) migrateWithRole(file, cleanDatabase);
   assertTaxonomy((sql) => execute(sql, cleanDatabase), vocabulary);
-  assert.equal(execute("SELECT count(*) FROM supabase_migrations.schema_migrations;", cleanDatabase), "20");
+  migrateWithRole(variants, cleanDatabase);
+  assert.equal(execute("SELECT count(*) FROM supabase_migrations.schema_migrations;", cleanDatabase), "21");
+  assert.equal(execute("SELECT count(*) FROM question_editorial.solution_presentation_variants;", cleanDatabase), "0");
   assert.equal(execute("SELECT count(*) FROM challenge_admin.daily_challenges;", cleanDatabase), "0");
   assert.equal(execute(`SELECT NOT EXISTS (SELECT FROM pg_auth_members m
       JOIN pg_roles r ON r.oid = m.roleid WHERE m.member = '${admin}'::regrole
@@ -162,7 +169,7 @@ try {
       AND NOT has_table_privilege('authenticated', oid, 'INSERT,UPDATE,DELETE')
       AND NOT has_table_privilege('anon', oid, 'SELECT,INSERT,UPDATE,DELETE')
       FROM pg_class WHERE oid = 'public.study_answers'::regclass;`), "t");
-  console.log("As 20 migrações foram aplicadas em banco limpo e na atualização com permissões delegadas no PostgreSQL 17.");
+  console.log("As 21 migrações foram aplicadas em banco limpo e na atualização com permissões delegadas no PostgreSQL 17.");
 } finally {
   const removed = docker(["rm", "--force", "--volumes", container]);
   assert.equal(removed.status, 0, removed.error?.message ?? removed.stderr);

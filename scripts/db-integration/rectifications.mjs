@@ -254,3 +254,101 @@ export async function testItemRectifications({ execute, postgres, openPostgres, 
   assert.deepEqual(publishedSnapshot(execute), baseline);
   console.log("Retificações descartáveis: 100 desafios e 300 itens intactos, concorrência, lote atômico, reexecução, reversão, vigência, ACLs, correção e progresso.");
 }
+
+export function testSolutionPresentation({ execute, postgres, baseline }) {
+  const asOwner = (query) => "BEGIN; SET LOCAL ROLE ensinamath_owner;\n" + query + "\nCOMMIT;";
+  const versionId = (n) => uuid("rectification-version-" + n);
+  const original = [{ kind: "text", text: originalText }, { kind: "math", latex: "1+1=2" }];
+  const blocks = [{ kind: "text", text: originalText }, { kind: "math", latex: "\\begin{aligned}1+1&=2\\end{aligned}" },
+    { kind: "text", text: " " + originalText + "." }];
+  const row = (n, effectiveSolution = original, presentation = blocks) => ({
+    itemId: itemId(n), versionId: versionId(n), effectiveSolution, solution: presentation,
+  });
+  const manifest = (name) => createHash("sha256").update(name).digest("hex");
+  const callVariants = (name, rows) => "SELECT question_editorial.apply_solution_presentation_variants(" +
+    "decode('" + manifest(name) + "', 'hex')," + quote(JSON.stringify(rows)) + "::jsonb);";
+  const gradeSql = (n, alt = "fixture-1") => "SELECT challenge_access.grade_item(" + quote(itemId(n)) + ", " + quote(alt) + ")::text;";
+  const grade = (n, alt) => JSON.parse(asOf(execute, Math.floor((n - 1) / 3), "ensinamath_grading", gradeSql(n, alt)));
+  const table = "question_editorial.solution_presentation_variants";
+  const studies = () => execute("SELECT sha256(convert_to(jsonb_agg(to_jsonb(s) ORDER BY owner_id,item_id)::text,'UTF8')) FROM public.study_answers s;");
+  const studyBefore = studies();
+  const revisions = () => execute("SELECT md5(jsonb_agg(to_jsonb(r) ORDER BY item_id,revision_no)::text) FROM question_editorial.item_solution_rectifications r;");
+  const revisionsBefore = revisions();
+  const rejected = (query, code) => {
+    const result = postgres("\\set VERBOSITY verbose\n" + query);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, code);
+  };
+
+  assert.equal(execute(asOwner(callVariants("first", [row(1), row(5)]))), "2");
+  assert.equal(execute(asOwner(callVariants("first", [row(1), row(5)]))), "2");
+  rejected(asOwner(callVariants("first", [row(1)])), /23514/);
+  rejected(asOwner(callVariants("first", [row(1), row(5), row(2)])), /23514/);
+  rejected(asOwner(callVariants("first", [row(1), { ...row(1), itemId: "{" + itemId(1) + "}" }])), /23514/);
+  rejected(asOwner(callVariants("other", [row(1)])), /23514/);
+  rejected(asOwner(callVariants("duplicate", [row(2), row(2)])), /23514/);
+  rejected(asOwner(callVariants("wrong-version", [{ ...row(2), versionId: versionId(3) }])), /23514/);
+  rejected(asOwner(callVariants("atomic", [row(2), row(4)])), /23514/);
+  rejected(asOwner(callVariants("bad-block", [row(2, original, [{ kind: "unknown" }])])), /23514/);
+  rejected(asOwner(callVariants("changed-table", [row(2, original, [...blocks, { kind: "table", headers: ["A"], rows: [["1"]] }])])), /23514/);
+  assert.equal(execute("SELECT count(*) FROM " + table), "2");
+  assert.equal(execute("SELECT count(*) FROM " + table +
+    " WHERE octet_length(manifest_sha256)=32 AND editorial_sha256=sha256(convert_to(" +
+    quote(JSON.stringify(original)) + "::jsonb::text,'UTF8'));"), "2");
+
+  assert.deepEqual(grade(1), { correct: true, correctAlternativeId: "fixture-1", solution: blocks });
+  assert.deepEqual(grade(2).solution, original);
+  for (const corrupted of [[{ kind: "unknown" }], [...blocks, { kind: "table", headers: ["A"], rows: [["1"]] }]]) {
+    const recovered = asOf(execute, 0, "ensinamath_owner", "UPDATE " + table + " SET solution = " +
+      quote(JSON.stringify(corrupted)) + "::jsonb WHERE item_id = " + quote(itemId(1)) + ";\n" +
+      "SET LOCAL ROLE ensinamath_grading;\n" + gradeSql(1));
+    assert.deepEqual(JSON.parse(recovered).solution, original);
+  }
+  assert.equal(asOf(execute, 1, "ensinamath_grading", gradeSql(1)), "");
+  assert.equal(asOf(execute, 0, "ensinamath_grading", gradeSql(1, "invalid")), "");
+  const today = asOf(execute, 0, "ensinamath_read", "SELECT challenge_access.read_today()::text;");
+  for (const value of [originalText, "correctAlternativeId", "solution"]) assert.ok(!today.includes(value));
+  for (const role of ["ensinamath_read", "ensinamath_grading", "ensinamath_editor", "ensinamath_ingest",
+    "ensinamath_read_exec", "anon", "authenticated", "service_role", "ensinamath_migrator"]) {
+    rejected(checkRole(role, "SELECT * FROM " + table), /42501/);
+    rejected(checkRole(role, callVariants("unauthorized", [row(2)])), /42501/);
+  }
+  rejected(checkRole("ensinamath_grading_exec", "SELECT manifest_sha256 FROM " + table), /42501/);
+  rejected(checkRole("ensinamath_grading_exec", callVariants("unauthorized", [row(2)])), /42501/);
+
+  const futureFix = [{ ...original[0], text: revisedText }, original[1]];
+  assert.equal(execute(checkRole("ensinamath_editor", call("presentation-rectify", [solution(5, 0)]))), "t");
+  assert.deepEqual(grade(5, "fixture-2"), { correct: false, correctAlternativeId: "fixture-1", solution: futureFix });
+  const correctedBlocks = [{ ...blocks[0], text: revisedText }, blocks[1]];
+  assert.equal(execute(asOwner(callVariants("corrected", [row(5, futureFix, correctedBlocks)]))), "1");
+  assert.deepEqual(grade(5).solution, correctedBlocks);
+  assert.equal(execute(checkRole("ensinamath_editor", call("presentation-restore", [solution(5, 1, null, null)]))), "t");
+  assert.deepEqual(grade(5).solution, blocks);
+  assert.equal(execute("SELECT count(*) FROM " + table), "3");
+  assert.equal(execute(asOwner("WITH removed AS (DELETE FROM " + table + " WHERE manifest_sha256=decode('" +
+    manifest("first") + "','hex') RETURNING 1) SELECT count(*) FROM removed;")), "2");
+  assert.deepEqual(grade(1).solution, original);
+  assert.deepEqual(publishedSnapshot(execute), baseline);
+  assert.equal(studies(), studyBefore);
+  assert.notEqual(revisions(), revisionsBefore);
+
+  const futureDate = "2092-06-01";
+  const laterId = uuid("presentation-later");
+  const reused = execute("BEGIN;\n" + officialDate("SELECT DATE '2090-06-01'") +
+    "\nSET LOCAL ROLE ensinamath_editor;\nSELECT challenge_admin.reserve_plan(" +
+    quote(JSON.stringify([{ date: futureDate, versions: [1, 2, 3].map(versionId) }])) + "::jsonb)::text;\nCOMMIT;");
+  const planned = JSON.parse(reused);
+  assert.deepEqual(planned.issues, []);
+  const [future] = planned.reservations;
+  execute(checkRole("ensinamath_editor", "SELECT challenge_admin.publish_challenge(" + quote(future.id) + ");"));
+  const item = execute("SELECT id::text FROM challenge_admin.daily_challenge_items WHERE challenge_id = " +
+    quote(future.id) + " AND version_id = " + quote(versionId(1)));
+  assert.notEqual(item, itemId(1));
+  const laterGrade = () => JSON.parse(execute("BEGIN;\n" + officialDate("SELECT DATE " + quote(futureDate)) +
+    "\nSET LOCAL ROLE ensinamath_grading;\nSELECT challenge_access.grade_item(" + quote(item) +
+    ", 'fixture-1')::text;\nROLLBACK;"));
+  assert.deepEqual(laterGrade().solution, original);
+  assert.equal(execute(asOwner(callVariants(laterId, [{ ...row(1), itemId: item }]))), "1");
+  assert.deepEqual(laterGrade().solution, blocks);
+  console.log("Variantes descartáveis: escopo e SHA-256, precedência, fallback, ACL, lote atômico, reexecução, reversão e reutilização.");
+}
